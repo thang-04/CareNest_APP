@@ -95,6 +95,11 @@ class LiveLeaveNoticeSource implements LeaveNoticeSource {
       },
   ];
 
+  static List<DateTime> _dates(Object? dates) => [
+    for (final date in (dates as List? ?? const []).whereType<String>())
+      DateTime.parse(date),
+  ];
+
   static LeaveNotice _notice(Map<Object?, Object?> item) => LeaveNotice(
     id: '${item['id']}',
     childId: '${item['childId']}',
@@ -117,9 +122,10 @@ class LiveLeaveNoticeSource implements LeaveNoticeSource {
       final String date => DateTime.parse(date),
       _ => null,
     },
-    skippedDates: [
-      for (final date in item['skippedDates'] as List? ?? const [])
-        DateTime.parse('$date'),
+    skippedDates: _dates(item['skippedDates']),
+    schoolDays: [
+      for (final day in (item['days'] as List? ?? const []).whereType<Map>())
+        if (day['date'] case final String date) DateTime.parse(date),
     ],
   );
 }

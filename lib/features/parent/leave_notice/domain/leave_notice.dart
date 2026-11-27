@@ -1,29 +1,31 @@
 import 'package:flutter/foundation.dart';
 
-/// Vòng đời theo ATT-05 (CONFIRMED): `SUBMITTED → CANCELLED`, không có bước duyệt.
+/// BE dùng `ACTIVE` cho đơn đã gửi và `CANCELLED` khi huỷ toàn bộ (ATT-05).
 enum LeaveNoticeStatus { submitted, cancelled }
 
-/// Buổi nghỉ — BE `LeavePart` (FULL_DAY / MORNING / AFTERNOON, ATT-12); nửa buổi chỉ cho đơn 1 ngày.
+/// Buổi nghỉ áp dụng cho các ngày học trong khoảng chọn (ATT-12).
 enum LeaveSession { fullDay, morning, afternoon }
 
 /// Bữa ăn — BE `MealSession` (MORNING / LUNCH / AFTERNOON).
 enum LeaveMeal { morningSnack, lunch, afternoonSnack }
 
-/// Bữa của ngày nghỉ nửa buổi theo nhóm tuổi của bé, do BE chia (ATT-12): [offMeals] thuộc
-/// buổi nghỉ (huỷ), [keptMeals] thuộc buổi còn học (theo lựa chọn "Bé tham gia ăn").
+/// Bữa theo lớp ngày áp dụng đầu tiên và các ngày áp dụng/bỏ qua do BE trả.
 @immutable
 class LeaveMealPlan {
   const LeaveMealPlan({
     required this.offMeals,
     required this.keptMeals,
+    this.appliedDates = const [],
+    this.skippedDates = const [],
     this.noticeOnly = false,
   });
 
   final List<LeaveMeal> offMeals;
   final List<LeaveMeal> keptMeals;
+  final List<DateTime> appliedDates;
+  final List<DateTime> skippedDates;
 
-  /// ATT-05b (user chốt 25/11): nghỉ chiều hôm nay sau giờ chốt ⇒ đơn chỉ báo cô giáo, không đổi
-  /// điểm danh và suất ăn; BE quyết định.
+  /// Báo nghỉ chiều sau giờ chốt, giữ nguyên suất ăn (ATT-05b).
   final bool noticeOnly;
 }
 
@@ -43,6 +45,7 @@ class LeaveNotice {
     this.noticeOnly = false,
     this.effectiveTo,
     this.skippedDates = const [],
+    this.schoolDays = const [],
   });
 
   final String id;
@@ -70,6 +73,9 @@ class LeaveNotice {
 
   /// BE `skippedDates`: ngày đã qua giờ chốt khi gửi, giữ nguyên điểm danh (ATT-05b).
   final List<DateTime> skippedDates;
+
+  /// Ngày học trong khoảng ban đầu của đơn, lấy từ `days[].date`.
+  final List<DateTime> schoolDays;
 
   /// Ngày cuối đơn còn hiệu lực.
   DateTime get lastDay => effectiveTo ?? to;
