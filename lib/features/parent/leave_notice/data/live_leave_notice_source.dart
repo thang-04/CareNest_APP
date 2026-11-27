@@ -4,7 +4,7 @@ import 'package:carenest_app/features/parent/leave_notice/data/fake_leave_notice
 import 'package:carenest_app/features/parent/leave_notice/domain/leave_notice.dart';
 
 /// Đơn xin nghỉ từ BE (ATT-04, ATT-05, ATT-12): `GET /leave-requests/me`, `POST /leave-requests`,
-/// `POST /leave-requests/preview` (bữa bị huỷ / bữa còn học của đơn nửa buổi).
+/// `POST /leave-requests/preview` (ngày áp dụng và bữa ăn).
 class LiveLeaveNoticeSource implements LeaveNoticeSource {
   LiveLeaveNoticeSource(this._api);
 
@@ -49,18 +49,21 @@ class LiveLeaveNoticeSource implements LeaveNoticeSource {
   @override
   Future<LeaveMealPlan> loadMealPlan(
     String childId,
-    DateTime date,
+    DateTime from,
+    DateTime to,
     LeaveSession session,
   ) async {
     final data =
         await _api.json(
               'POST',
               '/leave-requests/preview',
-              body: {..._range(childId, date, date), 'part': _part(session)},
+              body: {..._range(childId, from, to), 'part': _part(session)},
             )
             as Map;
     return LeaveMealPlan(
       noticeOnly: data['noticeOnly'] == true,
+      appliedDates: _dates(data['appliedDates']),
+      skippedDates: _dates(data['skippedDates']),
       offMeals: _meals(data['offMeals']),
       // eatsApplies false ⇒ buổi còn học không có bữa của nhóm tuổi, không hỏi ăn
       keptMeals: data['eatsApplies'] == true

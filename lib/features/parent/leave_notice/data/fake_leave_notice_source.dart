@@ -11,11 +11,11 @@ abstract interface class LeaveNoticeSource {
   /// giờ chốt giữ "Vắng có phép" (user chốt 14/11); trả đơn sau khi huỷ.
   Future<LeaveNotice> cancel(String noticeId);
 
-  /// Bữa bị huỷ / bữa còn học của ngày nghỉ nửa buổi. BE chưa có API trả bữa nhóm tuổi trước
-  /// khi gửi đơn (chỉ có `eatsMeals` sau khi tạo) ⇒ bản thật cần BE bổ sung.
+  /// Xem trước ngày áp dụng, ngày bỏ qua và bữa ăn trong khoảng chọn.
   Future<LeaveMealPlan> loadMealPlan(
     String childId,
-    DateTime date,
+    DateTime from,
+    DateTime to,
     LeaveSession session,
   );
 }
@@ -41,6 +41,7 @@ class FakeLeaveNoticeSource implements LeaveNoticeSource {
             childId: 'child-1',
             from: DateTime(2026, 10, 13),
             to: DateTime(2026, 10, 13),
+            schoolDays: [DateTime(2026, 10, 13)],
             session: LeaveSession.fullDay,
             reason: 'Khám răng định kỳ',
             status: LeaveNoticeStatus.submitted,
@@ -50,6 +51,7 @@ class FakeLeaveNoticeSource implements LeaveNoticeSource {
             childId: 'child-1',
             from: DateTime(2026, 9, 28),
             to: DateTime(2026, 9, 28),
+            schoolDays: [DateTime(2026, 9, 28)],
             session: LeaveSession.afternoon,
             reason: 'Bé sốt nhẹ',
             status: LeaveNoticeStatus.submitted,
@@ -62,6 +64,7 @@ class FakeLeaveNoticeSource implements LeaveNoticeSource {
             childId: 'child-1',
             from: DateTime(2026, 9, 15),
             to: DateTime(2026, 9, 15),
+            schoolDays: [DateTime(2026, 9, 15)],
             session: LeaveSession.fullDay,
             reason: 'Việc gia đình',
             status: LeaveNoticeStatus.submitted,
@@ -84,15 +87,30 @@ class FakeLeaveNoticeSource implements LeaveNoticeSource {
   @override
   Future<LeaveMealPlan> loadMealPlan(
     String childId,
-    DateTime date,
+    DateTime from,
+    DateTime to,
     LeaveSession session,
   ) async {
     await Future<void>.delayed(delay);
     if (mode == FakeMode.error) {
       throw StateError('Không tải được dữ liệu giả');
     }
-    return _mealPlan(session);
+    final plan = _mealPlan(session);
+    return LeaveMealPlan(
+      offMeals: plan.offMeals,
+      keptMeals: plan.keptMeals,
+      appliedDates: _datesInRange(from, to),
+    );
   }
+
+  List<DateTime> _datesInRange(DateTime from, DateTime to) => [
+    for (
+      var day = from;
+      !day.isAfter(to);
+      day = DateTime(day.year, day.month, day.day + 1)
+    )
+      day,
+  ];
 
   /// Giả lập cách BE chia (ATT-12): buổi sáng = Phụ sáng + Trưa, buổi chiều = Xế; nhóm tuổi giả có đủ 3 bữa.
   LeaveMealPlan _mealPlan(LeaveSession session) {
@@ -132,6 +150,7 @@ class FakeLeaveNoticeSource implements LeaveNoticeSource {
       eatsMeals: old.eatsMeals,
       noticeOnly: old.noticeOnly,
       skippedDates: old.skippedDates,
+      schoolDays: old.schoolDays,
     );
     _notices[index] = cancelled;
     return cancelled;
@@ -151,6 +170,7 @@ class FakeLeaveNoticeSource implements LeaveNoticeSource {
       status: LeaveNoticeStatus.submitted,
       eats: kept.isEmpty ? null : (draft.eats ?? true),
       eatsMeals: kept,
+      schoolDays: _datesInRange(draft.from, draft.to),
     );
     _notices.insert(0, notice);
     return notice;

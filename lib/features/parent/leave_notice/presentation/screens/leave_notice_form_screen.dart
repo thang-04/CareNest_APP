@@ -54,16 +54,10 @@ class _LeaveNoticeFormScreenState extends State<LeaveNoticeFormScreen> {
   Set<DateTime> _reportedDays = const {};
   LeaveSession _session = LeaveSession.fullDay;
 
-  /// Bữa của ngày nghỉ nửa buổi do BE chia (ATT-12); null khi cả ngày, đang tải hoặc lỗi.
   LeaveMealPlan? _mealPlan;
-  bool _mealPlanFailed = false;
-  int _mealPlanRequest = 0;
-
-  /// Buổi khoá khi chọn hôm nay (ATT-05b), suy từ BE preview: Cả ngày 4021 ⇒ qua giờ chốt; chiều
-  /// cũng 4021 (không học) hoặc 4032 (đã tới giờ chiều) ⇒ khoá cả 3. Lỗi mạng ⇒ không khoá.
-  Set<LeaveSession> _locked = const {};
-  String? _lockNote;
-  int _todayRequest = 0;
+  Object? _previewError;
+  bool _previewLoading = false;
+  int _previewRequest = 0;
 
   /// Công tắc "Bé tham gia ăn" cho bữa của buổi còn học; BE mặc định có ăn.
   bool _eats = true;
@@ -71,11 +65,13 @@ class _LeaveNoticeFormScreenState extends State<LeaveNoticeFormScreen> {
   String? _reasonError;
   String? _submitError;
   bool _submitting = false;
+  bool _submitted = false;
 
   @override
   void initState() {
     super.initState();
     _loadReported();
+    _loadPreview();
   }
 
   @override
@@ -90,13 +86,13 @@ class _LeaveNoticeFormScreenState extends State<LeaveNoticeFormScreen> {
       final days = <DateTime>{};
       for (final notice in notices) {
         if (notice.status == LeaveNoticeStatus.cancelled) continue;
-        for (
-          var day = notice.from;
-          !day.isAfter(notice.to);
-          day = day.add(const Duration(days: 1))
-        ) {
-          days.add(DateTime(day.year, day.month, day.day));
-        }
+        days.addAll(
+          notice.schoolDays.where(
+            (day) =>
+                !day.isAfter(notice.lastDay) &&
+                (notice.noticeOnly || !notice.skippedDates.contains(day)),
+          ),
+        );
       }
       if (mounted) setState(() => _reportedDays = days);
     } catch (_) {
@@ -108,106 +104,79 @@ class _LeaveNoticeFormScreenState extends State<LeaveNoticeFormScreen> {
 
   bool get _isHalfDay => _session != LeaveSession.fullDay;
 
-  Future<void> _loadMealPlan() async {
-    final request = ++_mealPlanRequest;
-    setState(() {
-      _mealPlan = null;
-      _mealPlanFailed = false;
-    });
-    if (!_isHalfDay) return;
-    try {
-      final plan = await _source.loadMealPlan(widget.child.id, _from, _session);
-      // Bỏ kết quả của lần chọn buổi/ngày cũ
-      if (mounted && request == _mealPlanRequest) {
-        setState(() => _mealPlan = plan);
-      }
-    } catch (_) {
-      if (mounted && request == _mealPlanRequest) {
-        setState(() => _mealPlanFailed = true);
-      }
+  bool get _singleToday => _from == _to && _from == _source.today;
+
+  static const _afterCutoff = 4017;
+  static const _noSchoolDay = 4021;
+  static const _afternoonStarted = 4032;
+  static const _alreadyAbsent = 4033;
+
+  Set<LeaveSession> get _locked {
+    if (!_singleToday) return const {};
+    if (_mealPlan?.noticeOnly == true) {
+      return const {LeaveSession.fullDay, LeaveSession.morning};
     }
+    if (_previewError case ApiFailure(
+      errorCode: _noSchoolDay || _afternoonStarted || _alreadyAbsent,
+    )) {
+      return LeaveSession.values.toSet();
+    }
+    return const {};
   }
 
-  bool get _allLocked => _locked.length == LeaveSession.values.length;
+  bool get _previewRejected => switch (_previewError) {
+    ApiFailure(:final status) => status >= 400 && status < 500,
+    _ => false,
+  };
 
-  Future<void> _checkToday() async {
-    final request = ++_todayRequest;
+  Future<void> _loadPreview() async {
+    final request = ++_previewRequest;
+    final from = _from;
+    final to = _to;
+    final singleToday = _singleToday;
+    var session = _session;
     setState(() {
-      _locked = const {};
-      _lockNote = null;
+      _mealPlan = null;
+      _previewError = null;
+      _previewLoading = true;
+      _submitError = null;
     });
-    if (_from != _source.today) return;
-    bool current() => mounted && request == _todayRequest;
     try {
-      await _source.loadMealPlan(widget.child.id, _from, LeaveSession.fullDay);
-      return;
-    } on ApiFailure catch (error) {
-      if (error.errorCode != _noSchoolDay) return;
-    } catch (_) {
-      return;
-    }
-    LeaveMealPlan? afternoon;
-    try {
-      afternoon = await _source.loadMealPlan(
-        widget.child.id,
-        _from,
-        LeaveSession.afternoon,
-      );
-    } on ApiFailure catch (error) {
-      // Không học hôm nay, hoặc đã tới giờ chiều (BE 4032) ⇒ không còn buổi nào báo được
-      final note = switch (error.errorCode) {
-        _noSchoolDay => 'Hôm nay không có buổi học',
-        _afternoonStarted => error.message,
-        _ => null,
-      };
-      if (note != null) {
-        if (!current()) return;
-        setState(() {
-          _locked = LeaveSession.values.toSet();
-          _lockNote = note;
-        });
-        return;
+      LeaveMealPlan plan;
+      try {
+        plan = await _source.loadMealPlan(widget.child.id, from, to, session);
+      } on ApiFailure catch (error) {
+        if (!singleToday ||
+            error.errorCode != _afterCutoff ||
+            session == LeaveSession.afternoon) {
+          rethrow;
+        }
+        if (!mounted || request != _previewRequest) return;
+        session = LeaveSession.afternoon;
+        plan = await _source.loadMealPlan(widget.child.id, from, to, session);
       }
-      // Lỗi khác (vd. bé đã vắng hôm nay): vẫn khoá Cả ngày, Buổi sáng; BE báo lý do khi gửi
-    } catch (_) {
-      return;
-    }
-    if (!current()) return;
-    setState(() {
-      _locked = const {LeaveSession.fullDay, LeaveSession.morning};
-      _lockNote =
-          'Đã qua giờ chốt hôm nay: chỉ báo nghỉ được buổi chiều, '
-          'đơn chỉ báo cô giáo.';
-      _session = LeaveSession.afternoon;
-      _to = _from;
-      _eats = true;
-    });
-    if (afternoon == null) {
-      _loadMealPlan();
-    } else {
-      // Bỏ kết quả preview cũ đang chờ, dùng luôn bản buổi chiều vừa tải
-      _mealPlanRequest++;
+      if (!mounted || request != _previewRequest) return;
       setState(() {
-        _mealPlan = afternoon;
-        _mealPlanFailed = false;
+        if (session != _session) _eats = true;
+        _session = session;
+        _mealPlan = plan;
+        _previewLoading = false;
+      });
+    } catch (error) {
+      if (!mounted || request != _previewRequest) return;
+      setState(() {
+        _previewError = error;
+        _previewLoading = false;
       });
     }
   }
-
-  /// BE `LEAVE_NO_SCHOOL_DAY`: khoảng chọn không còn ngày học (gồm hôm nay đã qua giờ chốt).
-  static const _noSchoolDay = 4021;
-
-  /// BE: đã tới giờ bắt đầu buổi chiều, không gửi hoặc hủy báo nghỉ chiều hôm nay.
-  static const _afternoonStarted = 4032;
 
   void _selectSession(LeaveSession session) {
     setState(() {
       _session = session;
       _eats = true;
-      // ATT-12: nghỉ nửa buổi chỉ cho đơn 1 ngày (BE 4031)
-      if (_isHalfDay) _to = _from;
     });
-    _loadMealPlan();
+    _loadPreview();
   }
 
   Future<void> _pickFrom() async {
@@ -219,11 +188,9 @@ class _LeaveNoticeFormScreenState extends State<LeaveNoticeFormScreen> {
     if (day == null || !mounted) return;
     setState(() {
       _from = day;
-      // Đến ngày không được trước Từ ngày; nửa buổi luôn 1 ngày
-      if (_to.isBefore(day) || _isHalfDay) _to = day;
+      if (_to.isBefore(day)) _to = day;
     });
-    if (_isHalfDay) _loadMealPlan();
-    _checkToday();
+    _loadPreview();
   }
 
   Future<void> _pickTo() async {
@@ -234,6 +201,7 @@ class _LeaveNoticeFormScreenState extends State<LeaveNoticeFormScreen> {
     );
     if (day == null || !mounted) return;
     setState(() => _to = day);
+    _loadPreview();
   }
 
   Future<DateTime?> _pickDay({
@@ -265,7 +233,7 @@ class _LeaveNoticeFormScreenState extends State<LeaveNoticeFormScreen> {
       label: 'Đến ngày',
       labelSuffix: '*',
       value: DateLabels.date(_to),
-      onTap: _submitting || _isHalfDay ? null : _pickTo,
+      onTap: _submitting ? null : _pickTo,
     );
     // Chữ hệ thống lớn: hai ô cạnh nhau phải ngắt ngày giữa chừng ⇒ xếp dọc
     if (MediaQuery.textScalerOf(context).scale(1) > 1.2) {
@@ -289,6 +257,9 @@ class _LeaveNoticeFormScreenState extends State<LeaveNoticeFormScreen> {
   }
 
   Future<void> _submit() async {
+    if (_submitting || _submitted || _previewLoading || _previewRejected) {
+      return;
+    }
     final reason = _reason.text.trim();
     setState(() {
       _reasonError = reason.isEmpty ? 'Nhập lý do nghỉ.' : null;
@@ -296,8 +267,9 @@ class _LeaveNoticeFormScreenState extends State<LeaveNoticeFormScreen> {
     });
     if (_reasonError != null) return;
     setState(() => _submitting = true);
+    final LeaveNotice notice;
     try {
-      await _source.submit(
+      notice = await _source.submit(
         LeaveNoticeDraft(
           childId: widget.child.id,
           from: _from,
@@ -307,9 +279,6 @@ class _LeaveNoticeFormScreenState extends State<LeaveNoticeFormScreen> {
           eats: _sentEats,
         ),
       );
-      if (!mounted) return;
-      setState(() => _submitting = false);
-      widget.onSubmitted();
     } catch (error) {
       if (mounted) {
         setState(() {
@@ -320,45 +289,80 @@ class _LeaveNoticeFormScreenState extends State<LeaveNoticeFormScreen> {
               : 'Chưa gửi được đơn. Kiểm tra mạng rồi gửi lại.';
         });
       }
+      return;
     }
+    if (!mounted) return;
+    setState(() {
+      _submitting = false;
+      _submitted = true;
+    });
+    if (!notice.noticeOnly && notice.skippedDates.isNotEmpty) {
+      final dates = notice.skippedDates.map(DateLabels.dayMonth).join(', ');
+      await showAppBottomSheet<void>(
+        context: context,
+        title: 'Đã gửi đơn',
+        builder: (sheetContext) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Giữ nguyên điểm danh ngày $dates vì đã qua giờ chốt.'),
+            const SizedBox(height: AppSpacing.space4),
+            AppButton(
+              label: 'Xem đơn đã gửi',
+              onPressed: () => Navigator.of(sheetContext).pop(),
+            ),
+          ],
+        ),
+      );
+      if (!mounted) return;
+    }
+    widget.onSubmitted();
   }
 
-  String get _teacherNotice => widget.child.homeroomTeacher == null
-      ? 'Giáo viên ${classLabel(widget.child.className, lower: true)} sẽ nhận được thông báo về đơn này.'
-      : '${widget.child.homeroomTeacher} (GV ${classLabel(widget.child.className, lower: true)}) sẽ nhận được thông báo về đơn này.';
+  String get _teacherNotice {
+    if (_from != _to) {
+      return 'Giáo viên phụ trách bé vào các ngày nghỉ sẽ nhận được thông báo.';
+    }
+    return widget.child.homeroomTeacher == null
+        ? 'Giáo viên ${classLabel(widget.child.className, lower: true)} sẽ nhận được thông báo về đơn này.'
+        : '${widget.child.homeroomTeacher} (GV ${classLabel(widget.child.className, lower: true)}) sẽ nhận được thông báo về đơn này.';
+  }
 
   /// `eats` gửi BE: chỉ đơn nửa buổi; buổi còn học không có bữa ⇒ null (BE bỏ qua).
   bool? get _sentEats {
-    if (!_isHalfDay) return null;
     final plan = _mealPlan;
-    // ATT-05b: đơn chỉ báo cô giáo không đổi suất ⇒ không gửi lựa chọn ăn
-    if (plan != null && plan.noticeOnly) return null;
-    return plan == null || plan.keptMeals.isNotEmpty ? _eats : null;
+    return _isHalfDay &&
+            plan != null &&
+            !plan.noticeOnly &&
+            plan.keptMeals.isNotEmpty
+        ? _eats
+        : null;
   }
 
   /// Dòng đậm đầu hộp (Figma PH03): bữa nào huỷ theo đơn, lấy từ cách chia bữa BE trả.
   String? get _mealNotice {
-    final day = 'ngày ${DateLabels.dayMonth(_from)}';
-    if (_allLocked) return null;
-    if (!_isHalfDay) {
-      // ATT-04 CONFIRMED: nghỉ cả ngày ⇒ huỷ suất các ngày đó
-      final days = DateLabels.dayMonth(_from) == DateLabels.dayMonth(_to)
-          ? day
-          : 'từ ${DateLabels.dayMonth(_from)} đến ${DateLabels.dayMonth(_to)}';
-      return 'Suất ăn $days sẽ được huỷ tự động.';
-    }
     final plan = _mealPlan;
     if (plan == null) return null;
     if (plan.noticeOnly) {
-      return 'Đã qua giờ chốt: đơn chỉ báo cô giáo, '
-          'không đổi điểm danh và suất ăn $day.';
+      return 'Đã qua giờ chốt: chỉ báo nghỉ được buổi chiều. '
+          'Đơn chỉ báo cô giáo. Suất ăn hôm nay giữ nguyên.';
     }
+    final days = _from == _to
+        ? 'ngày ${DateLabels.dayMonth(_from)}'
+        : 'các ngày áp dụng từ ${DateLabels.dayMonth(_from)} đến ${DateLabels.dayMonth(_to)}';
+    if (!_isHalfDay) {
+      return plan.offMeals.isEmpty
+          ? 'Suất ăn $days không đổi.'
+          : 'Suất ăn $days sẽ được huỷ tự động.';
+    }
+    final mealDay = _from != _to && plan.appliedDates.isNotEmpty
+        ? 'ngày ${DateLabels.dayMonth(plan.appliedDates.first)} (ngày áp dụng đầu tiên)'
+        : days;
     final cancelled = [...plan.offMeals, if (!_eats) ...plan.keptMeals];
-    if (cancelled.isEmpty) return 'Suất ăn $day không đổi.';
+    if (cancelled.isEmpty) return 'Suất ăn $mealDay không đổi.';
     final kept = _eats && plan.keptMeals.isNotEmpty
         ? ', bé vẫn ăn bữa ${plan.keptMeals.labels} ở trường'
         : '';
-    return 'Suất ${cancelled.labels} $day sẽ được huỷ tự động$kept.';
+    return 'Suất ${cancelled.labels} $mealDay sẽ được huỷ tự động$kept.';
   }
 
   /// Lựa chọn ăn của đơn nửa buổi (ATT-12): một công tắc cho các bữa của buổi còn học.
@@ -366,19 +370,6 @@ class _LeaveNoticeFormScreenState extends State<LeaveNoticeFormScreen> {
     if (!_isHalfDay) return const [];
     final plan = _mealPlan;
     final muted = textTheme.bodyMedium?.copyWith(color: AppColors.textMuted);
-    if (_mealPlanFailed) {
-      return [
-        const SizedBox(height: AppSpacing.space4),
-        const AppBanner(
-          kind: AppBannerKind.danger,
-          message: 'Chưa tải được bữa ăn của buổi còn học.',
-        ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: AppLinkButton(label: 'Thử lại', onPressed: _loadMealPlan),
-        ),
-      ];
-    }
     if (plan == null || plan.noticeOnly) return const [];
     if (plan.keptMeals.isEmpty) {
       return [
@@ -396,7 +387,9 @@ class _LeaveNoticeFormScreenState extends State<LeaveNoticeFormScreen> {
       AppSegmented<bool>(
         segments: const [(true, 'Có ăn'), (false, 'Không ăn')],
         selected: _eats,
-        onChanged: (value) => setState(() => _eats = value),
+        onChanged: _submitting
+            ? (_) {}
+            : (value) => setState(() => _eats = value),
       ),
     ];
   }
@@ -404,11 +397,16 @@ class _LeaveNoticeFormScreenState extends State<LeaveNoticeFormScreen> {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final plan = _mealPlan;
+    final previewError = _previewError;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Xin nghỉ cho bé'),
         actions: [
-          AppLinkButton(label: 'Đơn đã gửi', onPressed: widget.onOpenSent),
+          AppLinkButton(
+            label: 'Đơn đã gửi',
+            onPressed: _submitting || _submitted ? null : widget.onOpenSent,
+          ),
         ],
       ),
       body: ListView(
@@ -454,14 +452,33 @@ class _LeaveNoticeFormScreenState extends State<LeaveNoticeFormScreen> {
             disabled: _locked,
             onChanged: _submitting ? (_) {} : _selectSession,
           ),
-          if (_lockNote != null) ...[
+          if (previewError != null) ...[
             const SizedBox(height: AppSpacing.space2),
-            Text(
-              _lockNote!,
-              style: textTheme.bodyMedium?.copyWith(
-                color: AppColors.textSecondary,
-              ),
+            AppBanner(
+              kind: AppBannerKind.danger,
+              message: previewError is ApiFailure && _previewRejected
+                  ? previewError.message
+                  : 'Chưa tải được thông tin xem trước.',
             ),
+            if (!_previewRejected)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: AppLinkButton(
+                  label: 'Thử lại',
+                  onPressed: _submitting ? null : _loadPreview,
+                ),
+              ),
+          ],
+          if (plan != null && !plan.noticeOnly && _from != _to) ...[
+            const SizedBox(height: AppSpacing.space2),
+            if (plan.appliedDates.isNotEmpty)
+              Text(
+                'Ngày áp dụng: ${plan.appliedDates.map(DateLabels.dayMonth).join(', ')}',
+              ),
+            if (plan.skippedDates.isNotEmpty)
+              Text(
+                'Đã qua giờ chốt: ${plan.skippedDates.map(DateLabels.dayMonth).join(', ')}',
+              ),
           ],
           ..._mealChoice(textTheme),
           const SizedBox(height: AppSpacing.space4),
@@ -497,7 +514,9 @@ class _LeaveNoticeFormScreenState extends State<LeaveNoticeFormScreen> {
             loadingLabel: 'Đang gửi',
             isLoading: _submitting,
             expand: true,
-            onPressed: _allLocked ? null : _submit,
+            onPressed: _submitted || _previewLoading || _previewRejected
+                ? null
+                : _submit,
           ),
         ],
       ),
