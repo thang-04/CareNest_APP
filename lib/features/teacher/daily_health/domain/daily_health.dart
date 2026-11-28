@@ -40,13 +40,14 @@ enum HealthAction {
 /// Chuyển cơ sở y tế — BE `DailyHealthRequest.Referral`: nơi ≤150, giờ HH:mm, người đi kèm ≤100.
 @immutable
 class HealthReferral {
-  const HealthReferral({this.place, this.time, this.escort});
+  const HealthReferral({this.place, this.time, this.escort, this.escortPhone});
 
   final String? place;
 
   /// "HH:mm"
   final String? time;
   final String? escort;
+  final String? escortPhone;
 }
 
 /// Một lần ghi — khớp BE `DailyHealthRequest` / `DailyHealthEntryResponse`.
@@ -74,7 +75,7 @@ class DailyHealthEntry {
   final DateTime date;
   final HealthObservation observation;
 
-  /// °C, tùy chọn, 20,0–45,0, tối đa 1 số lẻ (BE kiểm tra lại).
+  /// °C, bắt buộc, 20,0–45,0, tối đa 1 số lẻ (BE kiểm tra lại).
   final double? temperature;
   final List<HealthSymptom> symptoms;
   final List<HealthAction> actions;

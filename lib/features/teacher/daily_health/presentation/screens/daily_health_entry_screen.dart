@@ -44,12 +44,14 @@ class _DailyHealthEntryScreenState extends State<DailyHealthEntryScreen> {
   final _place = TextEditingController();
   final _time = TextEditingController();
   final _escort = TextEditingController();
+  final _escortPhone = TextEditingController();
   HealthObservation _observation = HealthObservation.noConcern;
   final Set<HealthSymptom> _symptoms = {};
   final Set<HealthAction> _actions = {};
   String? _temperatureError;
   String? _timeError;
   String? _placeError;
+  String? _escortPhoneError;
   String? _notedError;
   bool _saving = false;
   String? _saveError;
@@ -98,13 +100,20 @@ class _DailyHealthEntryScreenState extends State<DailyHealthEntryScreen> {
 
   @override
   void dispose() {
-    for (final controller in [_temperature, _note, _place, _time, _escort]) {
+    for (final controller in [
+      _temperature,
+      _note,
+      _place,
+      _time,
+      _escort,
+      _escortPhone,
+    ]) {
       controller.dispose();
     }
     super.dispose();
   }
 
-  /// Rỗng ⇒ null (thân nhiệt tùy chọn). Nhận cả "37,5" và "37.5".
+  /// Nhận cả "37,5" và "37.5"; validation chặn giá trị rỗng trước khi gửi.
   double? _parseTemperature() {
     final text = _temperature.text.trim().replaceAll(',', '.');
     if (text.isEmpty) return null;
@@ -115,7 +124,9 @@ class _DailyHealthEntryScreenState extends State<DailyHealthEntryScreen> {
     final text = _temperature.text.trim();
     final value = _parseTemperature();
     String? temperatureError;
-    if (text.isNotEmpty) {
+    if (text.isEmpty) {
+      temperatureError = 'Vui lòng nhập thân nhiệt.';
+    } else {
       final oneDecimal = RegExp(r'^\d{2}([.,]\d)?$').hasMatch(text);
       if (value == null || !oneDecimal || value < 20 || value > 45) {
         temperatureError = 'Thân nhiệt từ 20,0 đến 45,0 °C, tối đa 1 số lẻ.';
@@ -123,7 +134,10 @@ class _DailyHealthEntryScreenState extends State<DailyHealthEntryScreen> {
     }
     String? timeError;
     String? placeError;
+    String? escortPhoneError;
     final time = _time.text.trim();
+    final escort = _escort.text.trim();
+    final escortPhone = _escortPhone.text.trim();
     // Chuyển cơ sở y tế: bắt buộc nơi chuyển và giờ (BE DailyHealthServiceImpl, Web dailyHealthValidation)
     final referral =
         _observation == HealthObservation.noted &&
@@ -137,6 +151,14 @@ class _DailyHealthEntryScreenState extends State<DailyHealthEntryScreen> {
         !RegExp(r'^([01]\d|2[0-3]):[0-5]\d$').hasMatch(time)) {
       timeError = 'Nhập giờ dạng HH:mm, ví dụ 09:30.';
     }
+    if (referral && escort.isNotEmpty && escortPhone.isEmpty) {
+      escortPhoneError = 'Nhập số điện thoại người đi cùng.';
+    } else if (referral &&
+        escortPhone.isNotEmpty &&
+        !_isMobilePhone(escortPhone)) {
+      escortPhoneError =
+          'Số điện thoại gồm 10 số, bắt đầu bằng 03, 05, 07, 08 hoặc 09.';
+    }
     // Cần lưu ý phải có ít nhất một biểu hiện hoặc ghi chú (giống Web)
     final notedError =
         _observation == HealthObservation.noted &&
@@ -148,12 +170,20 @@ class _DailyHealthEntryScreenState extends State<DailyHealthEntryScreen> {
       _temperatureError = temperatureError;
       _timeError = timeError;
       _placeError = placeError;
+      _escortPhoneError = escortPhoneError;
       _notedError = notedError;
     });
     return temperatureError == null &&
         timeError == null &&
         placeError == null &&
+        escortPhoneError == null &&
         notedError == null;
+  }
+
+  static bool _isMobilePhone(String raw) {
+    var normalized = raw.replaceAll(RegExp(r'[\s.\-()]'), '');
+    normalized = normalized.replaceFirst(RegExp(r'^\+?84(?=\d{9}$)'), '0');
+    return RegExp(r'^0[35789]\d{8}$').hasMatch(normalized);
   }
 
   Future<void> _save() async {
@@ -183,6 +213,7 @@ class _DailyHealthEntryScreenState extends State<DailyHealthEntryScreen> {
                   place: optional(_place),
                   time: optional(_time),
                   escort: optional(_escort),
+                  escortPhone: optional(_escortPhone),
                 )
               : null,
           recordedAt: DateTime.now(),
@@ -277,7 +308,6 @@ class _DailyHealthEntryScreenState extends State<DailyHealthEntryScreen> {
     return [
       AppTextField(
         label: 'Thân nhiệt (°C)',
-        labelSuffix: 'không bắt buộc',
         controller: _temperature,
         hint: '36,8',
         errorText: _temperatureError,
@@ -337,6 +367,16 @@ class _DailyHealthEntryScreenState extends State<DailyHealthEntryScreen> {
             label: 'Người đi cùng',
             controller: _escort,
             maxLength: 100,
+            enabled: !_saving,
+          ),
+          const SizedBox(height: AppSpacing.space3),
+          AppTextField(
+            label: 'Số điện thoại người đi cùng',
+            labelSuffix: 'nếu có người đi cùng',
+            controller: _escortPhone,
+            errorText: _escortPhoneError,
+            maxLength: 20,
+            keyboardType: TextInputType.phone,
             enabled: !_saving,
           ),
         ],
@@ -399,7 +439,7 @@ class _HistoryCard extends StatelessWidget {
       if (entry.actions.isNotEmpty)
         'Xử trí: ${entry.actions.map((a) => a.label).join(', ')}',
       if (referral != null)
-        'Chuyển đến: ${[if (referral.place?.isNotEmpty ?? false) referral.place!, if (referral.time?.isNotEmpty ?? false) referral.time!, if (referral.escort?.isNotEmpty ?? false) 'đi cùng ${referral.escort}'].join(' · ')}',
+        'Chuyển đến: ${[if (referral.place?.isNotEmpty ?? false) referral.place!, if (referral.time?.isNotEmpty ?? false) referral.time!, if (referral.escort?.isNotEmpty ?? false) 'đi cùng ${referral.escort}', if (referral.escortPhone?.isNotEmpty ?? false) referral.escortPhone!].join(' · ')}',
       if (entry.note?.isNotEmpty ?? false) 'Ghi chú: ${entry.note}',
     ];
     return AppCard(

@@ -143,12 +143,27 @@ void main() {
     );
   });
 
+  testWidgets('Bỏ trống thân nhiệt ⇒ báo bắt buộc, không gửi', (tester) async {
+    final source = fakeSource();
+    await pumpDailyHealth(tester, source);
+    await openKid(tester, 'Nguyễn Minh Anh');
+    await tester.tap(find.text('Lưu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Vui lòng nhập thân nhiệt.'), findsOneWidget);
+    final sheet = (await tester.runAsync(() => source.loadSheet('x')))!;
+    expect(
+      sheet.kids.firstWhere((kid) => kid.childId == 'child-1').checked,
+      isFalse,
+    );
+  });
+
   testWidgets(
     'HLT-14: Có dấu hiệu ⇒ chọn biểu hiện + xử trí, gửi đúng mã enum BE',
     (tester) async {
       final source = fakeSource();
       await pumpDailyHealth(tester, source);
       await openKid(tester, 'Nguyễn Minh Anh');
+      await tester.enterText(find.byType(TextField).first, '37,2');
       await tester.tap(find.text('Có dấu hiệu'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Sốt'));
@@ -164,7 +179,7 @@ void main() {
       expect(latest.observation.code, 'NOTED');
       expect(latest.symptoms.map((s) => s.code), ['FEVER']);
       expect(latest.actions.map((a) => a.code), ['PARENT_INFORMED']);
-      expect(latest.temperature, isNull);
+      expect(latest.temperature, 37.2);
     },
   );
 

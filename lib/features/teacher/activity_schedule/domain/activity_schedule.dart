@@ -5,17 +5,23 @@ import 'package:flutter/foundation.dart';
 @immutable
 class ScheduleEntry {
   const ScheduleEntry({
-    required this.time,
     required this.title,
     this.detail,
-    this.isCurrent = false,
+    this.goals = const [],
   });
 
-  /// "08:00"
-  final String time;
   final String title;
   final String? detail;
-  final bool isCurrent;
+  final List<ScheduleGoal> goals;
+}
+
+@immutable
+class ScheduleGoal {
+  const ScheduleGoal({required this.id, required this.text, this.number});
+
+  final String id;
+  final int? number;
+  final String text;
 }
 
 @immutable

@@ -95,6 +95,7 @@ class LiveDailyHealthSource implements DailyHealthSource {
                     'place': referral.place,
                     'time': referral.time,
                     'escort': referral.escort,
+                    'escortPhone': referral.escortPhone,
                   },
               },
             )
@@ -156,6 +157,7 @@ class LiveDailyHealthSource implements DailyHealthSource {
               place: referral['place']?.toString(),
               time: referral['time']?.toString(),
               escort: referral['escort']?.toString(),
+              escortPhone: referral['escortPhone']?.toString(),
             ),
       recordedAt: switch (data['recordedAt']) {
         final String at => DateTime.parse(at).toLocal(),

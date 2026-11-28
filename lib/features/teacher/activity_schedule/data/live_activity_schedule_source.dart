@@ -38,9 +38,18 @@ class LiveActivityScheduleSource implements ActivityScheduleSource {
         if (title.isEmpty && topic.isEmpty) continue;
         entries.add(
           ScheduleEntry(
-            time: '',
             title: title.isEmpty ? topic : title,
             detail: topic.isEmpty || topic == title ? null : topic,
+            goals: [
+              for (final goal
+                  in (activity['goals'] as List? ?? const []).whereType<Map>())
+                if ((goal['text']?.toString().trim() ?? '').isNotEmpty)
+                  ScheduleGoal(
+                    id: '${goal['id']}',
+                    number: (goal['goalNo'] as num?)?.toInt(),
+                    text: goal['text'].toString().trim(),
+                  ),
+            ],
           ),
         );
       }

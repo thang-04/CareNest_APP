@@ -5,28 +5,12 @@ class FakeActivityScheduleSource implements ActivityScheduleSource {
   const FakeActivityScheduleSource();
 
   static const _common = [
-    ScheduleEntry(
-      time: '07:00',
-      title: 'Đón trẻ · Thể dục sáng',
-      detail: 'Bài “Chim sẻ”',
-    ),
+    ScheduleEntry(title: 'Đón trẻ · Thể dục sáng', detail: 'Bài “Chim sẻ”'),
   ];
   static const _tail = [
-    ScheduleEntry(
-      time: '10:30',
-      title: 'Ăn trưa · Ngủ trưa',
-      detail: 'Đến 14:00',
-    ),
-    ScheduleEntry(
-      time: '14:15',
-      title: 'Hoạt động chiều',
-      detail: 'Ôn bài hát “Mùa thu”',
-    ),
-    ScheduleEntry(
-      time: '15:30',
-      title: 'Nêu gương · Trả trẻ',
-      detail: 'Đánh giá cuối ngày',
-    ),
+    ScheduleEntry(title: 'Ăn trưa · Ngủ trưa', detail: 'Đến 14:00'),
+    ScheduleEntry(title: 'Hoạt động chiều', detail: 'Ôn bài hát “Mùa thu”'),
+    ScheduleEntry(title: 'Nêu gương · Trả trẻ', detail: 'Đánh giá cuối ngày'),
   ];
 
   @override
@@ -37,18 +21,26 @@ class FakeActivityScheduleSource implements ActivityScheduleSource {
       DateTime.monday: const [
         ..._common,
         ScheduleEntry(
-          time: '08:00',
           title: 'Hoạt động học: Tạo hình',
-          detail: 'Tô màu chiếc lá mùa thu · Đang diễn ra',
-          isCurrent: true,
+          detail: 'Tô màu chiếc lá mùa thu',
+          goals: [
+            ScheduleGoal(
+              id: 'goal-12',
+              number: 12,
+              text: 'Trẻ phối hợp màu sắc và tô trong phạm vi hình.',
+            ),
+            ScheduleGoal(
+              id: 'goal-18',
+              number: 18,
+              text: 'Trẻ mạnh dạn giới thiệu sản phẩm của mình.',
+            ),
+          ],
         ),
         ScheduleEntry(
-          time: '09:00',
           title: 'Hoạt động ngoài trời',
           detail: 'Quan sát cây xanh sân trường',
         ),
         ScheduleEntry(
-          time: '09:40',
           title: 'Hoạt động góc',
           detail: 'Góc nghệ thuật · góc xây dựng',
         ),
@@ -57,12 +49,10 @@ class FakeActivityScheduleSource implements ActivityScheduleSource {
       DateTime.tuesday: const [
         ..._common,
         ScheduleEntry(
-          time: '08:00',
           title: 'Hoạt động học: Âm nhạc',
           detail: 'Hát “Lá vàng rơi”',
         ),
         ScheduleEntry(
-          time: '09:00',
           title: 'Hoạt động ngoài trời',
           detail: 'Nhặt lá làm tranh',
         ),
@@ -71,26 +61,19 @@ class FakeActivityScheduleSource implements ActivityScheduleSource {
       DateTime.wednesday: const [
         ..._common,
         ScheduleEntry(
-          time: '08:00',
           title: 'Hoạt động học: Làm quen toán',
           detail: 'Đếm số lá trong nhóm',
         ),
-        ScheduleEntry(
-          time: '09:00',
-          title: 'Trò chơi vận động',
-          detail: 'Mèo đuổi chuột',
-        ),
+        ScheduleEntry(title: 'Trò chơi vận động', detail: 'Mèo đuổi chuột'),
         ..._tail,
       ],
       DateTime.thursday: const [
         ..._common,
         ScheduleEntry(
-          time: '08:00',
           title: 'Hoạt động học: Văn học',
           detail: 'Truyện “Chiếc lá nhỏ”',
         ),
         ScheduleEntry(
-          time: '09:00',
           title: 'Hoạt động góc',
           detail: 'Góc phân vai · bán hàng',
         ),
@@ -99,12 +82,10 @@ class FakeActivityScheduleSource implements ActivityScheduleSource {
       DateTime.friday: const [
         ..._common,
         ScheduleEntry(
-          time: '08:00',
           title: 'Hoạt động học: Khám phá',
           detail: 'Mùa thu có gì?',
         ),
         ScheduleEntry(
-          time: '09:00',
           title: 'Sinh hoạt cuối tuần',
           detail: 'Bình bầu bé ngoan',
         ),

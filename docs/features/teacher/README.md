@@ -60,6 +60,7 @@ Giáo viên chỉ truy cập **lớp được phân công** (`BE:` AUTH-03, scop
 - BE: card `BE:docs/modules/health.md` · flow `BE:docs/business/flows/health-check.md` · rule HLT-01 (mặc định 3 lần/năm, BE cấu hình — không hard-code chu kỳ), HLT-09 (GV cân đo lớp mình), HLT-10 (BE phân loại theo WHO, GV chỉnh kèm lý do), HLT-11 (phụ huynh thấy sau công bố), HLT-13 (sửa số đo kèm lý do, có lịch sử), HLT-14 (sức khỏe trong ngày: triệu chứng, xử trí, báo phụ huynh ngay). Nhiệt độ đầu ngày không thuộc màn này (HLT-07, mục Điểm danh).
 - App T07 / T07.1 (user 16/11/2026): danh sách đã/chưa đo; GV nhập chiều cao **40,0–150,0 cm** và cân nặng **3,0–60,0 kg** theo `HealthMeasurementRequest`; ghi chú tối đa 500 ký tự. Sửa số đo bắt buộc lý do tối đa 300 ký tự (HLT-13). Lưu là công bố ngay (HLT-11), không có công tắc công bố. "Kết quả" do BE trả; APP không tự phân loại/chẩn đoán.
 - Màn Sức khỏe là điểm vào chung: kiểm tra đầu ngày + lối `Cân nặng & chiều cao`; dữ liệu giả hiện sau interface nguồn dữ liệu cho tới phase nối API thật.
+- Known pitfall: mỗi lần ghi sức khỏe trong ngày bắt buộc có thân nhiệt 20,0–45,0 °C; domain vẫn cho đọc `null` để tương thích dữ liệu cũ nhưng form không được gửi rỗng (`APP-CTR-261129-daily-health-temperature-required`).
 
 ### Chụp và gửi ảnh bữa ăn — **đã bỏ (user 2026-11-17)**
 - User 17/11: chỉ **bếp** đăng ảnh bữa ăn, theo nhóm tuổi (NUT-16; `docs/features/kitchen/README.md`). Màn T15/T16 của GV (mockup `docs/design/figma/teacher-15-16-meal-photo-capture-send.png`) đã xoá cả code lẫn test; GV không chụp, không gửi ảnh bữa.
@@ -77,6 +78,8 @@ Giáo viên chỉ truy cập **lớp được phân công** (`BE:` AUTH-03, scop
 ### Lịch hoạt động
 - Mockup T10 hiển thị hoạt động từ kế hoạch ngày đã ban hành. Giáo viên soạn và duyệt kế hoạch trên Web theo OBS-07, EDU-01 và ADR-0019.
 - Lịch hoạt động và Trang chủ đọc danh sách ngày trong trường `data.days` của `GET /classes/{classId}/teaching-activities`. Xem [lỗi đọc phản hồi theo tuần](../../knowledge/incidents/APP-CTR-261128-teaching-activities-week-response.md).
+- User chốt 29/11/2026: màn App chỉ liệt kê loại hoạt động và nội dung/chủ đề; không dựng mốc giờ hay trạng thái “Đang diễn ra” vì giáo án ngày không quy định giờ dạy từng hoạt động.
+- Mỗi hoạt động có mục tiêu thì hiện số mục tiêu; cô chạm vào hoạt động để xem `goalNo` và nội dung các mục tiêu BE trả về. APP chỉ xem, không sửa mục tiêu.
 
 ## Known pitfalls
 - Chưa có. Thêm 1 dòng/bẫy, link incident (`docs/knowledge/incidents/`).

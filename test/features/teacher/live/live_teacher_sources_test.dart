@@ -286,8 +286,13 @@ void main() {
             'observation': 'NOTED',
             'symptoms': ['FEVER'],
             'note': 'Sốt nhẹ',
-            'actions': ['MONITOR'],
-            'referral': {'place': 'Phòng y tế', 'time': '09:30'},
+            'actions': ['MONITOR', 'REFERRAL'],
+            'referral': {
+              'place': 'Phòng y tế',
+              'time': '09:30',
+              'escort': 'Cô Lan',
+              'escortPhone': '0912345678',
+            },
             'recordedAt': '2026-11-26T02:00:00Z',
           };
         },
@@ -301,8 +306,14 @@ void main() {
           observation: HealthObservation.noted,
           temperature: 38.2,
           symptoms: const [HealthSymptom.fever],
-          actions: const [HealthAction.monitor],
+          actions: const [HealthAction.monitor, HealthAction.referral],
           note: 'Sốt nhẹ',
+          referral: const HealthReferral(
+            place: 'Phòng y tế',
+            time: '09:30',
+            escort: 'Cô Lan',
+            escortPhone: '0912345678',
+          ),
         ),
       );
       expect(sent!['requestId'], 'req-1');
@@ -310,10 +321,16 @@ void main() {
       expect(sent!['date'], '2026-11-26');
       expect(sent!['observation'], 'NOTED');
       expect(sent!['symptoms'], ['FEVER']);
-      expect(sent!.containsKey('referral'), isFalse);
+      expect(sent!['referral'], {
+        'place': 'Phòng y tế',
+        'time': '09:30',
+        'escort': 'Cô Lan',
+        'escortPhone': '0912345678',
+      });
       expect(saved.requestId, 'req-1');
       expect(saved.referral!.place, 'Phòng y tế');
-      expect(saved.actions, [HealthAction.monitor]);
+      expect(saved.referral!.escortPhone, '0912345678');
+      expect(saved.actions, [HealthAction.monitor, HealthAction.referral]);
     });
   });
 
@@ -522,6 +539,9 @@ void main() {
                   'key': 'hoc',
                   'label': 'Hoạt động học',
                   'topic': 'Tạo hình: Tô màu chiếc lá',
+                  'goals': [
+                    {'id': 91, 'goalNo': 12, 'text': 'Phối hợp màu sắc'},
+                  ],
                 },
               ],
             },
@@ -540,6 +560,11 @@ void main() {
       expect(
         week.days[DateTime.thursday]!.single.detail,
         'Tạo hình: Tô màu chiếc lá',
+      );
+      expect(week.days[DateTime.thursday]!.single.goals.single.number, 12);
+      expect(
+        week.days[DateTime.thursday]!.single.goals.single.text,
+        'Phối hợp màu sắc',
       );
     });
   });

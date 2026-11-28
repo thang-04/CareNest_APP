@@ -303,8 +303,21 @@ void main() {
     expect(find.text('Hoạt động học: Tạo hình'), findsOneWidget);
     expect(find.text('Hoạt động ngoài trời'), findsOneWidget);
     expect(find.text('Hoạt động góc'), findsOneWidget);
+    expect(find.text('07:00'), findsNothing);
+    expect(find.text('08:00'), findsNothing);
+    expect(find.textContaining('Đang diễn ra'), findsNothing);
+    expect(find.text('2 mục tiêu'), findsOneWidget);
     expect(find.textContaining('iáo án'), findsNothing);
     expect(find.textContaining('duyệt'), findsNothing);
+    await tester.tap(find.text('Hoạt động học: Tạo hình'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mục tiêu 12'), findsOneWidget);
+    expect(
+      find.text('Trẻ phối hợp màu sắc và tô trong phạm vi hình.'),
+      findsOneWidget,
+    );
+    Navigator.of(tester.element(find.text('Mục tiêu 12'))).pop();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('T3'));
     await tester.pumpAndSettle();
     expect(find.text('Hoạt động học: Âm nhạc'), findsOneWidget);
