@@ -23,14 +23,13 @@ class LiveActivityScheduleSource implements ActivityScheduleSource {
               'GET',
               '/classes/$classId/teaching-activities?weekStart=${apiDate(monday)}',
             )
-            as List? ??
-        const [];
+            as Map? ??
+        const {};
+    final weekStart = DateTime.tryParse('${data['weekStart']}') ?? monday;
     final days = <int, List<ScheduleEntry>>{};
-    var weekLabel = '';
-    for (final raw in data.whereType<Map>()) {
+    for (final raw in (data['days'] as List? ?? const []).whereType<Map>()) {
       final date = DateTime.tryParse('${raw['date']}');
       if (date == null) continue;
-      weekLabel = raw['weekLabel']?.toString() ?? weekLabel;
       final entries = <ScheduleEntry>[];
       for (final activity
           in (raw['activities'] as List? ?? const []).whereType<Map>()) {
@@ -48,8 +47,10 @@ class LiveActivityScheduleSource implements ActivityScheduleSource {
       days[date.weekday] = entries;
     }
     return WeekSchedule(
-      weekStart: monday,
-      theme: weekLabel.isEmpty ? 'Hoạt động tuần' : weekLabel,
+      weekStart: weekStart,
+      theme: data['published'] == true
+          ? 'Kế hoạch đã ban hành'
+          : 'Hoạt động tuần',
       days: days,
     );
   }

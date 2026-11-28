@@ -156,6 +156,37 @@ void main() {
       expect(result.kids[2].status, AttendanceStatus.unexcused);
     });
 
+    test('loadMealCounts_readsBackendNumbersAndStatus', () async {
+      final api = ScriptedApi(session, {
+        'GET /meal-counts/class?classId=12&date=2026-11-26': (_) => {
+          'classId': 12,
+          'meals': [
+            {
+              'session': 'LUNCH',
+              'normal': 21,
+              'substitute': 2,
+              'status': 'CONFIRMED',
+              'needsReconfirmation': false,
+            },
+            {
+              'session': 'AFTERNOON',
+              'normal': 20,
+              'substitute': 0,
+              'status': 'CONFIRMED',
+              'needsReconfirmation': true,
+            },
+          ],
+        },
+      });
+      final counts = await LiveAttendanceSource(
+        api,
+      ).loadMealCounts('12', DateTime(2026, 11, 26));
+      expect(counts.map((c) => (c.session, c.servings, c.status)), [
+        (MealSession.lunch, 23, MealCountStatus.confirmed),
+        (MealSession.afternoon, 20, MealCountStatus.needsReconfirmation),
+      ]);
+    });
+
     test('save_putsEntriesWithoutNotRecorded', () async {
       Object? sent;
       final api = ScriptedApi(session, {
@@ -400,15 +431,23 @@ void main() {
     test('loadToday_includesFirstTeachingActivityToday', () async {
       final api = ScriptedApi(session, {
         ...routes(),
-        'GET /classes/12/teaching-activities?weekStart=2026-11-23': (_) => [
-          {
-            'date': '2026-11-26',
-            'weekLabel': 'Tuần 13',
-            'activities': [
-              {'label': 'Hoạt động học', 'topic': 'Tạo hình: Tô màu chiếc lá'},
-            ],
-          },
-        ],
+        'GET /classes/12/teaching-activities?weekStart=2026-11-23': (_) => {
+          'classId': 12,
+          'weekStart': '2026-11-23',
+          'published': true,
+          'days': [
+            {
+              'date': '2026-11-26',
+              'published': true,
+              'activities': [
+                {
+                  'label': 'Hoạt động học',
+                  'topic': 'Tạo hình: Tô màu chiếc lá',
+                },
+              ],
+            },
+          ],
+        },
       });
       final schedule = LiveActivityScheduleSource(
         api,
@@ -431,7 +470,6 @@ void main() {
       final api = ScriptedApi(session, {
         'GET /classes/12/menu?weekStart=2026-11-23': (_) => {
           'classId': 12,
-          'className': 'Mầm 3A',
           'weekStart': '2026-11-23',
           'published': true,
           'days': [
@@ -441,7 +479,10 @@ void main() {
               'meals': [
                 {
                   'session': 'LUNCH',
-                  'dishes': ['Cơm', 'Canh bí đỏ'],
+                  'dishes': [
+                    {'name': 'Cơm', 'allergens': <Object>[]},
+                    {'name': 'Canh bí đỏ', 'allergens': <Object>[]},
+                  ],
                 },
               ],
             },
@@ -452,7 +493,7 @@ void main() {
         api,
         clock: () => DateTime(2026, 11, 26),
       ).loadWeek('12');
-      expect(week.groups.single, ('12', 'Mầm 3A'));
+      expect(week.groups.single, ('12', 'Lớp của cô'));
       expect(week.publishedNote, 'Đã công bố');
       expect(
         week.days[DateTime(2026, 11, 23)]!['12']!.meals.single.dishes,
@@ -462,25 +503,30 @@ void main() {
 
     test('schedule maps approved teaching activities by day', () async {
       final api = ScriptedApi(session, {
-        'GET /classes/12/teaching-activities?weekStart=2026-11-23': (_) => [
-          {
-            'date': '2026-11-26',
-            'weekLabel': 'Tuần 13',
-            'activities': [
-              {
-                'key': 'hoc',
-                'label': 'Hoạt động học',
-                'topic': 'Tạo hình: Tô màu chiếc lá',
-              },
-            ],
-          },
-        ],
+        'GET /classes/12/teaching-activities?weekStart=2026-11-23': (_) => {
+          'classId': 12,
+          'weekStart': '2026-11-23',
+          'published': true,
+          'days': [
+            {
+              'date': '2026-11-26',
+              'published': true,
+              'activities': [
+                {
+                  'key': 'hoc',
+                  'label': 'Hoạt động học',
+                  'topic': 'Tạo hình: Tô màu chiếc lá',
+                },
+              ],
+            },
+          ],
+        },
       });
       final week = await LiveActivityScheduleSource(
         api,
         clock: () => DateTime(2026, 11, 26),
       ).loadWeek('12');
-      expect(week.theme, 'Tuần 13');
+      expect(week.theme, 'Kế hoạch đã ban hành');
       expect(week.days[DateTime.thursday]!.single.title, 'Hoạt động học');
       expect(
         week.days[DateTime.thursday]!.single.detail,

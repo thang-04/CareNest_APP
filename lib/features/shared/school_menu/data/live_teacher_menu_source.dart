@@ -27,7 +27,7 @@ class LiveTeacherMenuSource implements SchoolMenuSource {
             as Map? ??
         const {};
     final weekStart = DateTime.tryParse('${data['weekStart']}') ?? monday;
-    final className = data['className']?.toString() ?? 'Lớp';
+    const className = 'Lớp của cô';
     final published = data['published'] == true;
     final days = <DateTime, Map<String, AgeGroupMenu>>{};
     for (final raw in (data['days'] as List? ?? const []).whereType<Map>()) {
@@ -36,7 +36,11 @@ class LiveTeacherMenuSource implements SchoolMenuSource {
       final meals = <MenuMeal>[];
       for (final meal in (raw['meals'] as List? ?? const []).whereType<Map>()) {
         final dishes = (meal['dishes'] as List? ?? const [])
-            .map((dish) => dish.toString())
+            .map(
+              (dish) => dish is Map
+                  ? dish['name']?.toString() ?? ''
+                  : dish.toString(),
+            )
             .where((dish) => dish.isNotEmpty)
             .join(' · ');
         if (dishes.isEmpty) continue;

@@ -30,6 +30,23 @@ enum MealSession {
   final String label;
 }
 
+/// Trạng thái sổ báo ăn một bữa (BE `ClassMealCountResponse.Meal`, NUT-02/03).
+enum MealCountStatus { open, pending, confirmed, needsReconfirmation, unknown }
+
+/// Số suất một bữa của lớp do BE tính; APP chỉ hiển thị (NUT-01).
+@immutable
+class ClassMealCount {
+  const ClassMealCount({
+    required this.session,
+    required this.servings,
+    required this.status,
+  });
+
+  final MealSession session;
+  final int servings;
+  final MealCountStatus status;
+}
+
 /// Buổi trong đơn nghỉ / bản ghi — khớp enum BE `LeavePart`.
 enum DayPartCode {
   fullDay('FULL_DAY', 'Cả ngày'),

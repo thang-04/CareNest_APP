@@ -19,6 +19,7 @@ Giáo viên chỉ truy cập **lớp được phân công** (`BE:` AUTH-03, scop
 - Không: tự tính số suất từ số trẻ có mặt (NUT-01 — BE làm).
 - Mockup T02 (user 2026-10-13): mỗi bé hai nút Có mặt / Vắng; bé có đơn nghỉ bấm "Vắng" vẫn là có phép (ATT-04); báo ăn mặc định "có ăn", bấm tên bé để đổi. Mockup có "Ăn 1 bữa · Trưa" (báo ăn theo từng bữa) — BE đã bỏ báo ăn riêng từ 28/10, xem Lệch BE bên dưới.
 - Lệch BE (16/11): BE ATT-02 vẫn suy ra Có mặt = ăn mọi bữa và bỏ qua `meals` client gửi. APP đã có UI chọn trẻ Có mặt nhưng không ăn theo yêu cầu mới, nhưng chỉ lưu được dữ liệu giả cho tới khi BE đổi contract; không được coi là đã nối API thật. Giờ khóa đã lấy từ field BE trả (`lockAt`), đúng ATT-06.
+- Số suất (user 28/11/2026): màn điểm danh hiện thẻ "Suất ăn của lớp" từ `GET /meal-counts/class?classId=&date=` như Web — mỗi bữa số suất và trạng thái sổ do BE trả; APP không tự đếm, lỗi tải thì ẩn thẻ. BE hiện đã nhận `meals` khi lưu điểm danh (`AttendanceServiceImpl.mealsOf`), nên ghi chú "Lệch BE (16/11)" ở trên không còn đúng.
 
 ### Đánh giá trẻ (chỉ xem)
 - BE: card `BE:docs/modules/learning-observation.md` · flow `BE:docs/business/flows/child-observation.md` · rule OBS-01, OBS-02, OBS-07, OBS-10, OBS-12, OBS-13

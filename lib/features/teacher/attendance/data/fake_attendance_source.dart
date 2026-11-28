@@ -7,6 +7,7 @@ import 'package:carenest_app/features/teacher/class_roster/data/fake_class_roste
 abstract interface class AttendanceSource {
   Future<AttendanceSheet> loadSheet(String classId, {DateTime? date});
   Future<void> save(String classId, DateTime date, List<KidAttendance> kids);
+  Future<List<ClassMealCount>> loadMealCounts(String classId, DateTime date);
 }
 
 /// Dữ liệu giả lớp Mầm 3A (28 trẻ) đầu giờ 12/10, dạng như BE: chưa trẻ nào được ghi thủ công; Khánh Linh
@@ -31,6 +32,19 @@ class FakeAttendanceSource implements AttendanceSource {
 
   /// Ngày đã yêu cầu ở lần tải gần nhất (để test kiểm tra tham số).
   DateTime? lastRequestedDate;
+
+  /// Số suất giả như BE trả; không suy ra từ danh sách trẻ.
+  List<ClassMealCount> mealCounts = const [];
+  bool failMealCounts = false;
+
+  @override
+  Future<List<ClassMealCount>> loadMealCounts(
+    String classId,
+    DateTime date,
+  ) async {
+    if (failMealCounts) throw Exception('meal counts');
+    return mealCounts;
+  }
 
   static final _today = FakeParentHomeSource.today;
 

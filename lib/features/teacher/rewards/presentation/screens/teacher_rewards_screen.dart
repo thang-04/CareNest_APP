@@ -171,6 +171,8 @@ class _TeacherRewardsScreenState extends State<TeacherRewardsScreen> {
       : DateLabels.range(p.start, p.end);
 
   List<Widget> _boardView() {
+    const ticketLeftInset = AppSpacing.space4;
+    const ticketTopInset = AppSpacing.space1;
     final board = _board;
     if (board == null) return const [AppSkeletonList(rows: 5)];
     final period = board.period;
@@ -278,8 +280,8 @@ class _TeacherRewardsScreenState extends State<TeacherRewardsScreen> {
         if (row.hasTicket || !row.canIssue || row.issuedElsewhere)
           Padding(
             padding: const EdgeInsets.only(
-              left: AppSpacing.space4,
-              top: AppSpacing.space1,
+              left: ticketLeftInset,
+              top: ticketTopInset,
             ),
             child: Text(
               [

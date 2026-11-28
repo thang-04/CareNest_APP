@@ -65,6 +65,39 @@ class LiveAttendanceSource implements AttendanceSource {
     );
   }
 
+  /// `GET /meal-counts/class`: cùng số và trạng thái Web hiển thị cho giáo viên.
+  @override
+  Future<List<ClassMealCount>> loadMealCounts(
+    String classId,
+    DateTime date,
+  ) async {
+    final data =
+        await _api.json(
+              'GET',
+              '/meal-counts/class?classId=$classId&date=${apiDate(date)}',
+            )
+            as Map? ??
+        const {};
+    return [
+      for (final meal in (data['meals'] as List? ?? const []).whereType<Map>())
+        for (final session in _sessions([meal['session']]))
+          ClassMealCount(
+            session: session,
+            servings:
+                ((meal['normal'] as num?)?.toInt() ?? 0) +
+                ((meal['substitute'] as num?)?.toInt() ?? 0),
+            status: meal['needsReconfirmation'] == true
+                ? MealCountStatus.needsReconfirmation
+                : switch (meal['status']) {
+                    'OPEN' => MealCountStatus.open,
+                    'PENDING_CONFIRMATION' => MealCountStatus.pending,
+                    'CONFIRMED' => MealCountStatus.confirmed,
+                    _ => MealCountStatus.unknown,
+                  },
+          ),
+    ];
+  }
+
   static List<MealSession> _sessions(Object? codes) => [
     for (final code in codes as List? ?? const [])
       ...MealSession.values.where((s) => s.code == code),

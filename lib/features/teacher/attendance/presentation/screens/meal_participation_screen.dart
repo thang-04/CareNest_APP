@@ -71,6 +71,7 @@ class _MealParticipationScreenState extends State<MealParticipationScreen> {
   void _finish() => Navigator.of(context).pop(_kids);
 
   Widget _row(KidAttendance kid) {
+    const mealInset = AppSpacing.space3;
     final textTheme = Theme.of(context).textTheme;
     final registered = kid.mealRegistered;
     final sessions = _sessions(kid);
@@ -125,7 +126,7 @@ class _MealParticipationScreenState extends State<MealParticipationScreen> {
                 padding: const EdgeInsets.only(
                   left: AppSpacing.pagePadding,
                   right: AppSpacing.pagePadding,
-                  bottom: AppSpacing.space3,
+                  bottom: mealInset,
                 ),
                 child: Wrap(
                   spacing: AppSpacing.space2,

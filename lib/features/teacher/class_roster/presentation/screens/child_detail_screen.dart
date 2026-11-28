@@ -227,9 +227,10 @@ class _Field extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const fieldTopInset = AppSpacing.space1;
     final textTheme = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.space1),
+      padding: const EdgeInsets.only(top: fieldTopInset),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -255,11 +256,12 @@ class _MeasureTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const cellVerticalInset = AppSpacing.space2;
     final textTheme = Theme.of(context).textTheme;
     final head = textTheme.labelMedium?.copyWith(color: AppColors.textMuted);
     String num(double? v) => v == null ? '—' : formatMeasure(v);
     Widget cell(Widget child) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.space2),
+      padding: const EdgeInsets.symmetric(vertical: cellVerticalInset),
       child: child,
     );
     return Table(

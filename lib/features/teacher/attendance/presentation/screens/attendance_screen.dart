@@ -18,6 +18,7 @@ import 'package:carenest_app/features/teacher/attendance/data/fake_attendance_so
 import 'package:carenest_app/features/teacher/attendance/domain/attendance.dart';
 import 'package:carenest_app/features/teacher/attendance/presentation/screens/meal_participation_screen.dart';
 import 'package:carenest_app/features/teacher/attendance/presentation/widgets/attendance_kid_row.dart';
+import 'package:carenest_app/features/teacher/attendance/presentation/widgets/class_meal_card.dart';
 import 'package:carenest_app/features/teacher/shared/class_option.dart';
 
 enum _SaveState { idle, saving, saved, failed }
@@ -63,6 +64,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   late final DateTime _today = _dateOnly(widget.today ?? DateTime.now());
   late DateTime _date = _today;
   AttendanceSheet? _sheet;
+  List<ClassMealCount>? _mealCounts;
   List<KidAttendance> _kids = const [];
   Map<String, KidAttendance> _saved = const {};
   bool _loading = true;
@@ -97,6 +99,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       _loading = true;
       _loadError = null;
       _saveState = _SaveState.idle;
+      _mealCounts = null;
     });
     try {
       final sheet = await _source.loadSheet(
@@ -111,6 +114,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         _saved = {for (final kid in sheet.kids) kid.childId: kid};
         _loading = false;
       });
+      _loadMealCounts(sheet.date);
     } catch (error) {
       if (!mounted || seq != _loadSeq) return;
       setState(() {
@@ -118,6 +122,19 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         _loading = false;
       });
     }
+  }
+
+  /// Thẻ phụ: lỗi hoặc BE chưa có API thì ẩn, không chặn điểm danh.
+  Future<void> _loadMealCounts(DateTime date) async {
+    final seq = _loadSeq;
+    List<ClassMealCount>? counts;
+    try {
+      counts = await _source.loadMealCounts(widget.classId, date);
+    } catch (_) {
+      counts = null;
+    }
+    if (!mounted || seq != _loadSeq) return;
+    setState(() => _mealCounts = counts);
   }
 
   Future<void> _pickDate() async {
@@ -130,6 +147,33 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       helpText: 'Chọn ngày',
     );
     if (picked == null || !mounted) return;
+    if (_dirtyKids.isNotEmpty) {
+      final discard = await showAppBottomSheet<bool>(
+        context: context,
+        title: 'Bỏ thay đổi chưa lưu?',
+        builder: (sheetContext) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Các lựa chọn điểm danh và bữa ăn chưa lưu sẽ bị bỏ.'),
+            const SizedBox(height: AppSpacing.space4),
+            AppButton(
+              label: 'Bỏ và xem ngày',
+              variant: AppButtonVariant.danger,
+              expand: true,
+              onPressed: () => Navigator.of(sheetContext).pop(true),
+            ),
+            const SizedBox(height: AppSpacing.space2),
+            AppButton(
+              label: 'Ở lại',
+              variant: AppButtonVariant.text,
+              expand: true,
+              onPressed: () => Navigator.of(sheetContext).pop(false),
+            ),
+          ],
+        ),
+      );
+      if (discard != true || !mounted) return;
+    }
     setState(() => _date = _dateOnly(picked));
     _load();
   }
@@ -226,6 +270,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         _saved = {for (final kid in _kids) kid.childId: kid};
         _saveState = _SaveState.saved;
       });
+      _loadMealCounts(sheet.date);
       widget.onSaved?.call();
       widget.onOpenHealth?.call(widget.classId, sheet.date);
     } catch (_) {
@@ -330,6 +375,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   );
 
   Widget _buildBody() {
+    const loadingInset = AppSpacing.space3;
     if (_sheet == null && _loading) {
       return const SingleChildScrollView(
         padding: EdgeInsets.all(AppSpacing.pagePadding),
@@ -371,7 +417,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         if (index == 0) return _buildHeader(sheet);
         if (_loading) {
           return const Padding(
-            padding: EdgeInsets.only(top: AppSpacing.space3),
+            padding: EdgeInsets.only(top: loadingInset),
             child: AppSkeletonList(rows: 5),
           );
         }
@@ -483,22 +529,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               ? null
               : _chooseMealParticipation,
         ),
-        const SizedBox(height: AppSpacing.space2),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(AppIcons.meal, size: 18, color: AppColors.textMuted),
-            const SizedBox(width: AppSpacing.space1),
-            Flexible(
-              child: Text(
-                'Suất ăn: $_mealCount/$_presentCount trẻ có mặt',
-                style: textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textMuted,
-                ),
-              ),
-            ),
-          ],
-        ),
+        if (_mealCounts case final meals?) ...[
+          const SizedBox(height: AppSpacing.space3),
+          ClassMealCard(meals: meals, unsaved: _dirtyKids.isNotEmpty),
+        ],
         if (widget.onOpenSummary != null ||
             (!_editable && widget.onOpenHealth != null)) ...[
           const SizedBox(height: AppSpacing.space2),

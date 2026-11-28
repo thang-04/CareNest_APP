@@ -192,6 +192,7 @@ class _HealthMeasureListScreenState extends State<HealthMeasureListScreen> {
         ),
       for (final kid in kids) ...[
         AppCard(
+          key: ValueKey('measure-${kid.childId}'),
           flush: true,
           child: AppListRow(
             leading: AppAvatar(name: kid.fullName),

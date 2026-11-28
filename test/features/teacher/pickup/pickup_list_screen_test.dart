@@ -7,6 +7,7 @@ import 'package:carenest_app/features/teacher/pickup/data/fake_pickup_source.dar
 import 'package:carenest_app/features/teacher/pickup/domain/pickup.dart';
 import 'package:carenest_app/features/teacher/pickup/presentation/screens/pickup_list_screen.dart';
 import 'package:carenest_app/features/teacher/pickup/presentation/screens/pickup_result_screen.dart';
+import 'package:carenest_app/features/teacher/pickup/presentation/screens/pickup_verify_screen.dart';
 import 'package:carenest_app/features/teacher/shared/class_option.dart';
 
 import '../../../helpers/pump_app.dart';
@@ -36,28 +37,38 @@ class _PastBoardSource extends FakePickupSource {
 }
 
 void main() {
-  testWidgets('tab Chờ đón / Tất cả / Đã đón có số đếm, lọc theo tab', (
+  testWidgets('bảng trả trẻ tối giản có số đếm, tìm kiếm và trạng thái', (
     tester,
   ) async {
     await pump(
       tester,
       PickupListScreen(onVerify: noop, source: FakePickupSource()),
     );
-    expect(find.text('Đón trẻ'), findsOneWidget);
-    expect(find.text('Chờ đón (7)'), findsOneWidget);
-    expect(find.textContaining('Đã đón ('), findsOneWidget);
-    expect(find.text('Tìm tên trẻ...'), findsOneWidget);
+    expect(find.text('Trả trẻ'), findsWidgets);
+    expect(find.bySemanticsLabel(RegExp(r'^Chờ đón: ')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^Đã đón: ')), findsOneWidget);
+    expect(find.text('Tìm tên bé…'), findsOneWidget);
     expect(find.text('Hôm nay'), findsOneWidget);
     expect(find.text('Trả trẻ'), findsWidgets);
-    expect(find.text('1 lần không trả trẻ'), findsOneWidget);
-
-    await tester.tap(find.textContaining('Đã đón ('));
-    await tester.pumpAndSettle();
-    expect(find.text('Trả trẻ'), findsNothing);
-    expect(find.text('Khớp ảnh đăng ký'), findsWidgets);
+    expect(find.textContaining('1 lần không trả trẻ'), findsOneWidget);
+    expect(find.text('Đã đón'), findsWidgets);
   });
 
-  testWidgets('Trả trẻ gọi onVerify; Gọi phụ huynh chỉ hiện khi có onCall', (
+  testWidgets('màn Trả trẻ có nút Gọi cho từng phụ huynh', (tester) async {
+    final source = FakePickupSource();
+    final childId = (await tester.runAsync(
+      () => source.loadBoard('mam-3a'),
+    ))!.rows.first.childId;
+    await pump(
+      tester,
+      PickupVerifyScreen(childId: childId, onDone: () {}, source: source),
+    );
+    final calls = find.widgetWithText(AppButton, 'Gọi');
+    expect(calls, findsWidgets);
+    expect(tester.widget<AppButton>(calls.first).onPressed, isNotNull);
+  });
+
+  testWidgets('Trả trẻ gọi onVerify; gọi phụ huynh nằm trong màn chi tiết', (
     tester,
   ) async {
     final verified = <String>[];
@@ -71,20 +82,10 @@ void main() {
     );
     expect(find.text('Gọi phụ huynh'), findsNothing);
 
-    await pump(
-      tester,
-      PickupListScreen(
-        onVerify: (id) async => verified.add(id),
-        onCall: (id) async => called.add(id),
-        source: FakePickupSource(),
-      ),
-    );
-    await tester.tap(find.widgetWithText(AppButton, 'Gọi phụ huynh').first);
-    await tester.pumpAndSettle();
-    expect(called, hasLength(1));
     await tester.tap(find.widgetWithText(AppButton, 'Trả trẻ').first);
     await tester.pumpAndSettle();
     expect(verified, hasLength(1));
+    expect(called, isEmpty);
   });
 
   testWidgets('lớp chỉ xem ⇒ banner lịch sử, không có nút Trả trẻ', (
