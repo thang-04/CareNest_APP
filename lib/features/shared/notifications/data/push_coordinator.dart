@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:carenest_app/core/integration/mobile_api.dart';
 import 'package:carenest_app/core/integration/mobile_session.dart';
@@ -13,6 +14,13 @@ abstract interface class PushProvider {
   Stream<String> get tokenChanges;
   Stream<int> get opened;
   Stream<int> get foreground;
+}
+
+enum PushIssue {
+  unavailable,
+  permissionDenied,
+  tokenUnavailable,
+  registrationFailed,
 }
 
 class FirebasePushProvider implements PushProvider {
@@ -52,6 +60,7 @@ class PushCoordinator {
     this.api,
     this.onOpen, {
     this.onForeground,
+    this.onIssue,
     FlutterSecureStorage? storage,
     PushProvider? provider,
   }) : _storage = storage ?? const FlutterSecureStorage(),
@@ -60,6 +69,7 @@ class PushCoordinator {
   final MobileApi api;
   final void Function(int notificationId) onOpen;
   final void Function(int notificationId)? onForeground;
+  final void Function(PushIssue issue)? onIssue;
   final FlutterSecureStorage _storage;
   final PushProvider _provider;
   bool _ready = false;
@@ -71,7 +81,18 @@ class PushCoordinator {
   int? _ownerGeneration;
   int? _pendingId;
   final Set<String> _processing = {};
+  final Set<PushIssue> _reportedIssues = {};
   Future<void> _operations = Future.value();
+
+  void _report(PushIssue issue, [Object? error]) {
+    if (!_reportedIssues.add(issue)) return;
+    if (kDebugMode) {
+      debugPrint(
+        'CareNest push: ${issue.name}${error == null ? '' : ' ($error)'}',
+      );
+    }
+    onIssue?.call(issue);
+  }
 
   Future<bool> initialize() async {
     try {
@@ -86,7 +107,8 @@ class PushCoordinator {
       final initial = await _provider.initialNotification();
       if (initial != null && initial > 0) open(initial);
       return true;
-    } catch (_) {
+    } catch (error) {
+      _report(PushIssue.unavailable, error);
       return false;
     }
   }
@@ -149,13 +171,17 @@ class PushCoordinator {
       final permission = await _provider.requestPermission();
       final token = await _provider.token();
       if (!permission) {
+        // Thiết bị có thể đã đăng ký từ lần trước: giữ token để logout còn gỡ.
         _registeredToken = token;
+        _report(PushIssue.permissionDenied);
+      } else if (token == null || token.isEmpty) {
+        _report(PushIssue.tokenUnavailable);
       } else {
         _tokens = _provider.tokenChanges.listen(
           (value) =>
               unawaited(_enqueueRegister(owner, value).catchError((_) {})),
         );
-        if (token != null) await _enqueueRegister(owner, token);
+        await _enqueueRegister(owner, token);
       }
     } finally {
       await _openPending();
@@ -178,7 +204,12 @@ class PushCoordinator {
         }
       }
       _registeredToken = token;
-      await api.registerDevice(token);
+      try {
+        await api.registerDevice(token);
+      } catch (error) {
+        _report(PushIssue.registrationFailed, error);
+        rethrow;
+      }
     });
     return _operations;
   }
