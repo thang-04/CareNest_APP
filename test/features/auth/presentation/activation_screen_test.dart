@@ -140,11 +140,73 @@ void main() {
 
     expect(
       find.text(
-        'Mã kích hoạt sai hoặc đã hết hạn. Liên hệ nhà trường để gửi lại mã.',
+        'Mã kích hoạt sai hoặc đã hết hạn. Nếu bạn đã kích hoạt, hãy đăng nhập. '
+        'Nếu chưa, liên hệ nhà trường để cấp lại mã.',
       ),
       findsOneWidget,
     );
     expect(setup.signIns, isEmpty);
+  });
+
+  testWidgets('activation_saysWhoToContact_withoutExtraText', (tester) async {
+    await _pump(tester);
+
+    expect(find.textContaining('72 giờ'), findsNothing);
+    expect(find.textContaining('trong tin nhắn'), findsNothing);
+    expect(
+      find.text(
+        'Mất tin nhắn, mã hết hạn hoặc không nhận được mã? '
+        'Liên hệ nhà trường để được cấp lại mã.',
+      ),
+      findsOneWidget,
+    );
+    // Chưa cấu hình số ⇒ không bịa số, không có nút gọi
+    expect(find.textContaining('Gọi nhà trường'), findsNothing);
+  });
+
+  testWidgets('activation_withSchoolPhone_showsCallButton', (tester) async {
+    usePhoneSize(tester);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildLightTheme(),
+        home: ActivationScreen(
+          api: _FakeActivation(),
+          signInAs: (_) async {},
+          schoolPhone: '0900000099',
+        ),
+      ),
+    );
+
+    expect(
+      find.widgetWithText(AppButton, 'Gọi nhà trường: 0900000099'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('activation_alreadyActivated_goesBackToLogin', (tester) async {
+    usePhoneSize(tester);
+    await tester.pumpWidget(
+      MaterialApp(theme: buildLightTheme(), home: const Text('màn đăng nhập')),
+    );
+    tester
+        .state<NavigatorState>(find.byType(Navigator))
+        .push(
+          MaterialPageRoute<void>(
+            builder: (_) => ActivationScreen(
+              api: _FakeActivation(),
+              signInAs: (_) async {},
+            ),
+          ),
+        );
+    await tester.pumpAndSettle();
+    final back = find.text('Đã kích hoạt rồi? Đăng nhập');
+    await tester.ensureVisible(back);
+    await tester.pumpAndSettle();
+
+    await tester.tap(back);
+    await tester.pumpAndSettle();
+
+    expect(find.text('màn đăng nhập'), findsOneWidget);
   });
 
   testWidgets('activate_1009_showsPolicyUnderPassword', (tester) async {

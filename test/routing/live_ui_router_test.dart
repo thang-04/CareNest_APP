@@ -423,7 +423,7 @@ void main() {
     await session.signOut();
     await pumpLiveApp(tester, session, location: RoutePaths.login);
 
-    await tester.tap(find.text('Kích hoạt tài khoản'));
+    await tester.tap(find.text('Kích hoạt tài khoản mới'));
     await tester.pumpAndSettle();
 
     expect(find.byType(ActivationScreen), findsOneWidget);

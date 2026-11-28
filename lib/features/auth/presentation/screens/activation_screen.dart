@@ -11,6 +11,7 @@ import 'package:carenest_app/core/widgets/app_card.dart';
 import 'package:carenest_app/core/widgets/app_otp_field.dart';
 import 'package:carenest_app/core/widgets/app_text_field.dart';
 import 'package:carenest_app/features/auth/data/activation_api.dart';
+import 'package:carenest_app/features/auth/presentation/widgets/school_contact.dart';
 
 /// Kích hoạt tài khoản phụ huynh bằng mã SMS (BE AUTH-18, ADR-0026): đặt mật khẩu rồi đăng nhập Keycloak
 /// với tên đăng nhập BE trả. Kiểm ở App chỉ hỗ trợ nhập; BE kiểm lại mã và mật khẩu.
@@ -19,7 +20,10 @@ class ActivationScreen extends StatefulWidget {
     super.key,
     required this.api,
     required this.signInAs,
+    this.schoolPhone = schoolContactPhone,
   });
+
+  final String schoolPhone;
 
   final ActivationGateway api;
 
@@ -141,7 +145,8 @@ class _ActivationScreenState extends State<ActivationScreen> {
     switch (error) {
       case ApiFailure(status: 400, errorCode: 1006):
         _banner =
-            'Mã kích hoạt sai hoặc đã hết hạn. Liên hệ nhà trường để gửi lại mã.';
+            'Mã kích hoạt sai hoặc đã hết hạn. Nếu bạn đã kích hoạt, hãy đăng nhập. '
+            'Nếu chưa, liên hệ nhà trường để cấp lại mã.';
       case ApiFailure(status: 400, errorCode: 1009, :final message):
         _pwError = message;
       case ApiFailure(:final status) when status >= 500:
@@ -207,11 +212,6 @@ class _ActivationScreenState extends State<ActivationScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Nhập mã 6 số trong tin nhắn nhà trường gửi.',
-          style: textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
-        ),
-        const SizedBox(height: AppSpacing.space4),
         if (_banner != null) ...[
           AppBanner(kind: AppBannerKind.danger, message: _banner!),
           const SizedBox(height: AppSpacing.space4),
@@ -266,6 +266,14 @@ class _ActivationScreenState extends State<ActivationScreen> {
           expand: true,
           onPressed: _submit,
         ),
+        AppLinkButton(
+          label: 'Đã kích hoạt rồi? Đăng nhập',
+          onPressed: _submitting
+              ? null
+              : () => Navigator.of(context).maybePop(),
+        ),
+        const SizedBox(height: AppSpacing.space2),
+        SchoolContact(phone: widget.schoolPhone),
       ],
     );
   }
