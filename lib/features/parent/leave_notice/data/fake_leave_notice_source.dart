@@ -6,6 +6,7 @@ abstract interface class LeaveNoticeSource {
   DateTime get today;
   Future<List<LeaveNotice>> loadNotices(String childId);
   Future<LeaveNotice> submit(LeaveNoticeDraft draft);
+  Future<LeaveAttendanceSchedule> loadAttendanceSchedule(DateTime date);
 
   /// Huỷ đơn (BE `PATCH /leave-requests/{id}/cancel`): BE huỷ phần ngày còn huỷ được, ngày đã qua
   /// giờ chốt giữ "Vắng có phép" (user chốt 14/11); trả đơn sau khi huỷ.
@@ -74,6 +75,18 @@ class FakeLeaveNoticeSource implements LeaveNoticeSource {
 
   @override
   DateTime get today => FakeParentHomeSource.today;
+
+  @override
+  Future<LeaveAttendanceSchedule> loadAttendanceSchedule(DateTime date) async {
+    await Future<void>.delayed(delay);
+    if (mode == FakeMode.error) {
+      throw StateError('Không tải được giờ sinh hoạt');
+    }
+    return const LeaveAttendanceSchedule(
+      attendanceCutoff: '08:30',
+      afternoonStart: '13:30',
+    );
+  }
 
   @override
   Future<List<LeaveNotice>> loadNotices(String childId) async {

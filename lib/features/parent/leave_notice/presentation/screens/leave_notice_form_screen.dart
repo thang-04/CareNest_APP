@@ -58,6 +58,7 @@ class _LeaveNoticeFormScreenState extends State<LeaveNoticeFormScreen> {
   Object? _previewError;
   bool _previewLoading = false;
   int _previewRequest = 0;
+  Future<LeaveAttendanceSchedule?>? _attendanceSchedule;
 
   /// Công tắc "Bé tham gia ăn" cho bữa của buổi còn học; BE mặc định có ăn.
   bool _eats = true;
@@ -179,6 +180,23 @@ class _LeaveNoticeFormScreenState extends State<LeaveNoticeFormScreen> {
     _loadPreview();
   }
 
+  Future<LeaveAttendanceSchedule?>? _loadTodaySchedule() {
+    if (_from != _source.today) return null;
+    return _source
+        .loadAttendanceSchedule(_from)
+        .then<LeaveAttendanceSchedule?>(
+          (schedule) => schedule,
+          onError: (_) => null,
+        );
+  }
+
+  void _retryPreview() {
+    setState(() {
+      _attendanceSchedule = _loadTodaySchedule();
+    });
+    _loadPreview();
+  }
+
   Future<void> _pickFrom() async {
     final day = await _pickDay(
       title: 'Chọn ngày bắt đầu nghỉ',
@@ -189,6 +207,7 @@ class _LeaveNoticeFormScreenState extends State<LeaveNoticeFormScreen> {
     setState(() {
       _from = day;
       if (_to.isBefore(day)) _to = day;
+      _attendanceSchedule = _loadTodaySchedule();
     });
     _loadPreview();
   }
@@ -452,6 +471,25 @@ class _LeaveNoticeFormScreenState extends State<LeaveNoticeFormScreen> {
             disabled: _locked,
             onChanged: _submitting ? (_) {} : _selectSession,
           ),
+          if (_attendanceSchedule case final schedule?)
+            FutureBuilder<LeaveAttendanceSchedule?>(
+              future: schedule,
+              builder: (context, snapshot) {
+                final hours = snapshot.data;
+                if (snapshot.connectionState != ConnectionState.done ||
+                    hours == null) {
+                  return const SizedBox.shrink();
+                }
+                return Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.space2),
+                  child: Text(
+                    'Giờ chốt ${hours.attendanceCutoff} · '
+                    'Buổi chiều bắt đầu ${hours.afternoonStart}',
+                    style: textTheme.bodyMedium,
+                  ),
+                );
+              },
+            ),
           if (previewError != null) ...[
             const SizedBox(height: AppSpacing.space2),
             AppBanner(
@@ -465,7 +503,7 @@ class _LeaveNoticeFormScreenState extends State<LeaveNoticeFormScreen> {
                 alignment: Alignment.centerLeft,
                 child: AppLinkButton(
                   label: 'Thử lại',
-                  onPressed: _submitting ? null : _loadPreview,
+                  onPressed: _submitting ? null : _retryPreview,
                 ),
               ),
           ],

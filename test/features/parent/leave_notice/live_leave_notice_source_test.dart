@@ -51,6 +51,22 @@ void main() {
     sentBody = null;
   });
 
+  test('loadAttendanceSchedule_requestsDateAndNormalizesSchoolTimes', () async {
+    api.routes['GET /parent/attendance-schedule?date=2026-11-30'] = (_) => {
+      'date': '2026-11-30',
+      'attendanceCutoff': '08:30:00',
+      'afternoonStart': '13:45',
+    };
+
+    final schedule = await source.loadAttendanceSchedule(
+      DateTime(2026, 11, 30),
+    );
+
+    expect(schedule.attendanceCutoff, '08:30');
+    expect(schedule.afternoonStart, '13:45');
+    expect(api.calls, ['GET /parent/attendance-schedule?date=2026-11-30']);
+  });
+
   test('loadNotices_filtersChildAndMapsFields', () async {
     api.routes['GET /leave-requests/me'] = (_) => [
       _leave(

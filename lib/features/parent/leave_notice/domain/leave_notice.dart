@@ -9,6 +9,17 @@ enum LeaveSession { fullDay, morning, afternoon }
 /// Bữa ăn — BE `MealSession` (MORNING / LUNCH / AFTERNOON).
 enum LeaveMeal { morningSnack, lunch, afternoonSnack }
 
+@immutable
+class LeaveAttendanceSchedule {
+  const LeaveAttendanceSchedule({
+    required this.attendanceCutoff,
+    required this.afternoonStart,
+  });
+
+  final String attendanceCutoff;
+  final String afternoonStart;
+}
+
 /// Bữa theo lớp ngày áp dụng đầu tiên và các ngày áp dụng/bỏ qua do BE trả.
 @immutable
 class LeaveMealPlan {

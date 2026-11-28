@@ -466,8 +466,11 @@ void main() {
     (tester) async {
       final source = _TodaySource();
       await pumpForm(tester, source);
+      const hours = 'Giờ chốt 08:30 · Buổi chiều bắt đầu 13:30';
+      expect(find.text(hours), findsNothing);
       await pickToday(tester);
 
+      expect(find.text(hours), findsOneWidget);
       expect(
         find.text(
           'Đã qua giờ chốt: chỉ báo nghỉ được buổi chiều. '
@@ -549,6 +552,7 @@ void main() {
     await pickToday(tester);
     expect(selectedSegment(tester, 'Buổi sáng'), isTrue);
     expect(find.text('Chưa tải được thông tin xem trước.'), findsOneWidget);
+    expect(find.textContaining('Giờ chốt 08:30'), findsNothing);
     await tester.scrollUntilVisible(
       find.byType(TextField),
       200,
@@ -778,6 +782,12 @@ class _TodaySource extends FakeLeaveNoticeSource {
   final bool offline;
   LeaveNoticeDraft? sent;
   int sendCount = 0;
+
+  @override
+  Future<LeaveAttendanceSchedule> loadAttendanceSchedule(DateTime date) async {
+    if (offline) throw ApiFailure(0, 'Mất mạng');
+    return super.loadAttendanceSchedule(date);
+  }
 
   @override
   Future<LeaveMealPlan> loadMealPlan(
