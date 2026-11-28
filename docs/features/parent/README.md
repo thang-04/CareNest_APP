@@ -16,14 +16,8 @@ Không có chat (PAR-04) — trao đổi tức thời vẫn qua Zalo.
 - Endpoint: chưa có
 
 ### Bữa ăn
-- BE: card `BE:docs/modules/nutrition.md` · flow `BE:docs/business/flows/meal-management.md` · rule PAR-01 (thực đơn tuần + thực đơn ngày, ngày có ảnh suất ăn hôm đó), NUT-08 (chỉ thực đơn đã công bố), NUT-13 (một thực đơn chung hai cơ sở — đóng P-07), NUT-16
-- Endpoint: chưa có
-- Field: PAR-01 (thực đơn tuần/ngày, ảnh suất ăn — chốt 29/10, đóng P-13b).
-- Ảnh bữa ăn — **PROPOSED** (user 2026-10-13): (1) bếp chụp ảnh món khi nấu xong; (2) giáo viên chụp khay khi bếp giao tới lớp rồi đăng; phụ huynh xem ảnh món ăn trong thực đơn/lịch của con. BE NUT-16 hiện chỉ ghi bếp chụp ⇒ đề xuất cập nhật BE. Ảnh chỉ tải qua URL có auth; ảnh chụp khay suất ăn, không chụp mặt trẻ.
-- Lệch BE (28/10): NUT-16 CONFIRMED chỉ bếp chụp ảnh mẫu mỗi bữa, dùng chung toàn trường; dữ liệu giả `MealPhotoSet` ghi ảnh "GV đăng khi nhận suất" — cần sửa khi tích hợp. **Đã sửa 17/11**: bỏ `MealPhotoSet`, dữ liệu giả ghi "Bếp đăng".
-- Ảnh mẫu theo nhóm tuổi — **đề xuất A, user 2026-11-17** (canvas "Ảnh bữa ăn theo nhóm tuổi"): mỗi nhóm tuổi có suất khác nhau nên bếp chụp ảnh mẫu theo nhóm tuổi, một bữa có thể nhiều ảnh (vd. bữa sáng 2–3 ảnh). Phụ huynh chỉ thấy ảnh nhóm tuổi của con, nằm ngay trong thẻ của bữa đó: 1 ảnh một ô rộng, 2 ảnh hai ô, 3 ảnh ba ô vuông, từ 4 ảnh ô thứ ba ghi "+n"; dưới ảnh "Ảnh mẫu nhóm <nhóm> · Bếp đăng <giờ>"; chạm ảnh mở xem toàn màn, vuốt qua các ảnh cùng bữa. Bữa đã qua giờ mà chưa có ảnh ⇒ "Bếp chưa đăng ảnh <bữa>"; chưa tới giờ ⇒ "Có ảnh sau <giờ ăn>". Trạng thái (`MealPhotos` posted / missing / upcoming) do nguồn dữ liệu trả, App không suy theo giờ máy.
-- User 17/11 chốt thêm: số ảnh không giới hạn (bếp chụp bao nhiêu cũng được), mỗi bữa nhóm tuổi đó ăn cần ít nhất 1 ảnh; **số bữa** từng nhóm tuổi do Phó HT phụ trách dinh dưỡng cấu hình (NUT-17), vd. mẫu giáo 3 bữa, mẫu giáo lớn 2 bữa. Bé lớp Lá (dữ liệu giả: nhóm Lá ăn 2 bữa) chỉ thấy bữa trưa và bữa chiều; bữa trưa hôm nay "Bếp chưa đăng ảnh bữa trưa", khớp màn "Ảnh mẫu bữa ăn" của bếp (`docs/features/kitchen/README.md`).
-- Lệch BE (17/11, **chưa làm BE theo user**): `MealPhoto` hiện theo điểm trường + ngày + bữa, mỗi bữa 1 ảnh (đăng lại là thay). Để nối cần BE thêm nhóm tuổi, nhiều ảnh mỗi bữa, số bữa theo nhóm tuổi (PHT dinh dưỡng cấu hình theo NUT-17, user chốt 17/11) và trạng thái ảnh theo bữa. Đến lúc đó App dùng dữ liệu giả.
+- BE `docs/modules/nutrition.md` và PAR-14 quy định thực đơn theo lớp của bé từng ngày. `GET /children/{id}/menu?weekStart=YYYY-MM-DD` trả món, bữa, chất dị ứng, trạng thái công bố và ảnh mẫu của bếp. Tuần chưa công bố, ngày bé chưa học và ngày không có món được hiển thị theo trạng thái BE trả.
+- Mỗi bữa hiển thị ảnh mẫu do bếp đăng nếu API trả `photo`. App tải nội dung qua `GET /children/{id}/meal-photos/{photoId}/content` bằng phiên xác thực và cho mở xem toàn màn. BE kiểm tra liên kết phụ huynh với bé và quyền xem ảnh của bữa.
 
 ### Sổ sức khỏe (đã công bố)
 - BE: card `BE:docs/modules/health.md` · flow `BE:docs/business/flows/health-check.md` · rule HLT-02 (trend do BE tính), HLT-04, HLT-05, HLT-21 (diễn giải AI chỉ hiện khi đã duyệt), PAR-02
@@ -74,6 +68,7 @@ Không có chat (PAR-04) — trao đổi tức thời vẫn qua Zalo.
 - Form PH03 cho chọn **Cả ngày / Buổi sáng / Buổi chiều** trên một khoảng ngày liên tiếp và nhập lý do tối đa 500 ký tự. V208 cho phép đơn nửa buổi nhiều ngày. Hai ô ngày mở lịch tháng, ô Đến ngày chọn từ Từ ngày trở đi, và hai ô xếp dọc khi chữ hệ thống lớn. BE kiểm tra lịch học, số ngày, giờ chốt và trùng đơn.
 - `POST /leave-requests/preview` và `POST /leave-requests` nhận cùng `childId`, `fromDate`, `toDate` và `part`. App dùng preview để hiển thị ngày áp dụng, ngày giữ nguyên vì qua giờ chốt và bữa theo ngày áp dụng đầu tiên. App gửi `eats` khi phụ huynh được chọn bữa của buổi còn học.
 - Mã `4017` khi xem trước riêng hôm nay cho phép thử buổi chiều. BE trả `noticeOnly` khi đơn chỉ báo giáo viên sau giờ chốt. Mã `4021` báo khoảng chọn không có ngày học.
+- Khi ngày bắt đầu là hôm nay, form lấy `attendanceCutoff` và `afternoonStart` qua `GET /parent/attendance-schedule?date=YYYY-MM-DD`. Giờ hiển thị để phụ huynh tham khảo. Trạng thái buổi và lỗi vẫn lấy từ API xem trước.
 - `GET /leave-requests/me` cấp lịch sử. Lịch đánh dấu ngày học trong `days` còn hiệu lực theo `effectiveTo`. `PATCH /leave-requests/{id}/cancel` trả trạng thái và ngày hiệu lực mới để hiển thị ngay khi hủy.
 
 ### Tài khoản phụ huynh

@@ -1,6 +1,6 @@
 # Kitchen Staff — màn hình Mobile
 
-Nhân viên bếp chỉ xem **dữ liệu bếp của cơ sở mình** (thực đơn đã công bố, số suất đã xác nhận theo lớp từng bữa, định lượng) và **số suất dị ứng/thay thế theo món và lớp, không tên trẻ**; không xem hồ sơ trẻ, không sửa điểm danh (`BE:` AUTH-05, NUT-17, NUT-23). Bếp chỉ dùng App (AUTH-21); mỗi cơ sở bếp riêng, cả tổ bếp dùng chung một tài khoản, lịch sử ghi theo tài khoản (AUTH-22). Việc bếp ghi trên App: ảnh mẫu bữa (NUT-16), sổ lưu mẫu (NUT-21). Mọi số liệu do BE tính — APP chỉ hiển thị. Từ 29/10 bếp giữ màn tối thiểu (AUTH-21, user chốt): số suất theo lớp, thực đơn, ảnh mẫu, sổ lưu mẫu. Màn Lượng thực phẩm và Dị ứng giữ vì BE USER_ROLES vẫn cho bếp xem; hỏi trước khi thêm màn khác. 18/11: các màn bếp làm lại theo BE (plan `docs/plans/completed/2026-11-18-kitchen-be-aligned.md`), bỏ Nhận nguyên liệu, Báo thiếu, Trạng thái nấu.
+Nhân viên bếp xem **dữ liệu bếp của cơ sở mình** (thực đơn đã công bố, số suất đã xác nhận theo lớp từng bữa, định lượng) và **cảnh báo dị ứng theo món và lớp, không tên trẻ** (AUTH-05, NUT-17, NUT-23). Mỗi cơ sở dùng một tài khoản bếp và lịch sử ghi theo tài khoản đó (AUTH-21, AUTH-22). Bếp chụp ảnh mẫu bữa (NUT-16) và ghi sổ lưu mẫu (NUT-21). BE tính các số liệu App hiển thị. Các màn bếp làm lại theo BE ngày 18/11. Xem `docs/plans/completed/2026-11-18-kitchen-be-aligned.md`.
 
 Nguồn chung: card `BE:docs/modules/nutrition.md` · flow `BE:docs/business/flows/meal-management.md` · rủi ro `BE:docs/knowledge/CROSS_MODULE_ISSUES.md` CMR-01, CMR-02.
 
@@ -9,15 +9,15 @@ Nguồn chung: card `BE:docs/modules/nutrition.md` · flow `BE:docs/business/flo
 - Endpoint BE đã có, App chưa nối: `GET /nutrition/kitchen/day` (KITCHEN_STAFF, điểm trường của tài khoản) trả `dayOff`, `menuStatus` (NONE / DRAFT / PUBLISHED), `countStatus` (NONE / PARTIAL / CONFIRMED), `confirmedAt`, thực đơn theo buổi và khối (NURSERY / KINDERGARTEN), suất đã xác nhận theo lớp từng buổi (`normal`, `substitute`), lượng thực phẩm cả ngày (`BE:src/main/java/com/carenest/dto/meals/KitchenDayResponse.java`).
 - Đã chốt 28/10: mỗi cơ sở bếp riêng, tài khoản bếp gắn một cơ sở (AUTH-05, AUTH-22; đóng P-06) · PHT cơ sở xác nhận số suất, HT thay khi vắng (NUT-02; đóng P-05). Vẫn hiển thị theo dữ liệu BE, không hard-code cơ sở.
 - Chỉ hiển thị MealCount **CONFIRMED**; DRAFT và số đang chờ xác nhận lại không phải số để nấu. Thay đổi chỉ qua PHT mở lại điểm danh rồi xác nhận lại (ATT-08, NUT-03, NUT-04) ⇒ không có banner "chờ duyệt" (bỏ 18/11).
-- Trang chủ bếp (canvas "Trang chủ bếp (theo BE)", user duyệt 18/11): "Bếp hôm nay" + ngày · điểm trường; thẻ "Số suất đã chốt": mỗi bữa một dòng số lớn (bữa phụ sáng ghi "Nhà trẻ"), số thay thế, nhãn "PHT xác nhận hh:mm", "Xem theo lớp"; chưa xác nhận ⇒ "Chưa có số suất đã chốt hôm nay"; xác nhận một phần ⇒ chỉ bữa đã xác nhận kèm câu nhắc. "Việc hôm nay": Ảnh mẫu bữa ăn (vd. "3/9 phần có ảnh · bữa trưa còn 2 nhóm", Cần chụp), Sổ lưu mẫu (vd. "Bữa trưa chưa ghi · bữa phụ sáng chờ PHT duyệt", Cần ghi), Hủy mẫu (vd. "Mẫu bữa trưa 11/10 hủy được từ 10:40", Đến hạn). "Xem nhanh": Suất ăn theo lớp, Lượng thực phẩm, Thực đơn tuần. Ngày nghỉ ⇒ "Hôm nay trường nghỉ".
-- Màn "Suất ăn theo lớp" (`/kitchen/meals`): chọn bữa Phụ sáng / Trưa / Chiều, thẻ Tổng suất · Thường · Thay thế, bảng lớp; bữa phụ sáng ghi chỉ lớp Nhà trẻ ăn. Không tên trẻ, chỉ xem.
-- Khoảng trống BE: `KitchenDayResponse` không có tổng suất từng bữa ⇒ khi nối, lớp dữ liệu cộng theo lớp hoặc đề xuất BE trả tổng. Không có API "việc hôm nay" ⇒ lớp dữ liệu ghép từ ảnh mẫu và lưu mẫu (dữ liệu giả đã ghép như vậy: chụp ảnh, ghi mẫu xong quay lại Trang chủ thì việc đổi theo). Dị ứng là số suất theo **món** và lớp (NUT-23), `ClassServings` chỉ có thường / thay thế ⇒ chưa hiện ghi chú dị ứng theo lớp.
+- Trang chủ bếp (canvas "Trang chủ bếp (theo BE)", user duyệt 18/11) hiển thị ngày và điểm trường. Thẻ "Số suất đã chốt" hiện số theo bữa, nhãn "PHT xác nhận hh:mm" và nút "Xem theo lớp". Ngày chưa xác nhận hiện "Chưa có số suất đã chốt hôm nay". "Việc hôm nay" gồm Ảnh mẫu bữa ăn, Sổ lưu mẫu và Hủy mẫu. "Xem nhanh" dẫn tới Suất ăn theo lớp, Lượng thực phẩm và Thực đơn tuần. Ngày nghỉ hiện "Hôm nay trường nghỉ".
+- Màn "Suất ăn theo lớp" (`/kitchen/meals`) có bộ chọn bữa Phụ sáng / Trưa / Chiều, tổng suất và bảng một cột suất cho từng lớp. Bữa phụ sáng hiện ghi chú dành cho Nhà trẻ. Bảng dành cho bếp chỉ xem và không hiện tên trẻ.
+- Lớp dữ liệu tổng hợp "Việc hôm nay" từ trạng thái ảnh mẫu và sổ lưu mẫu. Cảnh báo dị ứng được hiển thị ở tab Thực đơn theo dữ liệu BE trả.
 
 ### Thực đơn đã công bố
 - BE: rule NUT-08 (PHT dinh dưỡng công bố; đã công bố không sửa), NUT-13 (một thực đơn chung hai cơ sở; nhà trẻ khác mẫu giáo, các lứa mẫu giáo cùng món khác định lượng; bộ 4 tuần xoay vòng — đóng P-07)
 - Endpoint: chưa có
 - AI chỉ tạo MealPlan (thực đơn) DRAFT — bếp không thấy DRAFT.
-- Tab Thực đơn (phương án B, user 25/11): màn `features/kitchen/kitchen_menu` — dải ngày Thứ Hai–Thứ Sáu, món theo bữa × khối (Nhà trẻ / Mẫu giáo) từ `GET /nutrition/kitchen/day?date`; tuần chưa công bố ⇒ "Thực đơn tuần này chưa công bố". Cảnh báo dị ứng theo món chờ BE (Thắng đổi NUT-23 sang cảnh báo, đề xuất mục 3). `SchoolMenuScreen` (tuần × nhóm tuổi, định lượng) chỉ còn cho màn Phó HT xem thử.
+- Tab Thực đơn (`features/kitchen/kitchen_menu`) có dải ngày Thứ Hai–Thứ Sáu và món theo bữa, khối Nhà trẻ / Mẫu giáo từ `GET /nutrition/kitchen/day?date`. Tuần chưa công bố hiện "Thực đơn tuần này chưa công bố". Món có cảnh báo dị ứng hiển thị số trẻ và các lớp theo phản hồi BE (NUT-23). `SchoolMenuScreen` dùng cho màn Phó HT xem thử.
 
 ### Lượng thực phẩm cần trong ngày (hàng tươi / hàng khô) — **màn dữ liệu giả theo BE (18/11)**
 - BE: rule NUT-06, NUT-07 (công thức: `BE:docs/business/BUSINESS_RULES.md`), NUT-10, NUT-18 (gam/trẻ theo nhóm tuổi — đóng P-10)
@@ -54,8 +54,8 @@ Nguồn chung: card `BE:docs/modules/nutrition.md` · flow `BE:docs/business/flo
 - Khoảng trống BE: không có cờ "bữa đã tới" và "đã đến hạn hủy" theo giờ máy chủ ⇒ nguồn dữ liệu trả, App không so giờ máy (lớp dữ liệu có thể suy từ giờ đăng ảnh và `disposableFrom` theo giờ máy chủ, hoặc BE thêm cờ).
 
 ### Dị ứng cần cho nấu
-- BE: card `BE:docs/modules/child.md` · rule HLT-06 (phụ huynh khai khi nhập học, mức nhẹ/nặng — đóng P-17), AUTH-05, NUT-09, NUT-23 (nhẹ ⇒ bỏ món, tăng món khác; nặng ⇒ PHT chọn món thay thế)
-- Bếp chỉ thấy số suất dị ứng/thay thế theo món và lớp, không tên trẻ. Chỉ thông tin BE trả cho role bếp. Dị ứng phải hiển thị bằng chữ/icon, không chỉ bằng màu.
+- Quy tắc BE gồm HLT-06 (phụ huynh khai dị ứng khi nhập học), AUTH-05 và NUT-23. Mức nhẹ/nặng dùng để tham khảo trong hồ sơ.
+- Bếp thấy cảnh báo dị ứng và số trẻ dị ứng theo món và lớp, không tên trẻ. Cảnh báo dùng chữ và biểu tượng. Số suất đã xác nhận hiển thị riêng.
 
 ### Thay đổi số suất sau xác nhận — **đã chốt (đóng P-04)**
 - BE: rule ATT-03, ATT-07, ATT-08, NUT-03, NUT-04, NUT-22. Không bổ sung suất cho trẻ muộn; thay đổi chỉ qua PHT mở lại điểm danh rồi xác nhận lại; bếp làm theo số đã xác nhận lại. Thiếu/thừa thực tế báo qua Zalo, hệ thống không ghi.

@@ -59,7 +59,7 @@ Bếp giữ màn tối thiểu (AUTH-21, user chốt 29/10): số suất theo l�
 | Suất ăn hôm nay | Số suất **đã xác nhận** theo lớp, từng bữa của cơ sở mình | NUT-02, NUT-17; mỗi cơ sở bếp riêng, 1 tài khoản chung (AUTH-05, AUTH-22) |
 | Thực đơn | Thực đơn **đã công bố** (một thực đơn chung hai cơ sở, nhà trẻ khác mẫu giáo, 4 tuần xoay vòng) | NUT-08, NUT-13 |
 | Định lượng thực phẩm | Kế hoạch định lượng, tách Fresh / Stored | Chỉ hiển thị BE tính |
-| Dị ứng cần cho nấu | Số suất dị ứng/thay thế theo món và lớp, không tên trẻ | AUTH-05, NUT-23 |
+| Dị ứng cần cho nấu | Cảnh báo dị ứng theo món và lớp, không tên trẻ | AUTH-05, NUT-23 |
 | Thay đổi số suất | Không có adjustment riêng: PHT mở lại điểm danh rồi xác nhận lại; bếp thấy số đã xác nhận lại | ATT-08, NUT-03, NUT-04 |
 | Ảnh mẫu bữa | Chụp ảnh mẫu mỗi bữa (phụ huynh xem trong thực đơn ngày) | NUT-16 · chưa có màn |
 | Sổ lưu mẫu | Ghi lưu mẫu thức ăn mỗi bữa | NUT-21 · mẫu sổ [P] P-26 · chưa có màn |

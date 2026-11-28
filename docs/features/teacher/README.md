@@ -48,6 +48,7 @@ Giáo viên chỉ truy cập **lớp được phân công** (`BE:` AUTH-03, scop
 ### Thực đơn (chỉ xem)
 - Giáo viên mở từ `Xem nhanh` trên trang Hôm nay để xem các bữa và món đã công bố trong ngày; không có thao tác sửa/xác nhận trên App giáo viên.
 - Tái sử dụng màn thực đơn chung để giữ cùng giao diện và dữ liệu với FE/nhóm vai trò khác.
+- Màn giáo viên hiển thị tên món từ `dishes[].name`. Xem [lỗi hiển thị dữ liệu món](../../knowledge/incidents/APP-CTR-261128-teacher-menu-dish-names.md).
 
 ### Khen thưởng (chỉ xem)
 - Mở từ `Xem nhanh`, gồm hai tab `Phiếu bé ngoan / Đề xuất`; hiển thị phiếu tuần, phiếu tháng và trạng thái/danh hiệu đề xuất theo từng trẻ.
@@ -72,7 +73,8 @@ Giáo viên chỉ truy cập **lớp được phân công** (`BE:` AUTH-03, scop
 - Lệch BE (28/10): nhãn chế độ ăn "Ăn 1 bữa" — BE không có chế độ ăn đặc biệt ngoài dị ứng (HLT-06) và không báo ăn theo bữa (ATT-02) — cần sửa khi tích hợp.
 
 ### Lịch hoạt động
-- Mockup T10, bỏ "Giáo án tuần đã duyệt", "Tổ trưởng & Phó HT ký duyệt", "Xem file". Nguồn lịch: kế hoạch ngày của module education-plan (OBS-07, EDU-01, ADR-0019; card BE chưa merge nhánh chính BE); soạn và duyệt làm trên Web. Chưa có API ⇒ dữ liệu giả ở bản debug.
+- Mockup T10 hiển thị hoạt động từ kế hoạch ngày đã ban hành. Giáo viên soạn và duyệt kế hoạch trên Web theo OBS-07, EDU-01 và ADR-0019.
+- Lịch hoạt động và Trang chủ đọc danh sách ngày trong trường `data.days` của `GET /classes/{classId}/teaching-activities`. Xem [lỗi đọc phản hồi theo tuần](../../knowledge/incidents/APP-CTR-261128-teaching-activities-week-response.md).
 
 ## Known pitfalls
 - Chưa có. Thêm 1 dòng/bẫy, link incident (`docs/knowledge/incidents/`).
