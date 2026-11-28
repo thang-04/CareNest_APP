@@ -37,11 +37,12 @@ class MealParticipationScreen extends StatefulWidget {
 class _MealParticipationScreenState extends State<MealParticipationScreen> {
   late List<KidAttendance> _kids = List<KidAttendance>.of(widget.kids);
 
-  List<KidAttendance> get _present => _kids
-      .where((kid) => kid.status == AttendanceStatus.present)
-      .toList(growable: false);
+  List<KidAttendance> get _present =>
+      _kids.where((kid) => kid.canEditMealBeforeCutoff).toList(growable: false);
 
-  int get _eatingCount => _present.where((kid) => kid.eatsAtSchool).length;
+  static bool _hasMeals(KidAttendance kid) => kid.meals.containsValue(true);
+
+  int get _eatingCount => _present.where(_hasMeals).length;
 
   List<MealSession> _sessions(KidAttendance kid) =>
       widget.sessionsFor?.call(kid) ?? widget.mealSessions;
@@ -56,9 +57,7 @@ class _MealParticipationScreenState extends State<MealParticipationScreen> {
 
   void _setEating(KidAttendance kid, bool value) => _update(
     kid.childId,
-    (item) => item.copyWith(
-      meals: value ? {for (final s in _sessions(item)) s: true} : const {},
-    ),
+    (item) => item.copyWith(meals: {for (final s in _sessions(item)) s: value}),
   );
 
   void _toggleMeal(KidAttendance kid, MealSession session) => _update(
@@ -74,6 +73,7 @@ class _MealParticipationScreenState extends State<MealParticipationScreen> {
     final textTheme = Theme.of(context).textTheme;
     final registered = kid.mealRegistered;
     final sessions = _sessions(kid);
+    final hasMeals = _hasMeals(kid);
     return AppCard(
       flush: true,
       child: Material(
@@ -83,8 +83,10 @@ class _MealParticipationScreenState extends State<MealParticipationScreen> {
           children: [
             SwitchListTile.adaptive(
               key: ValueKey('meal-${kid.childId}'),
-              value: kid.eatsAtSchool,
-              onChanged: registered ? (value) => _setEating(kid, value) : null,
+              value: hasMeals,
+              onChanged: registered && sessions.isNotEmpty
+                  ? (value) => _setEating(kid, value)
+                  : null,
               title: Text(kid.fullName, style: textTheme.titleSmall),
               subtitle: Wrap(
                 spacing: AppSpacing.space2,
@@ -93,11 +95,11 @@ class _MealParticipationScreenState extends State<MealParticipationScreen> {
                   Text(
                     !registered
                         ? 'Không báo ăn'
-                        : kid.eatsAtSchool
+                        : hasMeals
                         ? 'Có ăn'
                         : 'Không ăn',
                     style: textTheme.bodyMedium?.copyWith(
-                      color: kid.eatsAtSchool
+                      color: hasMeals
                           ? AppColors.textSecondary
                           : AppColors.textMuted,
                     ),
@@ -111,16 +113,14 @@ class _MealParticipationScreenState extends State<MealParticipationScreen> {
                 ],
               ),
               secondary: Icon(
-                kid.eatsAtSchool ? AppIcons.checkCircle : AppIcons.circle,
-                color: kid.eatsAtSchool
-                    ? AppColors.success
-                    : AppColors.textMuted,
+                hasMeals ? AppIcons.checkCircle : AppIcons.circle,
+                color: hasMeals ? AppColors.success : AppColors.textMuted,
               ),
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.pagePadding,
               ),
             ),
-            if (kid.eatsAtSchool && sessions.length > 1)
+            if (registered && sessions.length > 1)
               Padding(
                 padding: const EdgeInsets.only(
                   left: AppSpacing.pagePadding,
