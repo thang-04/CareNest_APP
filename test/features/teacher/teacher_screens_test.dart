@@ -161,7 +161,7 @@ void main() {
         tester,
         PickupListScreen(onVerify: noop, source: source),
       );
-      expect(find.bySemanticsLabel(RegExp(r'^Đã đón: ')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'^Đã đón: \d+$')), findsOneWidget);
       expect(find.textContaining('Đăng ký'), findsNothing);
 
       var done = false;

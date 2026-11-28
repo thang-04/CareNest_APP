@@ -69,6 +69,8 @@ import 'package:carenest_app/features/parent/parent_home/data/live_parent_home_s
 import 'package:carenest_app/features/parent/parent_home/domain/parent_today.dart';
 import 'package:carenest_app/features/parent/parent_home/presentation/screens/parent_home_screen.dart';
 import 'package:carenest_app/features/parent/parent_home/presentation/selected_child.dart';
+import 'package:carenest_app/features/parent/parent_menu/data/fake_weekly_menu_source.dart';
+import 'package:carenest_app/features/parent/parent_menu/data/live_weekly_menu_source.dart';
 import 'package:carenest_app/features/parent/parent_menu/presentation/screens/weekly_menu_screen.dart';
 import 'package:carenest_app/features/parent/school_year/data/fake_child_school_year_source.dart';
 import 'package:carenest_app/features/parent/school_year/data/live_child_school_year_source.dart';
@@ -421,7 +423,6 @@ List<GoRoute> _parentChildRoutes(ParentSources parent) {
     builder: build,
   );
 
-  final today = parent.today;
   return [
     route(
       RoutePaths.parentLeaveNotices,
@@ -454,18 +455,20 @@ List<GoRoute> _parentChildRoutes(ParentSources parent) {
         onSubmitted: openList,
       );
     }),
-    // Q1 (user 25/11): BE chưa có API thực đơn tuần, hoạt động trong ngày ⇒ phiên thật hiện "Sắp có"
     route(
       RoutePaths.parentMenu,
-      (context, state, child) => parent.live
-          ? const _ComingSoonPage('Thực đơn tuần')
-          : WeeklyMenuScreen(childId: child.id, initialDay: today),
+      (context, state, child) => WeeklyMenuScreen(
+        childId: child.id,
+        initialDay: parent.today,
+        source: parent.menu ?? const FakeWeeklyMenuSource(),
+      ),
     ),
     route(
       RoutePaths.parentActivities,
-      (context, state, child) => parent.live
-          ? const _ComingSoonPage('Hoạt động trong ngày')
-          : ChildActivitiesScreen(childId: child.id),
+      (context, state, child) => ChildActivitiesScreen(
+        childId: child.id,
+        source: parent.myChild ?? const FakeMyChildSource(),
+      ),
     ),
     route(
       RoutePaths.parentAttendance,
@@ -475,7 +478,8 @@ List<GoRoute> _parentChildRoutes(ParentSources parent) {
         (year) => ChildAttendanceScreen(
           childId: child.id,
           year: year,
-          initialDay: today,
+          // Đọc mỗi lần mở màn: router sống qua nửa đêm không giữ ngày cũ
+          initialDay: parent.today,
           source: parent.myChild ?? const FakeMyChildSource(),
         ),
       ),
@@ -1018,9 +1022,10 @@ GoRouter _buildLiveRouter(
           evaluation: LiveEvaluationSource(api),
           rewards: LiveRewardSource(api),
           healthBook: LiveHealthBookSource(api),
+          menu: LiveWeeklyMenuSource(api),
           schoolYears: LiveChildSchoolYearSource(api),
         ),
-        kitchen: _liveKitchen(api),
+        kitchen: _liveKitchen(api, session),
         teacher: _liveTeacher(api),
       ),
     ],
@@ -1094,20 +1099,29 @@ StatefulShellRoute _roleShell(
                       id: state.pathParameters['id']!,
                       source: notifications,
                       // Phụ huynh phiên thật: nút mở màn của bé theo loại thông báo (PAR-07)
-                      actionFor: live && role == AppRole.parent
-                          ? (item) {
-                              final target = parentNotificationTarget(
-                                item.type,
-                                item.childId,
+                      actionFor: !live
+                          ? null
+                          : (item) {
+                              final target = switch (role) {
+                                AppRole.parent => parentNotificationTarget(
+                                  item.type,
+                                  item.childId,
+                                ),
+                                AppRole.kitchen => kitchenNotificationTarget(
+                                  item.type,
+                                ),
+                                _ => null,
+                              };
+                              if (target == null) return null;
+                              return (
+                                label: target.label,
+                                // Tab Thực đơn bếp là nhánh của thanh đáy ⇒ chuyển tab, không chồng màn
+                                open: () =>
+                                    target.path == RoutePaths.kitchenMenu
+                                    ? context.go(target.path)
+                                    : context.push(target.path),
                               );
-                              return target == null
-                                  ? null
-                                  : (
-                                      label: target.label,
-                                      open: () => context.push(target.path),
-                                    );
-                            }
-                          : null,
+                            },
                     ),
                   ),
                 ],
@@ -1157,19 +1171,6 @@ class NotFoundScreen extends StatelessWidget {
   }
 }
 
-/// Màn con chưa có API ở BE (phiên thật): thanh tiêu đề + "Sắp có".
-class _ComingSoonPage extends StatelessWidget {
-  const _ComingSoonPage(this.title);
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(title)),
-    body: AppComingSoon(title: title),
-  );
-}
-
 /// Nguồn bếp phiên thật; "Việc hôm nay" ghép từ ảnh mẫu + sổ lưu mẫu BE trả (user 25/11).
 /// Nguồn giáo viên gọi BE. Lớp = lớp `teaches` đầu tiên; danh sách năm học lấy từ BE.
 TeacherSources _liveTeacher(MobileApi api) {
@@ -1209,12 +1210,13 @@ TeacherSources _liveTeacher(MobileApi api) {
   );
 }
 
-KitchenSources _liveKitchen(MobileApi api) {
+KitchenSources _liveKitchen(MobileApi api, MobileSession session) {
   final photos = LiveKitchenPhotoSource(api);
   final samples = LiveFoodSampleSource(api);
   return KitchenSources(
     home: LiveKitchenHomeSource(
       api,
+      account: () => session.account,
       tasks: () async {
         final results = await Future.wait([
           photos.loadToday(),

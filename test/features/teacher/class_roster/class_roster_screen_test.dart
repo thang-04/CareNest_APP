@@ -85,23 +85,31 @@ HealthEntry _entry(int month, double h, double w) => HealthEntry(
 
 void main() {
   testWidgets(
-    'Lớp học tối giản: tổng số ở tiêu đề, dòng có ngày sinh và phụ huynh',
+    'Lớp học: tiêu đề có số bé, dòng có ngày sinh, phụ huynh, nhãn trạng thái',
     (tester) async {
       await pumpRoster(tester);
-      expect(find.textContaining('Lớp học · Mầm 3A · 3 bé'), findsOneWidget);
+      expect(
+        find.textContaining('Lớp học · Mầm 3A · 3 bé', findRichText: true),
+        findsOneWidget,
+      );
+      expect(find.text('Ngày sinh 14/03/2022'), findsOneWidget);
+      expect(find.text('4 tuổi · Mẹ: 0912345678'), findsOneWidget);
+      // Bé đang học không có nhãn; bé chờ xếp lớp, đã nghỉ có nhãn
+      expect(find.text('Đang học'), findsNothing);
       expect(find.text('Chờ xếp lớp'), findsOneWidget);
       expect(find.text('Đã nghỉ học'), findsOneWidget);
-      expect(find.textContaining('Ngày sinh 14/03/2022'), findsOneWidget);
-      expect(find.textContaining('Mẹ: 0912345678'), findsOneWidget);
     },
   );
 
-  testWidgets('Tìm tên không dấu trên danh sách tối giản', (tester) async {
+  testWidgets('Tìm không dấu; không khớp ⇒ trạng thái rỗng', (tester) async {
     await pumpRoster(tester);
     await tester.enterText(find.byType(TextField), 'khanh linh');
     await tester.pump();
     expect(find.text('Phạm Khánh Linh'), findsOneWidget);
     expect(find.text('Lê Hoàng Nam'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'zzz');
+    await tester.pump();
+    expect(find.text('Không có bé nào khớp'), findsOneWidget);
   });
 
   testWidgets('Chạm trẻ ⇒ biểu đồ và bảng số liệu, lịch sử khám cân đo', (

@@ -28,6 +28,8 @@ enum MealSession {
   const MealSession(this.code, this.label);
   final String code;
   final String label;
+
+  bool get isAfternoon => this == afternoon;
 }
 
 /// Trạng thái sổ báo ăn một bữa (BE `ClassMealCountResponse.Meal`, NUT-02/03).
@@ -147,6 +149,32 @@ class KidAttendance {
 
   bool get hasLeaveNotice => leave != null;
 
+  bool get hasSavedMorningLeave =>
+      absentPart == DayPartCode.morning &&
+      leave?.isHalfDay == true &&
+      leave?.part == DayPartCode.morning;
+
+  bool get canEditMealBeforeCutoff =>
+      status == AttendanceStatus.present ||
+      (status == AttendanceStatus.excused && hasSavedMorningLeave);
+
+  List<MealSession> mealSessionsFor(
+    List<MealSession> classSessions, {
+    bool savedRecord = false,
+  }) {
+    final halfDay = !savedRecord && leave?.isHalfDay == true ? leave : null;
+    if (halfDay != null && halfDay.eatsMeals.isNotEmpty) {
+      return classSessions.where(halfDay.eatsMeals.contains).toList();
+    }
+    final part = halfDay?.part ?? absentPart;
+    return switch (part) {
+      DayPartCode.morning => classSessions.where((s) => s.isAfternoon).toList(),
+      DayPartCode.afternoon =>
+        classSessions.where((s) => !s.isAfternoon).toList(),
+      _ => classSessions,
+    };
+  }
+
   /// Trạng thái nhập trên APP: trẻ có mặt và được chọn tham gia ít nhất một bữa.
   bool get eatsAtSchool =>
       status == AttendanceStatus.present && meals.values.any((eats) => eats);
@@ -168,6 +196,7 @@ class KidAttendance {
   KidAttendance copyWith({
     AttendanceStatus? status,
     Map<MealSession, bool>? meals,
+    (DayPartCode?, bool)? absence,
   }) {
     return KidAttendance(
       childId: childId,
@@ -178,8 +207,8 @@ class KidAttendance {
       hasAllergy: hasAllergy,
       mealRegistered: mealRegistered,
       leave: leave,
-      absentPart: absentPart,
-      absentPartUnexcused: absentPartUnexcused,
+      absentPart: absence == null ? absentPart : absence.$1,
+      absentPartUnexcused: absence?.$2 ?? absentPartUnexcused,
       health: health,
     );
   }
@@ -209,6 +238,11 @@ class AttendanceSheet {
     this.locked = false,
     this.schoolDay = true,
     this.today,
+    this.baseLocked = false,
+    this.reopened = false,
+    this.now,
+    this.afternoonStart,
+    this.latestAfternoonArrival,
   });
 
   final ClassSummary classSummary;
@@ -232,6 +266,50 @@ class AttendanceSheet {
 
   /// BE `DayInfoResponse.today` (ngày hôm nay theo giờ trường).
   final DateTime? today;
+  final bool baseLocked;
+  final bool reopened;
+  final String? now;
+  final String? afternoonStart;
+  final String? latestAfternoonArrival;
+
+  bool get isToday => today == date;
+
+  bool canMarkArrived(KidAttendance kid) {
+    if (!canRecord || !schoolDay) return false;
+    final awaiting =
+        (kid.absentPart == DayPartCode.morning && kid.isAbsent) ||
+        (kid.absentPart == null && kid.status == AttendanceStatus.unexcused);
+    final time = now;
+    final start = afternoonStart;
+    final end = latestAfternoonArrival;
+    return awaiting &&
+        (reopened ||
+            (isToday &&
+                baseLocked &&
+                time != null &&
+                start != null &&
+                end != null &&
+                time.compareTo(start) >= 0 &&
+                time.compareTo(end) < 0));
+  }
+
+  bool canCorrectFullDay(KidAttendance kid) =>
+      canRecord &&
+      schoolDay &&
+      reopened &&
+      kid.status == AttendanceStatus.present &&
+      kid.absentPart == DayPartCode.morning &&
+      kid.absentPartUnexcused;
+
+  bool canCorrectMeals(KidAttendance kid) =>
+      canRecord &&
+      schoolDay &&
+      isToday &&
+      baseLocked &&
+      reopened &&
+      kid.status == AttendanceStatus.present &&
+      kid.mealRegistered &&
+      kid.mealSessionsFor(mealSessions, savedRecord: true).isNotEmpty;
 
   /// Như Web: chỉ sửa khi có quyền, là ngày học và chưa khóa.
   bool get editable => canRecord && schoolDay && !locked;

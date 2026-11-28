@@ -44,13 +44,11 @@ class LiveActivityScheduleSource implements ActivityScheduleSource {
           ),
         );
       }
-      days[date.weekday] = entries;
+      if (entries.isNotEmpty) days[date.weekday] = entries;
     }
     return WeekSchedule(
       weekStart: weekStart,
-      theme: data['published'] == true
-          ? 'Kế hoạch đã ban hành'
-          : 'Hoạt động tuần',
+      theme: 'Hoạt động tuần',
       days: days,
     );
   }

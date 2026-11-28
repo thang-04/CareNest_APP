@@ -27,7 +27,10 @@ void main() {
       'GET /children/5/profile': (_) => profileJson(5, 'Nguyễn Minh Anh'),
       'GET /children/3/profile': (_) =>
           profileJson(3, 'Nguyễn Bảo Ngọc', className: 'Lá 1'),
-      'GET /me/notifications': (_) => {'unreadCount': 4, 'items': <Object>[]},
+      'GET /me/notifications?limit=1': (_) => {
+        'unreadCount': 4,
+        'items': <Object>[],
+      },
     });
   });
 
@@ -149,5 +152,84 @@ void main() {
       LiveParentHomeSource(api, session).loadToday('9'),
       throwsA(isA<ApiFailure>().having((e) => e.status, 'status', 403)),
     );
+  });
+
+  test('loadToday_notificationsFail_stillLoadsWithoutUnread', () async {
+    api.routes['GET /children/5/attendance/today'] = (_) => {
+      'date': '2026-11-25',
+      'status': 'PRESENT',
+    };
+    api.routes['GET /me/notifications?limit=1'] = (_) =>
+        throw ApiFailure(500, 'Lỗi máy chủ');
+
+    final today = await LiveParentHomeSource(api, session).loadToday('5');
+
+    expect(today.child.fullName, 'Nguyễn Minh Anh');
+    expect(today.unreadNotifications, 0);
+  });
+
+  Map<String, Object?> leave({
+    int childId = 5,
+    String status = 'SUBMITTED',
+    bool noticeOnly = true,
+  }) => {
+    'id': 1,
+    'childId': childId,
+    'fromDate': '2026-11-25',
+    'toDate': '2026-11-25',
+    'part': 'AFTERNOON',
+    'status': status,
+    'noticeOnly': noticeOnly,
+  };
+
+  test('loadToday_noticeOnlyAfternoonToday_flagged (ATT-05b)', () async {
+    api.routes['GET /children/5/attendance/today'] = (_) => {
+      'date': '2026-11-25',
+      'status': 'PRESENT',
+    };
+    api.routes['GET /leave-requests/me'] = (_) => [leave()];
+
+    final today = await LiveParentHomeSource(api, session).loadToday('5');
+
+    expect(today.afternoonNoticeSent, isTrue);
+  });
+
+  test('loadToday_cancelledOrOtherChildNotice_notFlagged', () async {
+    api.routes['GET /children/5/attendance/today'] = (_) => {
+      'date': '2026-11-25',
+      'status': 'PRESENT',
+    };
+    api.routes['GET /leave-requests/me'] = (_) => [
+      leave(status: 'CANCELLED'),
+      leave(childId: 3),
+      leave(noticeOnly: false),
+    ];
+
+    final today = await LiveParentHomeSource(api, session).loadToday('5');
+
+    expect(today.afternoonNoticeSent, isFalse);
+  });
+
+  test('loadToday_menuPublished_fromParentMenu (PAR-14)', () async {
+    api.routes['GET /children/5/attendance/today'] = (_) => {
+      'date': '2026-11-25',
+      'status': 'PRESENT',
+    };
+    api.routes['GET /children/5/menu'] = (_) => {'published': true};
+
+    final today = await LiveParentHomeSource(api, session).loadToday('5');
+
+    expect(today.menuPublished, isTrue);
+  });
+
+  test('loadToday_menuFails_notPublished_homeStillLoads', () async {
+    api.routes['GET /children/5/attendance/today'] = (_) => {
+      'date': '2026-11-25',
+      'status': 'PRESENT',
+    };
+
+    final today = await LiveParentHomeSource(api, session).loadToday('5');
+
+    expect(today.menuPublished, isFalse);
   });
 }

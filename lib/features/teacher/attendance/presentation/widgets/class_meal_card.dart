@@ -37,11 +37,6 @@ class ClassMealCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text('Suất ăn của lớp', style: textTheme.titleSmall),
-          if (meals.isEmpty)
-            Text(
-              'Chưa có số suất, số suất có sau khi điểm danh.',
-              style: muted,
-            ),
           for (final meal in meals) ...[
             const SizedBox(height: AppSpacing.space2),
             Wrap(
@@ -61,7 +56,7 @@ class ClassMealCard extends StatelessWidget {
               ],
             ),
           ],
-          if (unsaved && meals.isNotEmpty) ...[
+          if (unsaved) ...[
             const SizedBox(height: AppSpacing.space2),
             Text('Theo điểm danh đã lưu', style: muted),
           ],

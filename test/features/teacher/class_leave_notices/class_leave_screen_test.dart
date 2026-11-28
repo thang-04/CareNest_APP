@@ -19,34 +19,29 @@ Future<void> pump(WidgetTester tester, DateTime today) async {
 }
 
 void main() {
-  testWidgets('Đơn xin nghỉ của lớp: chỉ xem, lọc sắp tới hoặc khoảng ngày', (
-    tester,
-  ) async {
-    await pump(tester, DateTime(2026, 10, 12));
-    expect(find.text('Đơn xin nghỉ của lớp'), findsOneWidget);
-    expect(find.text('Hôm nay & sắp tới'), findsOneWidget);
-    expect(find.text('Từ 01/10/2026'), findsNothing);
-    await tester.tap(find.text('Tất cả'));
-    await tester.pumpAndSettle();
-    expect(find.text('Từ 01/10/2026'), findsOneWidget);
-    expect(find.text('Đến 11/12/2026'), findsOneWidget);
-    expect(find.text('Đặt lại bộ lọc'), findsNothing);
-    expect(
-      find.textContaining('Buổi chiều', findRichText: true),
-      findsOneWidget,
-    );
-    expect(
-      find.textContaining('Không ăn (Bữa trưa)', findRichText: true),
-      findsOneWidget,
-    );
-    expect(
-      find.text('Báo nghỉ chiều sau giờ chốt · không đổi điểm danh/suất ăn'),
-      findsOneWidget,
-    );
-    expect(find.byType(AppButton), findsNothing);
-    // Đơn 29/9 nằm ngoài khoảng mặc định
-    expect(find.text('Lê Hoàng Nam'), findsNothing);
-  });
+  testWidgets(
+    'Đơn xin nghỉ của lớp: trường như Web, chỉ xem, khoảng mặc định',
+    (tester) async {
+      await pump(tester, DateTime(2026, 10, 12));
+      expect(find.text('Đơn xin nghỉ của lớp'), findsOneWidget);
+      expect(find.text('Hôm nay & sắp tới'), findsOneWidget);
+      expect(
+        find.textContaining('Buổi chiều · Không ăn (Bữa trưa)'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Báo nghỉ chiều sau giờ chốt · không đổi điểm danh/suất ăn'),
+        findsOneWidget,
+      );
+      expect(find.byType(AppButton), findsNothing);
+      // Tất cả: hiện khoảng ngày mặc định; đơn 29/9 vẫn ngoài khoảng
+      await tester.tap(find.text('Tất cả'));
+      await tester.pumpAndSettle();
+      expect(find.text('Từ 01/10/2026'), findsOneWidget);
+      expect(find.text('Đến 11/12/2026'), findsOneWidget);
+      expect(find.text('Lê Hoàng Nam'), findsNothing);
+    },
+  );
 
   testWidgets('khoảng ngày không có đơn ⇒ Không có đơn xin nghỉ', (
     tester,

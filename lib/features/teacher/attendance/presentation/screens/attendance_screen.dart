@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:carenest_app/core/constants/app_icons.dart';
 import 'package:carenest_app/core/constants/colors.dart';
 import 'package:carenest_app/core/constants/sizes.dart';
+import 'package:carenest_app/core/integration/mobile_api.dart';
 import 'package:carenest_app/core/layouts/app_bottom_dock.dart';
 import 'package:carenest_app/core/theme/app_status_colors.dart';
 import 'package:carenest_app/core/utils/date_labels.dart';
@@ -61,14 +62,18 @@ class AttendanceScreen extends StatefulWidget {
 
 class _AttendanceScreenState extends State<AttendanceScreen> {
   late final AttendanceSource _source = widget.source ?? FakeAttendanceSource();
-  late final DateTime _today = _dateOnly(widget.today ?? DateTime.now());
-  late DateTime _date = _today;
+  late final DateTime _initialToday = _dateOnly(widget.today ?? DateTime.now());
+  DateTime get _today => _sheet?.today ?? _initialToday;
+  late DateTime _date = _initialToday;
   AttendanceSheet? _sheet;
   List<ClassMealCount>? _mealCounts;
   List<KidAttendance> _kids = const [];
   Map<String, KidAttendance> _saved = const {};
   bool _loading = true;
   Object? _loadError;
+  String? _saveError;
+  String? _actionMessage;
+  bool _actionFailed = false;
   _SaveState _saveState = _SaveState.idle;
   int _loadSeq = 0;
 
@@ -93,8 +98,12 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   bool get _editable =>
       (_sheet?.editable ?? false) && !_classReadOnly && _isToday;
 
-  Future<void> _load() async {
+  Future<void> _load({bool preserveDraft = false}) async {
     final seq = ++_loadSeq;
+    final requestedDate = _date;
+    final draft = preserveDraft
+        ? {for (final kid in _dirtyKids) kid.childId: kid}
+        : const <String, KidAttendance>{};
     setState(() {
       _loading = true;
       _loadError = null;
@@ -110,7 +119,15 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       if (!mounted || seq != _loadSeq) return;
       setState(() {
         _sheet = sheet;
-        _kids = sheet.kids;
+        _date = sheet.date;
+        _kids = [
+          for (final kid in sheet.kids)
+            if (draft[kid.childId] case final edited?
+                when sheet.date == requestedDate)
+              kid.copyWith(status: edited.status, meals: edited.meals)
+            else
+              kid,
+        ];
         _saved = {for (final kid in sheet.kids) kid.childId: kid};
         _loading = false;
       });
@@ -138,7 +155,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   }
 
   Future<void> _pickDate() async {
-    if (_saveState == _SaveState.saving) return;
+    if (_saveState == _SaveState.saving || _loading) return;
     final picked = await showDatePicker(
       context: context,
       initialDate: _date,
@@ -146,50 +163,47 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       lastDate: _today,
       helpText: 'Chọn ngày',
     );
-    if (picked == null || !mounted) return;
+    if (picked == null || !mounted || _dateOnly(picked) == _date) return;
     if (_dirtyKids.isNotEmpty) {
-      final discard = await showAppBottomSheet<bool>(
+      final confirmed = await showAppBottomSheet<bool>(
         context: context,
-        title: 'Bỏ thay đổi chưa lưu?',
+        title: 'Đổi ngày điểm danh?',
         builder: (sheetContext) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Các lựa chọn điểm danh và bữa ăn chưa lưu sẽ bị bỏ.'),
-            const SizedBox(height: AppSpacing.space4),
+            const Text('Thay đổi chưa lưu sẽ mất khi đổi ngày.'),
+            const SizedBox(height: AppSpacing.space3),
             AppButton(
-              label: 'Bỏ và xem ngày',
-              variant: AppButtonVariant.danger,
-              expand: true,
+              label: 'Đổi ngày',
               onPressed: () => Navigator.of(sheetContext).pop(true),
             ),
-            const SizedBox(height: AppSpacing.space2),
             AppButton(
               label: 'Ở lại',
               variant: AppButtonVariant.text,
-              expand: true,
               onPressed: () => Navigator.of(sheetContext).pop(false),
             ),
           ],
         ),
       );
-      if (discard != true || !mounted) return;
+      if (confirmed != true || !mounted) return;
     }
-    setState(() => _date = _dateOnly(picked));
-    _load();
+    setState(() {
+      _date = _dateOnly(picked);
+      _actionMessage = null;
+      _saved = const {};
+      _kids = const [];
+    });
+    await _load();
   }
 
-  List<MealSession> _sessionsFor(KidAttendance kid) {
-    final sessions = _sheet?.mealSessions ?? MealSession.values;
-    final leave = kid.leave;
-    // Nghỉ một buổi: bữa của buổi còn học do BE trả (`eatsMeals`)
-    if (leave != null && leave.isHalfDay && leave.eatsMeals.isNotEmpty) {
-      return leave.eatsMeals;
-    }
-    return sessions;
-  }
+  List<MealSession> _sessionsFor(KidAttendance kid) =>
+      kid.mealSessionsFor(_sheet?.mealSessions ?? const []);
 
   Map<MealSession, bool> _presentMeals(KidAttendance kid) => kid.mealRegistered
-      ? {for (final session in _sessionsFor(kid)) session: true}
+      ? {
+          for (final session in _sessionsFor(kid))
+            session: kid.leave?.isHalfDay != true || kid.leave?.eats != false,
+        }
       : const {};
 
   /// Đơn nghỉ buổi sáng: trạng thái giữ theo đơn, GV chỉ chỉnh bữa ăn (như Web).
@@ -273,10 +287,13 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       _loadMealCounts(sheet.date);
       widget.onSaved?.call();
       widget.onOpenHealth?.call(widget.classId, sheet.date);
-    } catch (_) {
+    } catch (error) {
       // Giữ nguyên lựa chọn để gửi lại (component.md: nhập hàng loạt)
       if (!mounted) return;
-      setState(() => _saveState = _SaveState.failed);
+      setState(() {
+        _saveState = _SaveState.failed;
+        _saveError = error is ApiFailure ? error.message : null;
+      });
     }
   }
 
@@ -295,6 +312,54 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       _kids = updated;
       if (_saveState != _SaveState.saving) _saveState = _SaveState.idle;
     });
+  }
+
+  Future<void> _runAction(
+    Future<void> Function() action,
+    String success,
+  ) async {
+    if (_loading || _saveState == _SaveState.saving) return;
+    setState(() {
+      _saveState = _SaveState.saving;
+      _actionMessage = null;
+    });
+    try {
+      await action();
+      if (!mounted) return;
+      setState(() {
+        _actionMessage = success;
+        _actionFailed = false;
+      });
+      await _load(preserveDraft: true);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _saveState = _SaveState.idle;
+        _actionFailed = true;
+        _actionMessage = error is ApiFailure
+            ? error.message
+            : 'Chưa cập nhật được. Kiểm tra kết nối rồi thử lại.';
+      });
+    }
+  }
+
+  Future<void> _correctMeals(AttendanceSheet sheet, KidAttendance kid) async {
+    final updated = await Navigator.of(context).push<List<KidAttendance>>(
+      MaterialPageRoute(
+        builder: (_) => MealParticipationScreen(
+          kids: [kid],
+          mealSessions: kid.mealSessionsFor(
+            sheet.mealSessions,
+            savedRecord: true,
+          ),
+        ),
+      ),
+    );
+    if (!mounted || updated == null || !updated.single.changedFrom(kid)) return;
+    await _runAction(
+      () => _source.correctMeals(widget.classId, sheet.date, updated.single),
+      'Đã cập nhật bữa ăn của ${kid.fullName}.',
+    );
   }
 
   Future<void> _openLeave(KidAttendance kid) async {
@@ -349,9 +414,14 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   int _count(AttendanceStatus status) =>
       _kids.where((kid) => kid.status == status).length;
 
-  int get _presentCount => _count(AttendanceStatus.present);
+  int get _mealEditableCount =>
+      _kids.where((kid) => kid.canEditMealBeforeCutoff).length;
 
-  int get _mealCount => _kids.where((kid) => kid.eatsAtSchool).length;
+  int get _mealCount => _kids
+      .where(
+        (kid) => kid.canEditMealBeforeCutoff && kid.meals.containsValue(true),
+      )
+      .length;
 
   @override
   Widget build(BuildContext context) {
@@ -375,7 +445,6 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   );
 
   Widget _buildBody() {
-    const loadingInset = AppSpacing.space3;
     if (_sheet == null && _loading) {
       return const SingleChildScrollView(
         padding: EdgeInsets.all(AppSpacing.pagePadding),
@@ -390,7 +459,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           AppErrorState(
             title: 'Chưa tải được danh sách lớp',
             message: 'Kiểm tra kết nối mạng rồi thử lại.',
-            onRetry: _load,
+            onRetry: () => _load(preserveDraft: true),
           ),
         ],
       );
@@ -410,30 +479,65 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       );
     }
     final saving = _saveState == _SaveState.saving;
-    return ListView.builder(
-      padding: const EdgeInsets.all(AppSpacing.pagePadding),
-      itemCount: _loading ? 2 : _kids.length + 1,
-      itemBuilder: (context, index) {
-        if (index == 0) return _buildHeader(sheet);
-        if (_loading) {
-          return const Padding(
-            padding: EdgeInsets.only(top: loadingInset),
-            child: AppSkeletonList(rows: 5),
-          );
-        }
-        final kid = _kids[index - 1];
-        return Padding(
-          key: ValueKey(kid.childId),
-          padding: const EdgeInsets.only(bottom: AppSpacing.space2),
-          child: AttendanceKidRow(
-            kid: kid,
-            enabled: !saving && _editable && !_statusLocked(kid),
-            onPresent: () => _setPresent(kid),
-            onAbsent: () => _setAbsent(kid),
-            onOpenLeave: () => _openLeave(kid),
-          ),
-        );
+    return RefreshIndicator(
+      onRefresh: () async {
+        if (!saving && !_loading && _dirtyKids.isEmpty) await _load();
       },
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(AppSpacing.pagePadding),
+        itemCount: _loading ? 2 : _kids.length + 1,
+        itemBuilder: (context, index) {
+          if (index == 0) return _buildHeader(sheet);
+          if (_loading) {
+            return const Padding(
+              padding: EdgeInsets.only(top: AppSpacing.space3),
+              child: AppSkeletonList(rows: 5),
+            );
+          }
+          final kid = _kids[index - 1];
+          final saved = _saved[kid.childId];
+          final canAct =
+              !saving &&
+              !_classReadOnly &&
+              saved != null &&
+              !kid.changedFrom(saved);
+          return Padding(
+            key: ValueKey(kid.childId),
+            padding: const EdgeInsets.only(bottom: AppSpacing.space2),
+            child: AttendanceKidRow(
+              kid: kid,
+              enabled: !saving && _editable && !_statusLocked(kid),
+              onPresent: () => _setPresent(kid),
+              onAbsent: () => _setAbsent(kid),
+              onOpenLeave: () => _openLeave(kid),
+              onArrived: canAct && sheet.canMarkArrived(saved)
+                  ? () => _runAction(
+                      () => _source.markArrived(
+                        widget.classId,
+                        sheet.date,
+                        kid.childId,
+                      ),
+                      'Đã ghi ${kid.fullName} đến lớp buổi chiều.',
+                    )
+                  : null,
+              onFullDay: canAct && sheet.canCorrectFullDay(saved)
+                  ? () => _runAction(
+                      () => _source.correctFullDay(
+                        widget.classId,
+                        sheet.date,
+                        kid.childId,
+                      ),
+                      'Đã ghi ${kid.fullName} có mặt cả ngày.',
+                    )
+                  : null,
+              onCorrectMeals: canAct && sheet.canCorrectMeals(saved)
+                  ? () => _correctMeals(sheet, saved)
+                  : null,
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -521,15 +625,35 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         ),
         const SizedBox(height: AppSpacing.space2),
         AppButton(
-          label: 'Tham gia ăn ($_mealCount/$_presentCount)',
+          label: 'Tham gia ăn ($_mealCount/$_mealEditableCount)',
           icon: AppIcons.meal,
           variant: AppButtonVariant.secondary,
           expand: true,
-          onPressed: saving || !_editable || _presentCount == 0
+          onPressed:
+              saving ||
+                  !_editable ||
+                  sheet.baseLocked ||
+                  _mealEditableCount == 0
               ? null
               : _chooseMealParticipation,
         ),
-        if (_mealCounts case final meals?) ...[
+        const SizedBox(height: AppSpacing.space2),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(AppIcons.meal, size: 18, color: AppColors.textMuted),
+            const SizedBox(width: AppSpacing.space1),
+            Flexible(
+              child: Text(
+                'Trẻ được chọn ăn: $_mealCount/$_mealEditableCount',
+                style: textTheme.bodyMedium?.copyWith(
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (_mealCounts case final meals? when meals.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.space3),
           ClassMealCard(meals: meals, unsaved: _dirtyKids.isNotEmpty),
         ],
@@ -561,11 +685,20 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           ),
         ],
         const SizedBox(height: AppSpacing.space3),
+        if (_actionMessage case final message?) ...[
+          AppBanner(
+            kind: _actionFailed ? AppBannerKind.danger : AppBannerKind.success,
+            message: message,
+          ),
+          const SizedBox(height: AppSpacing.space3),
+        ],
         if (_saveState == _SaveState.failed) ...[
-          const AppBanner(
+          AppBanner(
             kind: AppBannerKind.danger,
             title: 'Chưa lưu được điểm danh',
-            message: 'Lựa chọn vẫn giữ nguyên. Kiểm tra mạng rồi lưu lại.',
+            message:
+                _saveError ??
+                'Lựa chọn vẫn giữ nguyên. Kiểm tra mạng rồi lưu lại.',
           ),
           const SizedBox(height: AppSpacing.space3),
         ],

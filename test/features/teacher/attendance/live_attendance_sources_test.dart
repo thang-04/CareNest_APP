@@ -79,6 +79,116 @@ void main() {
       await LiveAttendanceSource(api).loadSheet('12');
       expect(api.calls, ['GET /classes/12/attendance']);
     });
+
+    test(
+      'save spells out no meals and sends the morning leave meal choice',
+      () async {
+        Object? body;
+        final api = ScriptedApi(session, {
+          'PUT /classes/12/attendance': (payload) => body = payload,
+        });
+        final day = DateTime(2026, 11, 25);
+        await LiveAttendanceSource(api).save('12', day, [
+          const KidAttendance(
+            childId: '7',
+            fullName: 'A',
+            status: AttendanceStatus.present,
+          ),
+          KidAttendance(
+            childId: '8',
+            fullName: 'B',
+            status: AttendanceStatus.excused,
+            absentPart: DayPartCode.morning,
+            leave: LeaveNotice(
+              fromDate: day,
+              toDate: day,
+              part: DayPartCode.morning,
+            ),
+            meals: const {MealSession.afternoon: true},
+          ),
+        ]);
+        expect(body, {
+          'date': '2026-11-25',
+          'entries': [
+            {
+              'childId': 7,
+              'status': 'PRESENT',
+              'meals': {'MORNING': false, 'LUNCH': false, 'AFTERNOON': false},
+            },
+            {
+              'childId': 8,
+              'status': 'EXCUSED',
+              'meals': {'AFTERNOON': true},
+            },
+          ],
+        });
+      },
+    );
+
+    test(
+      'arrival and reopened actions use their BE routes and meal selections',
+      () async {
+        Object? body;
+        final api = ScriptedApi(session, {
+          'POST /classes/12/attendance/children/7/arrived?date=2026-11-25':
+              (_) => null,
+          'POST /classes/12/attendance/children/7/full-day-present?date=2026-11-25':
+              (_) => null,
+          'POST /classes/12/attendance/children/7/meal-participation':
+              (payload) => body = payload,
+        });
+        final day = DateTime(2026, 11, 25);
+        final source = LiveAttendanceSource(api);
+        await source.markArrived('12', day, '7');
+        await source.correctFullDay('12', day, '7');
+        await source.correctMeals(
+          '12',
+          day,
+          const KidAttendance(
+            childId: '7',
+            fullName: 'A',
+            status: AttendanceStatus.present,
+            meals: {MealSession.lunch: true},
+          ),
+        );
+        expect(api.calls, hasLength(3));
+        expect(body, {
+          'date': '2026-11-25',
+          'participates': true,
+          'meals': {'LUNCH': true},
+        });
+      },
+    );
+
+    test('arrival uses the server reception window, end exclusive', () async {
+      const kid = KidAttendance(
+        childId: '7',
+        fullName: 'A',
+        status: AttendanceStatus.excused,
+        absentPart: DayPartCode.morning,
+      );
+      final date = DateTime(2026, 11, 25);
+      AttendanceSheet at(String now) => AttendanceSheet(
+        classSummary: const ClassSummary(
+          id: '12',
+          name: 'A',
+          campusName: '',
+          childCount: 1,
+        ),
+        date: date,
+        today: date,
+        kids: [kid],
+        locked: true,
+        baseLocked: true,
+        now: now,
+        afternoonStart: '13:30',
+        latestAfternoonArrival: '14:00',
+      );
+      expect(at('13:29').canMarkArrived(kid), isFalse);
+      expect(at('13:30').canMarkArrived(kid), isTrue);
+      expect(at('13:59').canMarkArrived(kid), isTrue);
+      expect(at('14:00').canMarkArrived(kid), isFalse);
+    });
   });
 
   group('daily health', () {

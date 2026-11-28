@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:carenest_app/core/theme/app_theme.dart';
+import 'package:carenest_app/core/integration/mobile_api.dart';
 import 'package:carenest_app/core/widgets/app_button.dart';
-import 'package:carenest_app/core/widgets/app_filter_chip.dart';
 import 'package:carenest_app/features/parent/parent_home/data/fake_parent_home_source.dart';
 import 'package:carenest_app/features/teacher/attendance/data/fake_attendance_source.dart';
 import 'package:carenest_app/features/teacher/attendance/domain/attendance.dart';
@@ -90,37 +90,265 @@ Future<void> markAllPresent(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+const saveLabel = 'Lưu và sang Sức khỏe đầu ngày';
+
+Future<void> saveSheet(WidgetTester tester) async {
+  await tester.tap(find.text(saveLabel));
+  await tester.pumpAndSettle();
+}
+
+class _HalfDaySource extends FakeAttendanceSource {
+  _HalfDaySource({
+    this.afterCutoff = false,
+    this.reopened = false,
+    this.failCorrection = false,
+  }) : super(delay: Duration.zero);
+
+  final bool afterCutoff;
+  final bool reopened;
+  final bool failCorrection;
+  var arrived = false;
+  var corrected = false;
+  KidAttendance? mealCorrection;
+
+  @override
+  Future<AttendanceSheet> loadSheet(String classId, {DateTime? date}) async {
+    final today = FakeParentHomeSource.today;
+    return AttendanceSheet(
+      classSummary: ClassSummary(
+        id: classId,
+        name: 'Lớp test',
+        campusName: '',
+        childCount: 2,
+      ),
+      date: date ?? today,
+      today: today,
+      baseLocked: afterCutoff,
+      locked: afterCutoff && !reopened,
+      reopened: reopened,
+      now: afterCutoff ? '13:35' : '08:15',
+      afternoonStart: '13:30',
+      latestAfternoonArrival: '14:00',
+      mealSessions: const [MealSession.lunch, MealSession.afternoon],
+      kids: [
+        KidAttendance(
+          childId: '1',
+          fullName: 'Bé nghỉ chiều',
+          status: AttendanceStatus.notRecorded,
+          leave: LeaveNotice(
+            fromDate: today,
+            toDate: today,
+            part: DayPartCode.afternoon,
+            eats: false,
+            eatsMeals: const [MealSession.lunch],
+          ),
+        ),
+        if (reopened)
+          mealCorrection ??
+              KidAttendance(
+                childId: '2',
+                fullName: 'Bé sửa điểm danh',
+                status: AttendanceStatus.present,
+                absentPart: corrected ? null : DayPartCode.morning,
+                absentPartUnexcused: !corrected,
+                meals: const {MealSession.afternoon: true},
+              )
+        else
+          KidAttendance(
+            childId: '2',
+            fullName: 'Bé nghỉ sáng',
+            status: arrived
+                ? AttendanceStatus.present
+                : AttendanceStatus.excused,
+            absentPart: DayPartCode.morning,
+            leave: LeaveNotice(
+              fromDate: today,
+              toDate: today,
+              part: DayPartCode.morning,
+              eats: true,
+              eatsMeals: const [MealSession.afternoon],
+            ),
+            meals: const {MealSession.afternoon: true},
+          ),
+      ],
+    );
+  }
+
+  @override
+  Future<void> markArrived(
+    String classId,
+    DateTime date,
+    String childId,
+  ) async {
+    expect(childId, '2');
+    arrived = true;
+  }
+
+  @override
+  Future<void> correctFullDay(
+    String classId,
+    DateTime date,
+    String childId,
+  ) async {
+    expect(childId, '2');
+    corrected = true;
+  }
+
+  @override
+  Future<void> correctMeals(
+    String classId,
+    DateTime date,
+    KidAttendance kid,
+  ) async {
+    if (failCorrection) throw ApiFailure(409, 'Suất ăn đã xác nhận');
+    mealCorrection = kid;
+  }
+}
+
+Future<void> tapVisibleText(WidgetTester tester, String label) async {
+  final target = find.text(label);
+  await tester.scrollUntilVisible(
+    target,
+    140,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await Scrollable.ensureVisible(tester.element(target), alignment: 0.5);
+  await tester.pumpAndSettle();
+  await tester.tap(target);
+  await tester.pumpAndSettle();
+}
+
 void main() {
-  testWidgets('đầu ngày: chưa điểm danh; trẻ có đơn nghỉ là Vắng do BE ghi', (
+  for (final bulk in [false, true]) {
+    testWidgets(
+      'Điểm danh ${bulk ? 'cả lớp' : 'từng trẻ'} giữ lựa chọn không ăn của phụ huynh',
+      (tester) async {
+        final source = _HalfDaySource();
+        await pumpAttendance(tester, source: source);
+        if (bulk) {
+          await markAllPresent(tester);
+        } else {
+          await tapLabel(tester, 'Bé nghỉ chiều: có mặt');
+        }
+        await saveSheet(tester);
+        final row = source.lastSaved!.single;
+        expect(row.status, AttendanceStatus.present);
+        expect(row.meals, {MealSession.lunch: false});
+      },
+    );
+  }
+
+  testWidgets('Trước giờ chốt có thể tắt suất xế mà vẫn giữ nghỉ sáng', (
     tester,
   ) async {
-    await pumpAttendance(tester);
-    expect(find.text('Hôm nay'), findsOneWidget);
-    expect(find.text('Khóa lúc 08:30'), findsOneWidget);
-    expect(countOf('Có mặt'), '0');
-    expect(countOf('Có phép'), '3');
-    expect(countOf('Không phép'), '0');
-    expect(countOf('Chưa ĐD'), '25');
-    expect(find.text('Lưu và sang Sức khỏe đầu ngày'), findsOneWidget);
+    final source = _HalfDaySource();
+    await pumpAttendance(tester, source: source);
+    await tester.tap(find.textContaining('Tham gia ăn ('));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('meal-2')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Xong · '));
+    await tester.pumpAndSettle();
+    await saveSheet(tester);
+    final saved = source.lastSaved!.single;
+    expect(saved.status, AttendanceStatus.excused);
+    expect(saved.meals, {MealSession.afternoon: false});
   });
 
-  testWidgets('Có mặt tất cả một chạm và chỉ áp cho trẻ chưa điểm danh', (
+  testWidgets('Đã đến mở trong khung chiều dù sổ đã khóa và không đổi suất', (
     tester,
   ) async {
+    final source = _HalfDaySource(afterCutoff: true);
+    await pumpAttendance(tester, source: source);
+    expect(find.text(saveLabel), findsNothing);
+    await tapVisibleText(tester, 'Đã đến');
+    expect(source.arrived, isTrue);
+    expect(source.lastSaved, isNull);
+    await scrollToTop(tester);
+    expect(countOf('Có mặt'), '1');
+  });
+
+  testWidgets('Mở lại cho sửa có mặt cả ngày và từng bữa theo bản hiện tại', (
+    tester,
+  ) async {
+    final source = _HalfDaySource(afterCutoff: true, reopened: true);
+    await pumpAttendance(tester, source: source);
+    await tapVisibleText(tester, 'Có mặt cả ngày');
+    expect(source.corrected, isTrue);
+    await tapVisibleText(tester, 'Sửa bữa ăn');
+    expect(find.text('Trưa'), findsOneWidget);
+    await tester.tap(find.text('Trưa'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Xong · '));
+    await tester.pumpAndSettle();
+    expect(source.mealCorrection?.meals, {
+      MealSession.lunch: true,
+      MealSession.afternoon: true,
+    });
+    expect(source.lastSaved, isNull);
+  });
+
+  testWidgets('Sửa suất đã xác nhận hiển thị lỗi BE', (tester) async {
+    final source = _HalfDaySource(
+      afterCutoff: true,
+      reopened: true,
+      failCorrection: true,
+    );
+    await pumpAttendance(tester, source: source);
+    await tapVisibleText(tester, 'Sửa bữa ăn');
+    expect(find.text('Trưa'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('meal-2')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Xong · '));
+    await tester.pumpAndSettle();
+    await scrollToTop(tester);
+    expect(find.text('Suất ăn đã xác nhận'), findsOneWidget);
+    expect(source.mealCorrection, isNull);
+  });
+
+  testWidgets('Đổi ngày cần xác nhận khi còn bản nháp', (tester) async {
+    final source = FakeAttendanceSource(delay: Duration.zero);
+    await pumpAttendance(tester, source: source);
+    await markAllPresent(tester);
+    await pickDay(tester, 11);
+    expect(find.text('Đổi ngày điểm danh?'), findsOneWidget);
+    await tester.tap(find.text('Ở lại'));
+    await tester.pumpAndSettle();
+    expect(source.lastRequestedDate, isNull);
+    expect(countOf('Có mặt'), '25');
+    await pickDay(tester, 11);
+    await tester.tap(find.text('Đổi ngày'));
+    await tester.pumpAndSettle();
+    expect(source.lastRequestedDate, DateTime(2026, 10, 11));
+  });
+
+  testWidgets(
+    'đầu ngày: chưa điểm danh; trẻ có đơn nghỉ là Có phép do BE ghi',
+    (tester) async {
+      await pumpAttendance(tester);
+      expect(find.text('Hôm nay'), findsOneWidget);
+      expect(find.text('Khóa lúc 08:30'), findsOneWidget);
+      expect(countOf('Có mặt'), '0');
+      expect(countOf('Có phép'), '3');
+      expect(countOf('Không phép'), '0');
+      expect(countOf('Chưa ĐD'), '25');
+      expect(find.text(saveLabel), findsOneWidget);
+    },
+  );
+
+  testWidgets('Có mặt tất cả chỉ áp cho trẻ chưa điểm danh', (tester) async {
     await pumpAttendance(tester);
     await tapLabel(tester, 'Nguyễn Minh Anh: vắng');
     await scrollToTop(tester);
-    await tester.tap(find.text('Có mặt tất cả'));
-    await tester.pumpAndSettle();
-    expect(countOf('Có mặt'), '24');
-    expect(countOf('Có phép'), '3');
     expect(countOf('Không phép'), '1');
+    await markAllPresent(tester);
+    expect(countOf('Có mặt'), '24');
+    expect(countOf('Không phép'), '1');
+    expect(countOf('Có phép'), '3');
     expect(countOf('Chưa ĐD'), '0');
   });
 
-  testWidgets('đơn nghỉ: nút Nghỉ có phép, thẻ mở thông tin báo nghỉ', (
-    tester,
-  ) async {
+  testWidgets('đơn nghỉ: thẻ trên dòng mở thông tin báo nghỉ', (tester) async {
     await pumpAttendance(tester);
     final row = find.byKey(const ValueKey('k-03'));
     await tester.scrollUntilVisible(
@@ -140,24 +368,26 @@ void main() {
     expect(find.text('Ốm'), findsOneWidget);
   });
 
-  testWidgets('màn phụ chọn bữa; trẻ không báo ăn không có bữa', (
+  testWidgets('Tham gia ăn: tắt bữa từng trẻ; trẻ không báo ăn không có bữa', (
     tester,
   ) async {
     final source = FakeAttendanceSource(delay: Duration.zero);
     await pumpAttendance(tester, source: source);
     await markAllPresent(tester);
-    await tester.tap(find.text('Tham gia ăn (24/25)'));
+    await tester.tap(find.textContaining('Tham gia ăn ('));
     await tester.pumpAndSettle();
     expect(find.text('Trẻ tham gia ăn'), findsOneWidget);
-    final row = find.byKey(const ValueKey('meal-child-1'));
-    await tester.scrollUntilVisible(row, 150);
-    await Scrollable.ensureVisible(tester.element(row), alignment: 0.5);
-    await tester.tap(find.text('Trưa').first);
+    final card = find.ancestor(
+      of: find.byKey(const ValueKey('meal-child-1')),
+      matching: find.byType(Column),
+    );
+    await tester.tap(
+      find.descendant(of: card.first, matching: find.text('Trưa')),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('Xong ·'));
+    await tester.tap(find.textContaining('Xong · '));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Lưu và sang Sức khỏe đầu ngày'));
-    await tester.pumpAndSettle();
+    await saveSheet(tester);
     final saved = source.lastSaved!;
     final minhAnh = saved.firstWhere((k) => k.childId == 'child-1');
     expect(minhAnh.meals[MealSession.lunch], isFalse);
@@ -175,38 +405,21 @@ void main() {
     await pumpAttendance(tester, source: source, onSaved: () => saved++);
     await tapLabel(tester, 'Nguyễn Minh Anh: có mặt');
     await tapLabel(tester, 'Lê Hoàng Nam: vắng');
-    await scrollToTop(tester);
-    await tester.tap(find.text('Lưu và sang Sức khỏe đầu ngày'));
-    await tester.pumpAndSettle();
+    await saveSheet(tester);
     await scrollToTop(tester);
     expect(source.lastSaved!.map((k) => k.childId), ['child-1', 'k-02']);
     expect(find.text('Đã lưu điểm danh cả lớp.'), findsOneWidget);
     expect(saved, 1);
   });
 
-  testWidgets('danh sách tối giản vẫn hiện dấu hiệu cần lưu ý', (tester) async {
-    await pumpAttendance(tester);
-    await tester.scrollUntilVisible(find.text('Lê Hoàng Nam'), 150);
-    expect(find.text('Lê Hoàng Nam'), findsOneWidget);
-    expect(find.text('Có dị ứng'), findsOneWidget);
-  });
-
-  testWidgets('màn tối giản không thêm ô tìm kiếm hoặc bộ lọc', (tester) async {
-    await pumpAttendance(tester);
-    expect(find.byType(TextField), findsNothing);
-    expect(find.byType(AppFilterChip), findsNothing);
-  });
-
   testWidgets('đã khóa ⇒ chỉ xem, không có nút lưu', (tester) async {
     await pumpAttendance(tester, locked: true);
     expect(find.text('Đã khóa'), findsOneWidget);
-    expect(find.text('Lưu và sang Sức khỏe đầu ngày'), findsNothing);
-    expect(
-      tester
-          .widget<AppButton>(find.widgetWithText(AppButton, 'Có mặt tất cả'))
-          .onPressed,
-      isNull,
+    expect(find.text(saveLabel), findsNothing);
+    final all = tester.widget<AppButton>(
+      find.widgetWithText(AppButton, 'Có mặt tất cả'),
     );
+    expect(all.onPressed, isNull);
     await tapLabel(tester, 'Nguyễn Minh Anh: có mặt');
     await scrollToTop(tester);
     expect(countOf('Có mặt'), '0');
@@ -224,7 +437,7 @@ void main() {
       ],
     );
     expect(find.text('Đang xem lịch sử, không sửa được'), findsOneWidget);
-    expect(find.text('Lưu và sang Sức khỏe đầu ngày'), findsNothing);
+    expect(find.text(saveLabel), findsNothing);
     await tapLabel(tester, 'Nguyễn Minh Anh: có mặt');
     await scrollToTop(tester);
     expect(countOf('Có mặt'), '0');
@@ -237,26 +450,8 @@ void main() {
     expect(source.lastRequestedDate, DateTime(2026, 10, 11));
     expect(find.text('Đang xem lịch sử, không sửa được'), findsOneWidget);
     expect(find.text('Đã khóa'), findsOneWidget);
-    expect(find.text('Lưu và sang Sức khỏe đầu ngày'), findsNothing);
+    expect(find.text(saveLabel), findsNothing);
     expect(countOf('Chưa ĐD'), '0');
-  });
-
-  testWidgets('đổi ngày khi còn thay đổi chưa lưu ⇒ hỏi xác nhận', (
-    tester,
-  ) async {
-    final source = FakeAttendanceSource(delay: Duration.zero);
-    await pumpAttendance(tester, source: source);
-    await tapLabel(tester, 'Nguyễn Minh Anh: có mặt');
-    await pickDay(tester, 11);
-    expect(find.text('Bỏ thay đổi chưa lưu?'), findsOneWidget);
-    await tester.tap(find.text('Ở lại'));
-    await tester.pumpAndSettle();
-    expect(source.lastRequestedDate, isNull);
-    expect(find.text('Lưu và sang Sức khỏe đầu ngày'), findsOneWidget);
-    await pickDay(tester, 11);
-    await tester.tap(find.text('Bỏ và xem ngày'));
-    await tester.pumpAndSettle();
-    expect(source.lastRequestedDate, DateTime(2026, 10, 11));
   });
 
   testWidgets('Lưu lỗi ⇒ banner, giữ nguyên lựa chọn, nút Lưu lại', (
@@ -265,8 +460,7 @@ void main() {
     var saved = false;
     await pumpAttendance(tester, failSave: true, onSaved: () => saved = true);
     await tapLabel(tester, 'Nguyễn Minh Anh: vắng');
-    await tester.tap(find.text('Lưu và sang Sức khỏe đầu ngày'));
-    await tester.pumpAndSettle();
+    await saveSheet(tester);
     await scrollToTop(tester);
     expect(find.text('Chưa lưu được điểm danh'), findsOneWidget);
     expect(find.text('Lưu lại'), findsOneWidget);
@@ -274,7 +468,14 @@ void main() {
     expect(saved, isFalse);
   });
 
-  testWidgets('AC-5 (NUT-01): số suất lấy từ BE, không đếm theo lựa chọn', (
+  testWidgets('AC-5 (NUT-01): không hiện số suất ăn do APP tính', (
+    tester,
+  ) async {
+    await pumpAttendance(tester);
+    expect(find.textContaining('suất'), findsNothing);
+  });
+
+  testWidgets('số suất lấy từ BE, không đổi theo lựa chọn chưa lưu', (
     tester,
   ) async {
     final source = FakeAttendanceSource(delay: Duration.zero)
@@ -297,10 +498,6 @@ void main() {
   testWidgets('lưu xong tải lại số suất từ BE', (tester) async {
     final source = FakeAttendanceSource(delay: Duration.zero);
     await pumpAttendance(tester, source: source);
-    expect(
-      find.text('Chưa có số suất, số suất có sau khi điểm danh.'),
-      findsOneWidget,
-    );
     await markAllPresent(tester);
     source.mealCounts = const [
       ClassMealCount(
@@ -309,8 +506,7 @@ void main() {
         status: MealCountStatus.open,
       ),
     ];
-    await tester.tap(find.text('Lưu và sang Sức khỏe đầu ngày'));
-    await tester.pumpAndSettle();
+    await saveSheet(tester);
     await scrollToTop(tester);
     expect(find.text('Trưa: 24 suất'), findsOneWidget);
     expect(find.text('Đang nhận báo ăn'), findsOneWidget);

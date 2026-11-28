@@ -50,10 +50,9 @@ void main() {
     expect(result.className, 'Mầm 3A');
     expect(result.birthDate, '14/03/2022');
     expect(result.gender, 'Nam');
-    // BE chưa trả tên năm học, điểm trường, GV, tuổi ⇒ ẩn (user 25/11)
+    // BE chưa trả tên năm học, điểm trường, tuổi ⇒ ẩn (user 25/11); GV tải riêng (/teachers)
     expect(result.schoolYear, isNull);
     expect(result.campus, isNull);
-    expect(result.teachers, isNull);
     expect(result.ageLabel, isNull);
     expect(result.health.allergyState, DeclarationState.reported);
     expect(result.health.allergies, ['Hải sản']);
@@ -170,6 +169,8 @@ void main() {
             'status': 'PRESENT',
             'absentPart': 'MORNING',
             'arrivedAt': '2026-11-24T06:05:00Z',
+            'pickedUpAt': '2026-11-24T09:45:00Z',
+            'pickedUpByName': 'Nguyễn Thị Thu (Mẹ)',
             'mealsEaten': ['LUNCH', 'AFTERNOON'],
             'cancelledMeals': ['MORNING'],
           },
@@ -198,7 +199,7 @@ void main() {
     expect(day.arrivedAt, DateTime.utc(2026, 11, 24, 6, 5).toLocal());
     expect(day.mealsLine, 'đã ăn trưa · chiều');
     expect(day.mealCancelled, isTrue);
-    expect(day.pickupLine, isNull);
+    expect(day.pickupLine, '16:45 · Nguyễn Thị Thu (Mẹ)');
   });
 
   test('loadAttendance_attachesDailyHealth', () async {
@@ -233,5 +234,76 @@ void main() {
     // BE xếp mới nhất trước ⇒ lấy lần ghi đầu tiên của ngày
     expect(day.healthLine, '37,8 °C · Sốt, Ho');
     expect(day.healthNote, 'Cô đã báo mẹ');
+  });
+
+  test('loadAttendance_notRecordedWithHealth_kept_emptyHealthHidden', () async {
+    final month = await source(
+      attendanceRoutes(
+        days: [
+          {'date': '2026-11-25', 'status': 'NOT_RECORDED'},
+          {'date': '2026-11-24', 'status': 'NOT_RECORDED'},
+          {'date': '2026-11-23', 'status': 'PRESENT', 'pickedUpByName': 'Mẹ'},
+        ],
+        health: [
+          {
+            'date': '2026-11-25',
+            'temperature': 36.5,
+            'symptoms': <String>[],
+            'note': 'Bé khỏe',
+          },
+          {
+            'date': '2026-11-23',
+            'temperature': null,
+            'symptoms': <String>[],
+            'note': '  ',
+          },
+        ],
+      ),
+    ).loadAttendance('5');
+
+    // Chưa điểm danh nhưng đã có sức khỏe đầu ngày ⇒ vẫn hiện; chưa có gì ⇒ bỏ
+    expect(month.days.map((d) => d.date.day), [25, 23]);
+    expect(month.days.first.status, AttendanceDayStatus.notRecorded);
+    expect(month.days.first.healthLine, '36,5 °C');
+    expect(month.days.last.healthLine, isNull);
+    expect(month.days.last.healthNote, isNull);
+    expect(month.days.last.pickupLine, 'Mẹ');
+  });
+
+  test('EDU-37: loadActivities_mapsRowsOfDay', () async {
+    final day = await source({
+      'GET /children/5/activities?date=2026-11-24': (_) => {
+        'date': '2026-11-24',
+        'activities': [
+          {
+            'label': 'Hoạt động học',
+            'items': ['Bật xa', 'Làm quen chữ p'],
+          },
+          {
+            'label': 'Chơi ngoài trời',
+            'items': ['Quan sát cây'],
+          },
+        ],
+      },
+    }).loadActivities('5', date: DateTime(2026, 11, 24));
+    expect(day.date, DateTime(2026, 11, 24));
+    expect(day.groups.map((g) => g.label), [
+      'Hoạt động học',
+      'Chơi ngoài trời',
+    ]);
+    expect(day.groups.first.items, ['Bật xa', 'Làm quen chữ p']);
+  });
+
+  test('PAR-04: loadTeachers_homeroomAndPhone', () async {
+    final teachers = await source({
+      'GET /children/5/teachers': (_) => [
+        {'fullName': 'Kiều Thu Nga', 'phone': '0343484905', 'homeroom': true},
+        {'fullName': 'Lê Hoa', 'phone': null, 'homeroom': false},
+      ],
+    }).loadTeachers('5');
+    expect(teachers.first.fullName, 'Kiều Thu Nga');
+    expect(teachers.first.homeroom, isTrue);
+    expect(teachers.first.phone, '0343484905');
+    expect(teachers.last.phone, isNull);
   });
 }

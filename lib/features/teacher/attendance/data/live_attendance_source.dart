@@ -31,11 +31,16 @@ class LiveAttendanceSource implements AttendanceSource {
       date: DateTime.parse('${day['date']}'),
       today: day['today'] == null ? null : DateTime.parse('${day['today']}'),
       kids: [for (final row in rows) _kid(row)],
-      mealSessions: sessions.isEmpty ? MealSession.values : sessions,
+      mealSessions: sessions,
       lockAt: day['cutoff']?.toString(),
       canRecord: data['canRecord'] == true,
       locked: day['locked'] == true,
       schoolDay: day['schoolDay'] != false,
+      baseLocked: day['baseLocked'] == true,
+      reopened: day['unlock'] != null,
+      now: day['now'] as String?,
+      afternoonStart: data['afternoonStart'] as String?,
+      latestAfternoonArrival: data['latestAfternoonArrival'] as String?,
     );
   }
 
@@ -51,9 +56,7 @@ class LiveAttendanceSource implements AttendanceSource {
           {
             'childId': int.tryParse(kid.childId) ?? kid.childId,
             'status': code,
-            // Vắng thì không ăn bữa nào; BE tự xử lý
-            if (kid.status == AttendanceStatus.present)
-              'meals': {for (final e in kid.meals.entries) e.key.code: e.value},
+            if (kid.canEditMealBeforeCutoff) 'meals': _mealPayload(kid),
           },
     ];
     // BE từ chối `entries` rỗng (400): chưa điểm danh bé nào thì không có gì để lưu
@@ -96,6 +99,55 @@ class LiveAttendanceSource implements AttendanceSource {
                   },
           ),
     ];
+  }
+
+  // BE xem map rỗng là dùng mặc định. Gửi false rõ ràng cho lựa chọn không ăn.
+  static Map<String, bool> _mealPayload(KidAttendance kid) => {
+    if (kid.meals.isEmpty)
+      for (final session in MealSession.values) session.code: false
+    else
+      for (final entry in kid.meals.entries) entry.key.code: entry.value,
+  };
+
+  @override
+  Future<void> markArrived(
+    String classId,
+    DateTime date,
+    String childId,
+  ) async {
+    await _api.json(
+      'POST',
+      '/classes/$classId/attendance/children/$childId/arrived?date=${apiDate(date)}',
+    );
+  }
+
+  @override
+  Future<void> correctFullDay(
+    String classId,
+    DateTime date,
+    String childId,
+  ) async {
+    await _api.json(
+      'POST',
+      '/classes/$classId/attendance/children/$childId/full-day-present?date=${apiDate(date)}',
+    );
+  }
+
+  @override
+  Future<void> correctMeals(
+    String classId,
+    DateTime date,
+    KidAttendance kid,
+  ) async {
+    await _api.json(
+      'POST',
+      '/classes/$classId/attendance/children/${kid.childId}/meal-participation',
+      body: {
+        'date': apiDate(date),
+        'participates': kid.eatsAtSchool,
+        'meals': _mealPayload(kid),
+      },
+    );
   }
 
   static List<MealSession> _sessions(Object? codes) => [

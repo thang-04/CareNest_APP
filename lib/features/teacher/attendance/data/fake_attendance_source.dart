@@ -8,6 +8,9 @@ abstract interface class AttendanceSource {
   Future<AttendanceSheet> loadSheet(String classId, {DateTime? date});
   Future<void> save(String classId, DateTime date, List<KidAttendance> kids);
   Future<List<ClassMealCount>> loadMealCounts(String classId, DateTime date);
+  Future<void> markArrived(String classId, DateTime date, String childId);
+  Future<void> correctFullDay(String classId, DateTime date, String childId);
+  Future<void> correctMeals(String classId, DateTime date, KidAttendance kid);
 }
 
 /// Dữ liệu giả lớp Mầm 3A (28 trẻ) đầu giờ 12/10, dạng như BE: chưa trẻ nào được ghi thủ công; Khánh Linh
@@ -32,6 +35,7 @@ class FakeAttendanceSource implements AttendanceSource {
 
   /// Ngày đã yêu cầu ở lần tải gần nhất (để test kiểm tra tham số).
   DateTime? lastRequestedDate;
+  final _changes = <DateTime, Map<String, KidAttendance>>{};
 
   /// Số suất giả như BE trả; không suy ra từ danh sách trẻ.
   List<ClassMealCount> mealCounts = const [];
@@ -152,7 +156,7 @@ class FakeAttendanceSource implements AttendanceSource {
       ),
       date: day,
       today: _today,
-      kids: list,
+      kids: [for (final kid in list) _changes[day]?[kid.childId] ?? kid],
       lockAt: '08:30',
       locked: locked || past,
     );
@@ -167,5 +171,46 @@ class FakeAttendanceSource implements AttendanceSource {
     await Future<void>.delayed(delay);
     if (failSave) throw StateError('Không lưu được (giả lập mất mạng)');
     lastSaved = kids;
+    final changes = _changes.putIfAbsent(date, () => {});
+    for (final kid in kids) {
+      changes[kid.childId] = kid;
+    }
   }
+
+  @override
+  Future<void> markArrived(
+    String classId,
+    DateTime date,
+    String childId,
+  ) async {
+    final kid = _current(date, childId);
+    await save(classId, date, [
+      kid.copyWith(
+        status: AttendanceStatus.present,
+        absence: (
+          DayPartCode.morning,
+          kid.absentPart != DayPartCode.morning || kid.absentPartUnexcused,
+        ),
+      ),
+    ]);
+  }
+
+  @override
+  Future<void> correctFullDay(
+    String classId,
+    DateTime date,
+    String childId,
+  ) async {
+    await save(classId, date, [
+      _current(date, childId).copyWith(absence: (null, false)),
+    ]);
+  }
+
+  KidAttendance _current(DateTime date, String childId) =>
+      _changes[date]?[childId] ??
+      kids.firstWhere((kid) => kid.childId == childId);
+
+  @override
+  Future<void> correctMeals(String classId, DateTime date, KidAttendance kid) =>
+      save(classId, date, [kid]);
 }

@@ -59,7 +59,7 @@ class _LeaveNoticeListScreenState extends State<LeaveNoticeListScreen> {
       final notices = [
         for (final notice in await _source.loadNotices(widget.childId))
           if (year == null ||
-              (!notice.to.isBefore(year.startDate) &&
+              (!notice.lastDay.isBefore(year.startDate) &&
                   !notice.from.isAfter(year.endDate)))
             notice,
       ];
@@ -82,7 +82,7 @@ class _LeaveNoticeListScreenState extends State<LeaveNoticeListScreen> {
   /// (giờ chốt do HT cấu hình — ATT-06).
   bool _cancellable(LeaveNotice notice) =>
       notice.status == LeaveNoticeStatus.submitted &&
-      !notice.to.isBefore(_source.today) &&
+      !notice.lastDay.isBefore(_source.today) &&
       !(widget.year?.readOnly ?? false);
 
   Future<void> _cancel(LeaveNotice notice) async {
@@ -93,7 +93,9 @@ class _LeaveNoticeListScreenState extends State<LeaveNoticeListScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Các ngày chưa qua giờ chốt sẽ được huỷ và bé được tính đi học lại; ngày đã qua giờ chốt vẫn là vắng có phép.',
+            notice.noticeOnly
+                ? 'Giáo viên sẽ nhận được thông báo huỷ báo nghỉ chiều.'
+                : 'Hệ thống sẽ huỷ phần đơn còn huỷ được. Các ngày đã qua giờ chốt được giữ nguyên.',
             style: Theme.of(
               sheetContext,
             ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
@@ -120,9 +122,14 @@ class _LeaveNoticeListScreenState extends State<LeaveNoticeListScreen> {
       _cancelErrors.remove(notice.id);
     });
     try {
-      await _source.cancel(notice.id);
+      final updated = await _source.cancel(notice.id);
       if (!mounted) return;
-      setState(() => _cancelling.remove(notice.id));
+      setState(() {
+        _cancelling.remove(notice.id);
+        _notices = _notices
+            ?.map((item) => item.id == updated.id ? updated : item)
+            .toList();
+      });
       await _load();
     } catch (error) {
       if (!mounted) return;
@@ -182,6 +189,15 @@ class _LeaveNoticeListScreenState extends State<LeaveNoticeListScreen> {
                             if (notice.mealLabel case final meal?) ...[
                               const SizedBox(height: AppSpacing.space1),
                               Text(meal, style: textTheme.bodyMedium),
+                            ],
+                            for (final note in notice.notes) ...[
+                              const SizedBox(height: AppSpacing.space1),
+                              Text(
+                                note,
+                                style: textTheme.bodyMedium?.copyWith(
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
                             ],
                             const SizedBox(height: AppSpacing.space1),
                             Text(

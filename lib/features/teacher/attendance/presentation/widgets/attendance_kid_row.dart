@@ -6,6 +6,7 @@ import 'package:carenest_app/core/constants/motion.dart';
 import 'package:carenest_app/core/constants/shadows.dart';
 import 'package:carenest_app/core/constants/sizes.dart';
 import 'package:carenest_app/core/theme/app_status_colors.dart';
+import 'package:carenest_app/core/widgets/app_button.dart';
 import 'package:carenest_app/core/widgets/app_status_badge.dart';
 import 'package:carenest_app/features/teacher/attendance/domain/attendance.dart';
 
@@ -44,6 +45,9 @@ class AttendanceKidRow extends StatelessWidget {
     required this.onAbsent,
     this.onOpenLeave,
     this.enabled = true,
+    this.onArrived,
+    this.onFullDay,
+    this.onCorrectMeals,
   });
 
   final KidAttendance kid;
@@ -51,6 +55,9 @@ class AttendanceKidRow extends StatelessWidget {
   final VoidCallback onAbsent;
   final VoidCallback? onOpenLeave;
   final bool enabled;
+  final VoidCallback? onArrived;
+  final VoidCallback? onFullDay;
+  final VoidCallback? onCorrectMeals;
 
   @override
   Widget build(BuildContext context) {
@@ -66,6 +73,8 @@ class AttendanceKidRow extends StatelessWidget {
         const AppStatusBadge(label: 'Không báo ăn', tone: AppStatusTone.gray),
       if (kid.presentPart case final part? when kid.absentPart != null)
         AppStatusBadge(label: _partLabel(part), tone: AppStatusTone.blue),
+      if (kid.hasSavedMorningLeave && kid.status == AttendanceStatus.unexcused)
+        const AppStatusBadge(label: 'Vắng cả ngày', tone: AppStatusTone.red),
       if (kid.health.temperature case final temperature?)
         AppStatusBadge(
           label: _temperatureText(temperature),
@@ -167,7 +176,44 @@ class AttendanceKidRow extends StatelessWidget {
         boxShadow: AppShadows.card,
       ),
       // Chữ lớn ⇒ nút xuống dòng dưới tên thay vì ép tràn
-      child: main,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          main,
+          if (onArrived != null ||
+              onFullDay != null ||
+              onCorrectMeals != null) ...[
+            const SizedBox(height: AppSpacing.space2),
+            Wrap(
+              spacing: AppSpacing.space2,
+              runSpacing: AppSpacing.space2,
+              children: [
+                if (onArrived != null)
+                  AppButton(
+                    label: 'Đã đến',
+                    small: true,
+                    variant: AppButtonVariant.secondary,
+                    onPressed: onArrived,
+                  ),
+                if (onFullDay != null)
+                  AppButton(
+                    label: 'Có mặt cả ngày',
+                    small: true,
+                    variant: AppButtonVariant.secondary,
+                    onPressed: onFullDay,
+                  ),
+                if (onCorrectMeals != null)
+                  AppButton(
+                    label: 'Sửa bữa ăn',
+                    small: true,
+                    variant: AppButtonVariant.secondary,
+                    onPressed: onCorrectMeals,
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

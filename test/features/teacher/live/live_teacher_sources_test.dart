@@ -475,13 +475,19 @@ void main() {
           'days': [
             {
               'date': '2026-11-23',
+              'inSchoolYear': true,
               'dayOff': false,
               'meals': [
                 {
                   'session': 'LUNCH',
                   'dishes': [
-                    {'name': 'Cơm', 'allergens': <Object>[]},
-                    {'name': 'Canh bí đỏ', 'allergens': <Object>[]},
+                    {'name': 'Cơm', 'allergens': []},
+                    {
+                      'name': 'Canh bí đỏ',
+                      'allergens': [
+                        {'id': 7, 'code': 'SOY', 'name': 'Đậu nành'},
+                      ],
+                    },
                   ],
                 },
               ],
@@ -493,7 +499,7 @@ void main() {
         api,
         clock: () => DateTime(2026, 11, 26),
       ).loadWeek('12');
-      expect(week.groups.single, ('12', 'Lớp của cô'));
+      expect(week.groups.single, ('12', 'Lớp'));
       expect(week.publishedNote, 'Đã công bố');
       expect(
         week.days[DateTime(2026, 11, 23)]!['12']!.meals.single.dishes,
@@ -519,6 +525,7 @@ void main() {
                 },
               ],
             },
+            {'date': '2026-11-27', 'published': false, 'activities': []},
           ],
         },
       });
@@ -526,7 +533,9 @@ void main() {
         api,
         clock: () => DateTime(2026, 11, 26),
       ).loadWeek('12');
-      expect(week.theme, 'Kế hoạch đã ban hành');
+      expect(week.weekStart, DateTime(2026, 11, 23));
+      expect(week.theme, 'Hoạt động tuần');
+      expect(week.days, isNot(contains(DateTime.friday)));
       expect(week.days[DateTime.thursday]!.single.title, 'Hoạt động học');
       expect(
         week.days[DateTime.thursday]!.single.detail,

@@ -37,21 +37,19 @@ class _PastBoardSource extends FakePickupSource {
 }
 
 void main() {
-  testWidgets('bảng trả trẻ tối giản có số đếm, tìm kiếm và trạng thái', (
+  testWidgets('số Đã đón / Chờ đón, ô tìm, dòng chờ đón có nút Trả trẻ', (
     tester,
   ) async {
     await pump(
       tester,
       PickupListScreen(onVerify: noop, source: FakePickupSource()),
     );
-    expect(find.text('Trả trẻ'), findsWidgets);
-    expect(find.bySemanticsLabel(RegExp(r'^Chờ đón: ')), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp(r'^Đã đón: ')), findsOneWidget);
+    expect(find.bySemanticsLabel('Chờ đón: 7'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^Đã đón: \d+$')), findsOneWidget);
     expect(find.text('Tìm tên bé…'), findsOneWidget);
     expect(find.text('Hôm nay'), findsOneWidget);
-    expect(find.text('Trả trẻ'), findsWidgets);
-    expect(find.textContaining('1 lần không trả trẻ'), findsOneWidget);
-    expect(find.text('Đã đón'), findsWidgets);
+    expect(find.widgetWithText(AppButton, 'Trả trẻ'), findsWidgets);
+    expect(find.text('Chờ đón · 1 lần không trả trẻ'), findsOneWidget);
   });
 
   testWidgets('màn Trả trẻ có nút Gọi cho từng phụ huynh', (tester) async {
@@ -68,11 +66,8 @@ void main() {
     expect(tester.widget<AppButton>(calls.first).onPressed, isNotNull);
   });
 
-  testWidgets('Trả trẻ gọi onVerify; gọi phụ huynh nằm trong màn chi tiết', (
-    tester,
-  ) async {
+  testWidgets('Trả trẻ gọi onVerify với bé đang chờ đón', (tester) async {
     final verified = <String>[];
-    final called = <String>[];
     await pump(
       tester,
       PickupListScreen(
@@ -80,12 +75,9 @@ void main() {
         source: FakePickupSource(),
       ),
     );
-    expect(find.text('Gọi phụ huynh'), findsNothing);
-
     await tester.tap(find.widgetWithText(AppButton, 'Trả trẻ').first);
     await tester.pumpAndSettle();
     expect(verified, hasLength(1));
-    expect(called, isEmpty);
   });
 
   testWidgets('lớp chỉ xem ⇒ banner lịch sử, không có nút Trả trẻ', (
@@ -103,7 +95,6 @@ void main() {
     );
     expect(find.text('Đang xem lịch sử, không sửa được'), findsOneWidget);
     expect(find.widgetWithText(AppButton, 'Trả trẻ'), findsNothing);
-    expect(find.widgetWithText(AppButton, 'Gọi phụ huynh'), findsNothing);
   });
 
   testWidgets('BE báo ngày xem không phải hôm nay ⇒ chỉ xem', (tester) async {

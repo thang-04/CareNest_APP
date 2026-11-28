@@ -1,6 +1,5 @@
 import 'package:carenest_app/core/integration/api_dates.dart';
 import 'package:carenest_app/core/integration/mobile_api.dart';
-import 'package:carenest_app/features/parent/parent_menu/domain/weekly_menu.dart';
 import 'package:carenest_app/features/shared/school_menu/domain/school_menu.dart';
 
 /// Thực đơn đã công bố của đúng lớp giáo viên phụ trách.
@@ -27,7 +26,7 @@ class LiveTeacherMenuSource implements SchoolMenuSource {
             as Map? ??
         const {};
     final weekStart = DateTime.tryParse('${data['weekStart']}') ?? monday;
-    const className = 'Lớp của cô';
+    final className = data['className']?.toString() ?? 'Lớp';
     final published = data['published'] == true;
     final days = <DateTime, Map<String, AgeGroupMenu>>{};
     for (final raw in (data['days'] as List? ?? const []).whereType<Map>()) {
@@ -36,12 +35,11 @@ class LiveTeacherMenuSource implements SchoolMenuSource {
       final meals = <MenuMeal>[];
       for (final meal in (raw['meals'] as List? ?? const []).whereType<Map>()) {
         final dishes = (meal['dishes'] as List? ?? const [])
-            .map(
-              (dish) => dish is Map
-                  ? dish['name']?.toString() ?? ''
-                  : dish.toString(),
-            )
-            .where((dish) => dish.isNotEmpty)
+            .whereType<Map>()
+            .map((dish) => dish['name'])
+            .whereType<String>()
+            .map((name) => name.trim())
+            .where((name) => name.isNotEmpty)
             .join(' · ');
         if (dishes.isEmpty) continue;
         final session = meal['session']?.toString() ?? '';

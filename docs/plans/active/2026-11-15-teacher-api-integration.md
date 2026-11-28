@@ -143,3 +143,4 @@ Cách kiểm: teacher suite, push suite, verify full; cuối cùng kiểm trên 
 - 2026-11-28: User yêu cầu số suất khớp BE/Web: thêm thẻ "Suất ăn của lớp" ở điểm danh (`GET /meal-counts/class`). Chưa kiểm với BE thật.
 - 2026-11-29: Màn đăng nhập nói rõ khi nào cần kích hoạt, bỏ dòng mô tả trang bảo mật, thêm phiên bản. Màn kích hoạt thêm hạn mã, hướng dẫn liên hệ nhà trường (số lấy từ `CARENEST_SCHOOL_PHONE`, chưa có số thì không hiện nút gọi), lối quay lại đăng nhập. Theme Keycloak ở `keycloak-theme/`.
 - 2026-11-29: User duyệt demo đăng nhập: logo trong ô trắng, tên trường, khối đăng nhập cao hơn giữa, link "Kích hoạt tài khoản mới"; bỏ các dòng giải thích ở màn đăng nhập và kích hoạt.
+- 2026-11-29: Gộp `feature/TBD-4-FE-FEAT-0-app-foundation`. Xung đột điểm danh, thực đơn, hoạt động và test lấy bản TBD-4; giữ thẻ "Suất ăn của lớp" (ẩn khi BE chưa có số). Gỡ `_ComingSoonPage` không còn dùng. `node scripts/verify.mjs`: VERIFY PASS full, 655 test.
