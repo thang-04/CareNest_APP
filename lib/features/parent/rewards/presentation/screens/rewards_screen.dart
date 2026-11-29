@@ -146,7 +146,7 @@ class _ChildLine extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     return Row(
       children: [
-        AppAvatar(name: child.fullName),
+        AppAvatar(childId: child.id, name: child.fullName),
         const SizedBox(width: AppSpacing.space3),
         Expanded(
           child: Column(

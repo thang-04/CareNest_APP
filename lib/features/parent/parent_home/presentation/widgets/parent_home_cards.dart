@@ -46,7 +46,7 @@ class ChildWalletCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              AppAvatar(name: child.fullName, size: 56),
+              AppAvatar(childId: child.id, name: child.fullName, size: 56),
               const SizedBox(width: AppSpacing.space3),
               Expanded(
                 child: Column(
@@ -291,6 +291,7 @@ class OtherChildrenPeek extends StatelessWidget {
               children: [
                 single
                     ? AppAvatar(
+                        childId: first.id,
                         name: first.fullName,
                         size: AppSizes.avatarSmall,
                       )

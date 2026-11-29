@@ -303,7 +303,7 @@ class _DailyHealthScreenState extends State<DailyHealthScreen> {
           child: AppCard(
             flush: true,
             child: AppListRow(
-              leading: AppAvatar(name: kid.fullName),
+              leading: AppAvatar(childId: kid.childId, name: kid.fullName),
               title: kid.fullName,
               subtitle: Text(_subtitle(kid)),
               trailing: _badge(kid),

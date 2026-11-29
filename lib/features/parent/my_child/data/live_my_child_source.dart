@@ -138,6 +138,7 @@ class LiveMyChildSource implements MyChildSource {
     final history = declaration?['medicalHistory'] as Map?;
     final allergies = declaration?['allergies'] as Map?;
     return ChildProfile(
+      id: childId,
       fullName: child['fullName']?.toString() ?? '',
       className: (child['className'] ?? cls?['name'])?.toString() ?? '',
       birthDate: switch (child['dateOfBirth']) {
@@ -163,6 +164,7 @@ class LiveMyChildSource implements MyChildSource {
         for (final g
             in (child['guardians'] as List? ?? const []).whereType<Map>())
           Guardian(
+            id: g['id']?.toString(),
             relation:
                 _label(
                   GuardianRelationship.values,

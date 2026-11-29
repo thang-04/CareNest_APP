@@ -169,9 +169,11 @@ class _ProfileContent extends StatelessWidget {
                 MergeSemantics(
                   child: Row(
                     children: [
-                      AppIconTile(
-                        icon: AppIcons.person,
-                        tone: i.isEven ? null : AppStatusTone.green,
+                      AppAvatar(
+                        name: guardian.name,
+                        photoPath: guardian.id == null || profile.id == null
+                            ? null
+                            : '/children/${profile.id}/guardian-photos/${guardian.id}',
                       ),
                       const SizedBox(width: AppSpacing.space3),
                       Expanded(
@@ -319,7 +321,11 @@ class _ProfileCard extends StatelessWidget {
                     width: AppSpacing.space1,
                   ),
                 ),
-                child: AppAvatar(name: profile.fullName, size: _avatarSize),
+                child: AppAvatar(
+                  childId: profile.id,
+                  name: profile.fullName,
+                  size: _avatarSize,
+                ),
               ),
             ),
           ),

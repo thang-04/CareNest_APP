@@ -146,7 +146,7 @@ class _ClassRosterScreenState extends State<ClassRosterScreen> {
         AppCard(
           flush: true,
           child: AppListRow(
-            leading: AppAvatar(name: kid.fullName),
+            leading: AppAvatar(childId: kid.id, name: kid.fullName),
             title: kid.fullName,
             // Nhãn dưới tên: ở khổ 360 nhãn + mũi tên bên phải làm tràn dòng
             subtitle: Column(

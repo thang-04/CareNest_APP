@@ -123,7 +123,10 @@ class _AccountScreenState extends State<AccountScreen> {
                   dense: true,
                   child: Row(
                     children: [
-                      AppAvatar(name: profile.fullName),
+                      AppAvatar(
+                        photoPath: '/accounts/me/photo',
+                        name: profile.fullName,
+                      ),
                       const SizedBox(width: AppSpacing.space3),
                       Expanded(
                         child: Column(

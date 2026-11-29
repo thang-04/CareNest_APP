@@ -104,7 +104,13 @@ class AttendanceMonth {
 
 @immutable
 class Guardian {
-  const Guardian({required this.relation, required this.name, this.phone});
+  final String? id;
+  const Guardian({
+    this.id,
+    required this.relation,
+    required this.name,
+    this.phone,
+  });
 
   final String relation;
   final String name;
@@ -156,7 +162,9 @@ class DeclaredHealth {
 /// Hồ sơ của bé cho phụ huynh (tab Bé của tôi): chỉ xem, nhà trường sửa (CHD-05).
 @immutable
 class ChildProfile {
+  final String? id;
   const ChildProfile({
+    this.id,
     required this.fullName,
     required this.className,
     this.ageLabel,

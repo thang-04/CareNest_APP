@@ -195,7 +195,7 @@ class _HealthMeasureListScreenState extends State<HealthMeasureListScreen> {
           key: ValueKey('measure-${kid.childId}'),
           flush: true,
           child: AppListRow(
-            leading: AppAvatar(name: kid.fullName),
+            leading: AppAvatar(childId: kid.childId, name: kid.fullName),
             title: kid.fullName,
             subtitle: Text(switch (kid.state) {
               MeasureState.measured =>

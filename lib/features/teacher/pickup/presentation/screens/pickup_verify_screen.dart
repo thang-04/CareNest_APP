@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:carenest_app/core/widgets/app_avatar.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:carenest_app/core/constants/app_icons.dart';
@@ -231,7 +232,11 @@ class _PickupVerifyScreenState extends State<PickupVerifyScreen> {
                   dense: true,
                   child: Row(
                     children: [
-                      const _Photo(size: 64),
+                      AppAvatar(
+                        childId: child.row.childId,
+                        name: child.row.fullName,
+                        size: 64,
+                      ),
                       const SizedBox(width: AppSpacing.space3),
                       Expanded(
                         child: Column(
@@ -317,7 +322,7 @@ class _PickupVerifyScreenState extends State<PickupVerifyScreen> {
 
 /// Ảnh giữ chỗ: bản giả không dùng ảnh người thật; ảnh thật chỉ tải qua URL có auth.
 class _Photo extends StatelessWidget {
-  const _Photo({required this.size, this.url, this.source});
+  const _Photo({super.key, required this.size, this.url, this.source});
 
   final double size;
 
@@ -347,7 +352,7 @@ class _Photo extends StatelessWidget {
           ? Image.network(
               photoUrl,
               fit: BoxFit.cover,
-              gaplessPlayback: true,
+              gaplessPlayback: false,
               errorBuilder: (_, _, _) => placeholder,
             )
           : FutureBuilder(
@@ -359,7 +364,7 @@ class _Photo extends StatelessWidget {
                     : Image.memory(
                         bytes,
                         fit: BoxFit.cover,
-                        gaplessPlayback: true,
+                        gaplessPlayback: false,
                         errorBuilder: (_, _, _) => placeholder,
                       );
               },
@@ -404,7 +409,12 @@ class _GuardianCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  _Photo(size: 96, url: guardian.photoUrl, source: source),
+                  _Photo(
+                    key: ValueKey(guardian.photoUrl),
+                    size: 96,
+                    url: guardian.photoUrl,
+                    source: source,
+                  ),
                   const SizedBox(width: AppSpacing.space3),
                   Expanded(
                     child: Column(

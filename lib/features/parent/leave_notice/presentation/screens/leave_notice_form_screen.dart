@@ -435,7 +435,10 @@ class _LeaveNoticeFormScreenState extends State<LeaveNoticeFormScreen> {
             dense: true,
             child: Row(
               children: [
-                AppAvatar(name: widget.child.fullName),
+                AppAvatar(
+                  childId: widget.child.id,
+                  name: widget.child.fullName,
+                ),
                 const SizedBox(width: AppSpacing.space3),
                 Expanded(
                   child: Column(
