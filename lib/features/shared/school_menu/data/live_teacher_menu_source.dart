@@ -1,85 +1,32 @@
+import 'dart:typed_data';
+
 import 'package:carenest_app/core/integration/api_dates.dart';
 import 'package:carenest_app/core/integration/mobile_api.dart';
-import 'package:carenest_app/features/shared/school_menu/domain/school_menu.dart';
+import 'package:carenest_app/features/parent/parent_menu/data/live_weekly_menu_source.dart';
+import 'package:carenest_app/features/parent/parent_menu/domain/weekly_menu.dart';
 
-/// Thực đơn đã công bố của đúng lớp giáo viên phụ trách.
-class LiveTeacherMenuSource implements SchoolMenuSource {
-  LiveTeacherMenuSource(this._api, {DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now;
+/// Thực đơn tuần của lớp giáo viên phụ trách (NUT-36): `GET /classes/{id}/menu?weekStart=`; ảnh bữa
+/// qua `GET /classes/{id}/meal-photos/{photoId}/content` (có token, không lưu ra máy).
+class LiveTeacherMenuSource implements WeeklyMenuSource {
+  LiveTeacherMenuSource(this._api);
 
   final MobileApi _api;
-  final DateTime Function() _clock;
 
   @override
-  Future<SchoolMenuWeek> loadWeek(String classId) async {
-    final now = _clock();
-    final monday = DateTime(
-      now.year,
-      now.month,
-      now.day - (now.weekday - DateTime.monday),
-    );
-    final data =
-        await _api.json(
-              'GET',
-              '/classes/$classId/menu?weekStart=${apiDate(monday)}',
-            )
-            as Map? ??
-        const {};
-    final weekStart = DateTime.tryParse('${data['weekStart']}') ?? monday;
-    final className = data['className']?.toString() ?? 'Lớp';
-    final published = data['published'] == true;
-    final days = <DateTime, Map<String, AgeGroupMenu>>{};
-    for (final raw in (data['days'] as List? ?? const []).whereType<Map>()) {
-      final date = DateTime.tryParse('${raw['date']}');
-      if (date == null) continue;
-      final meals = <MenuMeal>[];
-      for (final meal in (raw['meals'] as List? ?? const []).whereType<Map>()) {
-        final dishes = (meal['dishes'] as List? ?? const [])
-            .whereType<Map>()
-            .map((dish) => dish['name'])
-            .whereType<String>()
-            .map((name) => name.trim())
-            .where((name) => name.isNotEmpty)
-            .join(' · ');
-        if (dishes.isEmpty) continue;
-        final session = meal['session']?.toString() ?? '';
-        meals.add(
-          MenuMeal(
-            name: _mealName(session),
-            time: _mealTime(session),
-            dishes: dishes,
-          ),
-        );
-      }
-      days[date] = {
-        classId: AgeGroupMenu(
-          groupId: classId,
-          groupLabel: className,
-          ageRange: '',
-          childCount: 0,
-          meals: meals,
-        ),
-      };
-    }
-    return SchoolMenuWeek(
-      weekStart: weekStart,
-      groups: [(classId, className)],
-      days: days,
-      publishedNote: published ? 'Đã công bố' : 'Chưa có thực đơn',
+  Future<WeeklyMenu> loadWeek(String classId, {DateTime? weekStart}) async {
+    final query = weekStart == null ? '' : '?weekStart=${apiDate(weekStart)}';
+    final data = await _api.json('GET', '/classes/$classId/menu$query') as Map;
+    return WeeklyMenu(
+      weekStart: DateTime.parse('${data['weekStart']}'),
+      published: data['published'] == true,
+      days: LiveWeeklyMenuSource.parseDays(
+        data['days'],
+        enrolledKey: 'inSchoolYear',
+      ),
     );
   }
 
-  static String _mealName(String session) => switch (session) {
-    'MORNING' => 'Bữa sáng',
-    'LUNCH' => 'Bữa trưa',
-    'AFTERNOON' => 'Bữa xế',
-    _ => 'Bữa ăn',
-  };
-
-  static String _mealTime(String session) => switch (session) {
-    'MORNING' => 'Sáng',
-    'LUNCH' => 'Trưa',
-    'AFTERNOON' => 'Chiều',
-    _ => '',
-  };
+  @override
+  Future<Uint8List?> loadPhoto(String classId, String photoId) =>
+      _api.binary('/classes/$classId/meal-photos/$photoId/content');
 }

@@ -48,9 +48,9 @@ Giáo viên chỉ truy cập **lớp được phân công** (`BE:` AUTH-03, scop
 - AI draft hiển thị rõ là bản nháp; luồng phải chạy khi AI tắt. GV xác nhận là xong, không có bước BGH duyệt (OBS-05); App giáo viên chỉ xem tuần/cuối chủ đề/học kỳ/cuối năm, không hiển thị kỳ tháng. Mẫu của trường: P-30.
 
 ### Thực đơn (chỉ xem)
-- Giáo viên mở từ `Xem nhanh` trên trang Hôm nay để xem các bữa và món đã công bố trong ngày; không có thao tác sửa/xác nhận trên App giáo viên.
-- Tái sử dụng màn thực đơn chung để giữ cùng giao diện và dữ liệu với FE/nhóm vai trò khác.
-- Màn giáo viên hiển thị tên món từ `dishes[].name`. Xem [lỗi hiển thị dữ liệu món](../../knowledge/incidents/APP-CTR-261128-teacher-menu-dish-names.md).
+- BE: rule NUT-36, NUT-16, NUT-23 · `GET /classes/{classId}/menu?weekStart=` · ảnh `GET /classes/{classId}/meal-photos/{photoId}/content`.
+- User 29/11 (Cần ủy quyền): giống thực đơn phụ huynh, dùng chung `WeeklyMenuScreen`: chuyển tuần, dải ngày, thẻ từng bữa, mỗi món một dòng kèm chất gây dị ứng, ảnh bếp đăng. Không có cảnh báo theo trẻ; không thao tác sửa/xác nhận. Mở từ `Xem nhanh` trên trang Hôm nay.
+- Món lấy từ `dishes[].name`. Xem [lỗi hiển thị dữ liệu món](../../knowledge/incidents/APP-CTR-261128-teacher-menu-dish-names.md).
 
 ### Khen thưởng (chỉ xem)
 - Mở từ `Xem nhanh`, gồm hai tab `Phiếu bé ngoan / Đề xuất`; hiển thị phiếu tuần, phiếu tháng và trạng thái/danh hiệu đề xuất theo từng trẻ.

@@ -506,22 +506,46 @@ void main() {
                       ],
                     },
                   ],
+                  'photos': [
+                    {'photoId': 41, 'uploadedAt': '2026-11-23T04:05:00Z'},
+                    {'photoId': 42, 'uploadedAt': '2026-11-23T04:06:00Z'},
+                  ],
                 },
               ],
+            },
+            {
+              'date': '2026-11-24',
+              'inSchoolYear': false,
+              'dayOff': false,
+              'meals': <Object>[],
             },
           ],
         },
       });
       final week = await LiveTeacherMenuSource(
         api,
-        clock: () => DateTime(2026, 11, 26),
-      ).loadWeek('12');
-      expect(week.groups.single, ('12', 'Lớp'));
-      expect(week.publishedNote, 'Đã công bố');
-      expect(
-        week.days[DateTime(2026, 11, 23)]!['12']!.meals.single.dishes,
-        'Cơm · Canh bí đỏ',
-      );
+      ).loadWeek('12', weekStart: DateTime(2026, 11, 23));
+      expect(week.published, isTrue);
+      expect(week.mealsHidden, isFalse);
+      final meal = week.days.first.meals.single;
+      expect(meal.dishes.map((d) => d.name), ['Cơm', 'Canh bí đỏ']);
+      expect(meal.dishes.last.allergens, ['Đậu nành']);
+      expect(meal.dishes.last.childAllergens, isEmpty);
+      expect(meal.photos.map((p) => p.photoId), ['41', '42']);
+      expect(week.days.last.enrolled, isFalse);
+    });
+
+    test('menu without weekStart asks BE for the current week', () async {
+      final api = ScriptedApi(session, {
+        'GET /classes/12/menu': (_) => {
+          'weekStart': '2026-11-23',
+          'published': false,
+          'days': <Object>[],
+        },
+      });
+      final week = await LiveTeacherMenuSource(api).loadWeek('12');
+      expect(week.published, isFalse);
+      expect(api.calls, ['GET /classes/12/menu']);
     });
 
     test('schedule maps approved teaching activities by day', () async {
