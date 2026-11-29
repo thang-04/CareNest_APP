@@ -75,7 +75,13 @@ mv "$stage" "$site"
 site_applied=true
 
 docker compose -f compose.dev.yaml up -d --no-build --force-recreate
-test "$(curl --fail --silent --show-error http://127.0.0.1:18302/deploy-revision.txt)" = "$revision"
+if ! served_revision="$(curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-all-errors \
+    http://127.0.0.1:18302/deploy-revision.txt)"; then
+    docker compose -f compose.dev.yaml ps || true
+    docker logs --tail 80 carenest-app-dev || true
+    false
+fi
+test "$served_revision" = "$revision"
 if [ -f "$caddy_live" ]; then
     cp "$caddy_live" "$caddy_backup"
     had_caddy=true
