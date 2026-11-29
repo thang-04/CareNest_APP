@@ -58,7 +58,9 @@ class _NotificationDetailScreenState extends State<NotificationDetailScreen> {
               child: AppErrorState(
                 title: 'Chưa tải được thông báo',
                 message: 'Kiểm tra kết nối rồi thử lại.',
-                onRetry: () => setState(() => _item = _fetch()),
+                onRetry: () => setState(() {
+                  _item = _fetch();
+                }),
               ),
             );
           }
@@ -101,6 +103,9 @@ class _DetailBody extends StatefulWidget {
 }
 
 class _DetailBodyState extends State<_DetailBody> {
+  late Future<void>? _markRead = widget.item.unread
+      ? widget.source.markRead(widget.item.id)
+      : null;
   String? _saving;
   String? _saveError;
 
@@ -125,6 +130,26 @@ class _DetailBodyState extends State<_DetailBody> {
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.pagePadding),
       children: [
+        FutureBuilder<void>(
+          future: _markRead,
+          builder: (context, snapshot) {
+            if (!snapshot.hasError) return const SizedBox.shrink();
+            return Column(
+              children: [
+                const AppBanner(
+                  kind: AppBannerKind.warning,
+                  message: 'Chưa lưu được trạng thái đã đọc.',
+                ),
+                AppLinkButton(
+                  label: 'Thử lại',
+                  onPressed: () => setState(() {
+                    _markRead = widget.source.markRead(widget.item.id);
+                  }),
+                ),
+              ],
+            );
+          },
+        ),
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

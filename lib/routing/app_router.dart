@@ -1093,7 +1093,7 @@ StatefulShellRoute _roleShell(
                 NavTab.notifications => NotificationsScreen(
                   role: role,
                   source: notifications,
-                  onOpen: (id) => context.push('${destination.path}/$id'),
+                  onOpen: (id) => context.push<void>('${destination.path}/$id'),
                 ),
                 NavTab.account => AccountScreen(
                   role: role,

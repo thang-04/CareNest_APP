@@ -29,13 +29,21 @@ class LiveNotificationSource implements NotificationSource {
       final announcement = announcementId == null
           ? null
           : await api.json('GET', '/me/announcements/$announcementId') as Map;
-      await api.json('POST', '/me/notifications/$id/read');
-      return _fromJson({...notification, ...?announcement, 'id': id});
+      return _fromJson({
+        ...notification,
+        ...?announcement,
+        'id': id,
+        'readAt': notification['readAt'],
+      });
     } on ApiFailure catch (failure) {
       if (failure.status == 403 || failure.status == 404) return null;
       rethrow;
     }
   }
+
+  @override
+  Future<void> markRead(String id) =>
+      api.json('POST', '/me/notifications/$id/read');
 
   @override
   Future<void> markAllRead() => api.json('POST', '/me/notifications/read-all');

@@ -160,6 +160,9 @@ class FakeNotificationSource implements NotificationSource {
   Future<AppNotification?> loadDetail(AppRole role, String id) async =>
       byRole[role]!.where((item) => item.id == id).firstOrNull;
 
+  @override
+  Future<void> markRead(String id) async {}
+
   // Bản dữ liệu giả không có BE: đánh dấu đã đọc chỉ đổi trên màn
   @override
   Future<void> markAllRead() async {}
