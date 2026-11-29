@@ -73,6 +73,7 @@ void main() {
       final auth = RecordingAppAuth();
       final session = MobileSession(
         auth: auth,
+        useWebAuth: true,
         apiBaseUrl: 'http://127.0.0.1:${server.port}/api',
         issuer: 'http://127.0.0.1:${server.port}',
       );
@@ -81,15 +82,25 @@ void main() {
       await session.signInWithPassword('0912345678', 'example-password');
       expect(session.signedIn, isTrue);
       expect(auth.authorization, isNull);
-      expect(await session.accessToken(force: true), 'access-2');
-      await session.signOut();
-      expect(session.signedIn, isFalse);
+      final restored = MobileSession(
+        auth: auth,
+        useWebAuth: true,
+        apiBaseUrl: 'http://127.0.0.1:${server.port}/api',
+        issuer: '',
+      );
+      addTearDown(restored.dispose);
+      await restored.restore();
+      expect(restored.signedIn, isTrue);
+      expect(await restored.accessToken(), 'access-2');
+      await restored.signOut();
+      expect(restored.signedIn, isFalse);
       expect(
         paths,
         containsAllInOrder([
           '/api/mobile/auth/login',
           '/api/accounts/me',
           '/api/mobile/auth/refresh',
+          '/api/accounts/me',
           '/api/mobile/auth/logout',
         ]),
       );

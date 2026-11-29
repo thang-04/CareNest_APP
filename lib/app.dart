@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 
@@ -31,12 +30,10 @@ class _CareNestAppState extends State<CareNestApp> {
     session: _session,
     api: _api,
     signIn: _signIn,
-    signInWithPassword: kIsWeb ? null : _signInWithPassword,
-    setupPassword: kIsWeb ? null : _session.setupPassword,
+    signInWithPassword: _signInWithPassword, // carenest:allow-secret — callback
+    setupPassword: _session.setupPassword, // carenest:allow-secret — callback
     signOut: _signOut,
-    signInAs: kIsWeb
-        ? (username) => _signIn(loginHint: username)
-        : _returnToLogin,
+    signInAs: _returnToLogin,
   );
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
   final Set<PushIssue> _shownPushIssues = {};
@@ -58,7 +55,8 @@ class _CareNestAppState extends State<CareNestApp> {
   void _showPushIssue(PushIssue issue) {
     if (!_shownPushIssues.add(issue)) return;
     final message = switch (issue) {
-      PushIssue.unavailable => 'Chưa bật được thông báo đẩy trên bản này. Thông báo trong App vẫn dùng được.',
+      PushIssue.unavailable =>
+        'Chưa bật được thông báo đẩy trên bản này. Thông báo trong App vẫn dùng được.',
       PushIssue.permissionDenied =>
         'Bạn đang tắt quyền thông báo. Hãy bật lại trong Cài đặt điện thoại.',
       PushIssue.tokenUnavailable || PushIssue.registrationFailed =>

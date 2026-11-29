@@ -40,8 +40,10 @@ class LiveLoginScreen extends StatefulWidget {
 class _LiveLoginScreenState extends State<LiveLoginScreen> {
   final _identifier = TextEditingController();
   final _password = TextEditingController(); // carenest:allow-secret — bộ nhập
-  final _newPassword = TextEditingController(); // carenest:allow-secret — bộ nhập
-  final _confirmPassword = TextEditingController(); // carenest:allow-secret — bộ nhập
+  final _newPassword =
+      TextEditingController(); // carenest:allow-secret — bộ nhập
+  final _confirmPassword =
+      TextEditingController(); // carenest:allow-secret — bộ nhập
   String? _changeToken;
   bool busy = false;
   Object? error;

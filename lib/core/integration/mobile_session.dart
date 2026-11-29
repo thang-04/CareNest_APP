@@ -115,9 +115,8 @@ class MobileSession extends ChangeNotifier implements MobileCredentials {
     }
   }
 
-  /// Form Android gửi thông tin đăng nhập tới gateway BE; PWA giữ PKCE riêng.
+  /// Form App gửi thông tin đăng nhập tới gateway BE.
   Future<void> signInWithPassword(String identifier, String password) async {
-    if (_useWebAuth) throw StateError('PWA dùng đăng nhập PKCE.');
     if (apiBaseUrl.isEmpty) {
       throw StateError('Chưa cấu hình địa chỉ API cho App.');
     }
@@ -244,10 +243,10 @@ class MobileSession extends ChangeNotifier implements MobileCredentials {
   }
 
   Future<void> restore() async {
-    if (apiBaseUrl.isEmpty || (_useWebAuth && issuer.isEmpty)) {
+    if (apiBaseUrl.isEmpty) {
       return;
     }
-    if (_useWebAuth) {
+    if (_useWebAuth && issuer.isNotEmpty) {
       try {
         final result = await _webAuth!.finish(issuer: issuer);
         if (result != null) {
@@ -278,9 +277,7 @@ class MobileSession extends ChangeNotifier implements MobileCredentials {
         return;
       }
     }
-    final gatewayRefresh = _useWebAuth
-        ? null
-        : await _storage.read(key: 'auth.gateway.refresh');
+    final gatewayRefresh = await _storage.read(key: 'auth.gateway.refresh');
     _gatewayMode = gatewayRefresh != null;
     if (_gatewayMode) {
       _refresh = gatewayRefresh;
