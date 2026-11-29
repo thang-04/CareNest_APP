@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:carenest_app/core/theme/app_theme.dart';
+import 'package:carenest_app/core/widgets/app_avatar.dart';
 import 'package:carenest_app/routing/app_router.dart';
 import 'package:carenest_app/core/integration/mobile_api.dart';
 import 'package:carenest_app/core/integration/mobile_config.dart';
@@ -149,48 +150,63 @@ class _CareNestAppState extends State<CareNestApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp.router(
-      scaffoldMessengerKey: _messengerKey,
-      title: 'CareNest',
-      debugShowCheckedModeBanner: false,
-      theme: buildLightTheme(),
-      themeMode: ThemeMode.light,
-      locale: const Locale('vi'),
-      supportedLocales: const [Locale('vi')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      routerConfig: _router,
-      builder: (context, child) {
-        final content = ColoredBox(
-          color: Theme.of(context).scaffoldBackgroundColor,
-          child: SafeArea(top: false, left: false, right: false, child: child!),
-        );
-        if (!MobileDevClock.supports(Uri.parse(MobileConfig.apiBaseUrl))) {
-          return content;
-        }
-        return ListenableBuilder(
-          listenable: _devControlUpdates,
-          child: content,
-          builder: (context, child) => Stack(
-            fit: StackFit.expand,
-            children: [
-              ?child,
-              if (_session.signedIn && !_devClockDialogOpen)
-                SafeArea(
-                  child: Align(
-                    alignment: Alignment.bottomRight,
-                    child: Padding(
-                      padding: const EdgeInsets.only(right: 12, bottom: 78),
-                      child: FilledButton.tonal(
-                        onPressed: _openDevClock,
-                        child: Text(_devClock.active ? 'DEV · Giả lập' : 'DEV'),
+    return ListenableBuilder(
+      listenable: _session,
+      child: MaterialApp.router(
+        scaffoldMessengerKey: _messengerKey,
+        title: 'CareNest',
+        debugShowCheckedModeBanner: false,
+        theme: buildLightTheme(),
+        themeMode: ThemeMode.light,
+        locale: const Locale('vi'),
+        supportedLocales: const [Locale('vi')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        routerConfig: _router,
+        builder: (context, child) {
+          final content = ColoredBox(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            child: SafeArea(
+              top: false,
+              left: false,
+              right: false,
+              child: child!,
+            ),
+          );
+          if (!MobileDevClock.supports(Uri.parse(MobileConfig.apiBaseUrl))) {
+            return content;
+          }
+          return ListenableBuilder(
+            listenable: _devControlUpdates,
+            child: content,
+            builder: (context, child) => Stack(
+              fit: StackFit.expand,
+              children: [
+                ?child,
+                if (_session.signedIn && !_devClockDialogOpen)
+                  SafeArea(
+                    child: Align(
+                      alignment: Alignment.bottomRight,
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 12, bottom: 78),
+                        child: FilledButton.tonal(
+                          onPressed: _openDevClock,
+                          child: Text(
+                            _devClock.active ? 'DEV · Giả lập' : 'DEV',
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ],
-          ),
-        );
-      },
+              ],
+            ),
+          );
+        },
+      ),
+      builder: (context, child) => AvatarPhotoScope(
+        load: _session.signedIn ? _api.binary : null,
+        generation: _session.generation,
+        child: child!,
+      ),
     );
   }
 }

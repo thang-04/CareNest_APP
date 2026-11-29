@@ -180,7 +180,7 @@ class _ChildLine extends StatelessWidget {
     final hasYear = ParentYearScope.maybeOf(context) != null;
     return Row(
       children: [
-        AppAvatar(name: child.fullName),
+        AppAvatar(childId: child.id, name: child.fullName),
         const SizedBox(width: AppSpacing.space3),
         Expanded(
           child: Column(

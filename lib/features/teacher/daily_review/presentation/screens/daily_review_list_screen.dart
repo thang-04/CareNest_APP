@@ -244,7 +244,7 @@ class _DailyReviewListScreenState extends State<DailyReviewListScreen> {
           AppCard(
             flush: true,
             child: AppListRow(
-              leading: AppAvatar(name: kid.fullName),
+              leading: AppAvatar(childId: kid.childId, name: kid.fullName),
               title: kid.fullName,
               subtitle: Text(_subtitle(kid, day)),
               trailing: switch (kid.state) {

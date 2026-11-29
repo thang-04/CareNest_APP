@@ -259,7 +259,7 @@ class _TeacherRewardsScreenState extends State<TeacherRewardsScreen> {
         AppCard(
           flush: true,
           child: AppListRow(
-            leading: AppAvatar(name: row.fullName),
+            leading: AppAvatar(childId: row.childId, name: row.fullName),
             title: row.fullName,
             subtitle: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -347,7 +347,7 @@ class _TeacherRewardsScreenState extends State<TeacherRewardsScreen> {
         AppCard(
           flush: true,
           child: AppListRow(
-            leading: AppAvatar(name: child.fullName),
+            leading: AppAvatar(childId: child.childId, name: child.fullName),
             title: child.fullName,
             subtitle: Text(
               '${child.weeklyTickets} tuần · ${child.monthlyTickets} tháng',
@@ -398,7 +398,7 @@ class _TeacherRewardsScreenState extends State<TeacherRewardsScreen> {
           AppCard(
             flush: true,
             child: AppListRow(
-              leading: AppAvatar(name: child.fullName),
+              leading: AppAvatar(childId: child.childId, name: child.fullName),
               title: child.fullName,
               subtitle: Text(_proposalLine(child)),
             ),

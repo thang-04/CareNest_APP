@@ -80,7 +80,7 @@ class _ChildDetailScreenState extends State<ChildDetailScreen> {
               children: [
                 Row(
                   children: [
-                    AppAvatar(name: kid.fullName),
+                    AppAvatar(childId: kid.id, name: kid.fullName),
                     const SizedBox(width: AppSpacing.space3),
                     Expanded(
                       child: Text(kid.fullName, style: textTheme.titleMedium),

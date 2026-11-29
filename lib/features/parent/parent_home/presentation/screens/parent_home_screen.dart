@@ -109,7 +109,7 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
           for (final child in _children)
             AppSheetOption(
               selected: child.id == _childId,
-              leading: AppAvatar(name: child.fullName),
+              leading: AppAvatar(childId: child.id, name: child.fullName),
               onTap: () {
                 Navigator.of(sheetContext).pop();
                 SelectedChild.notifier.value = child.id;

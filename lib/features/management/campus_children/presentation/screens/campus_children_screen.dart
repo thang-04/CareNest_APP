@@ -256,7 +256,7 @@ class _ChildRow extends StatelessWidget {
       child: AppCard(
         flush: true,
         child: AppListRow(
-          leading: AppAvatar(name: child.fullName),
+          leading: AppAvatar(childId: child.id, name: child.fullName),
           title: child.fullName,
           subtitle: Text('${child.className} · ${child.ageLabel}'),
           trailing: child.tag == null

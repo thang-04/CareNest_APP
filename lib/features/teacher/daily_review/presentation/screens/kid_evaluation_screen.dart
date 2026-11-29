@@ -219,7 +219,7 @@ class _KidSwitcher extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    AppAvatar(name: kid?.fullName ?? ''),
+                    AppAvatar(childId: kid?.id, name: kid?.fullName ?? ''),
                     const SizedBox(width: AppSpacing.space3),
                     Expanded(
                       child: Column(
@@ -295,7 +295,7 @@ class _KidPickerState extends State<_KidPicker> {
         for (final kid in kids)
           AppSheetOption(
             selected: kid.id == widget.selectedId,
-            leading: AppAvatar(name: kid.fullName),
+            leading: AppAvatar(childId: kid.id, name: kid.fullName),
             onTap: () => widget.onPicked(kid.id),
             child: Text(kid.fullName),
           ),

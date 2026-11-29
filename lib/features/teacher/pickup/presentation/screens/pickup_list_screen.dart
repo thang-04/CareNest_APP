@@ -238,7 +238,7 @@ class _PickupListScreenState extends State<PickupListScreen> {
           AppCard(
             flush: true,
             child: AppListRow(
-              leading: AppAvatar(name: kid.fullName),
+              leading: AppAvatar(childId: kid.childId, name: kid.fullName),
               title: kid.fullName,
               subtitle: Text(_subtitle(kid)),
               // PCK-01: chỉ bé có mặt (WAITING) mới trả được; ngày cũ/lớp chỉ xem ⇒ không có nút
