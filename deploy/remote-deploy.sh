@@ -89,6 +89,12 @@ fi
 mv "$caddy_stage" "$caddy_live"
 caddy_applied=true
 sudo -n systemctl reload caddy
-test "$(curl --fail --silent --show-error https://app-dev.carenest.edu.vn/deploy-revision.txt)" = "$revision"
+if ! public_revision="$(curl --fail --silent --show-error --retry 10 --retry-delay 6 --retry-all-errors \
+    https://app-dev.carenest.edu.vn/deploy-revision.txt)"; then
+    systemctl is-active caddy || true
+    journalctl -u caddy -n 80 --no-pager || true
+    false
+fi
+test "$public_revision" = "$revision"
 trap - ERR
 echo 'APP_DEV_DEPLOY_OK'
