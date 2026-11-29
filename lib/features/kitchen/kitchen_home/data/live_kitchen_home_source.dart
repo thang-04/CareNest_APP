@@ -51,14 +51,14 @@ class LiveKitchenHomeSource implements KitchenHomeSource {
             ),
       ],
       tasks: today,
-      allergyDishes:
-          [
-            for (final menu in KitchenDayData.maps(data.day['menu']))
-              for (final dish in KitchenDayData.maps(menu['dishes']))
-                if (KitchenDayData.maps(dish['allergyWarnings']).isNotEmpty)
-                  dish,
-          ].length +
-          KitchenDayData.maps(data.day['unmatchedAllergies']).length,
+      allergyDishes: [
+        for (final menu in KitchenDayData.maps(data.day['menu']))
+          for (final dish in KitchenDayData.maps(menu['dishes']))
+            if (KitchenDayData.maps(dish['allergyWarnings']).isNotEmpty) dish,
+      ].length,
+      unmatchedAllergies: KitchenDayData.maps(
+        data.day['unmatchedAllergies'],
+      ).length,
     );
   }
 }

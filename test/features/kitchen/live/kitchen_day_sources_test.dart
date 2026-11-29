@@ -51,6 +51,9 @@ Map<String, Object?> _day({bool dayOff = false}) => {
       ],
     },
   ],
+  'unmatchedAllergies': [
+    {'name': 'Mực'},
+  ],
   'servings': [
     {
       'session': 'LUNCH',
@@ -155,6 +158,7 @@ void main() {
       expect(lunch.blockNote, isNull);
       // NUT-23: Trang chủ nhắc 1 dòng khi có món có trẻ dị ứng
       expect(today.allergyDishes, 1);
+      expect(today.unmatchedAllergies, 1);
     });
 
     test('campusLabel_fromAccountAssignment (AUTH-22)', () async {

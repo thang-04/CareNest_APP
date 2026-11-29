@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:carenest_app/core/integration/mobile_api.dart';
 import 'package:carenest_app/core/theme/app_theme.dart';
+import 'package:carenest_app/core/widgets/app_button.dart';
 import 'package:carenest_app/features/kitchen/food_samples/data/fake_food_sample_source.dart';
 import 'package:carenest_app/features/kitchen/food_samples/domain/food_samples.dart';
 import 'package:carenest_app/features/kitchen/food_samples/presentation/screens/food_samples_screen.dart';
@@ -9,12 +11,13 @@ import 'package:carenest_app/features/parent/parent_home/data/fake_parent_home_s
 
 import '../../../helpers/pump_app.dart';
 
-/// Ghi lại mọi lần lưu; [failures] lần đầu lỗi mạng.
 class _RecordingSource extends FakeFoodSampleSource {
-  _RecordingSource({this.failures = 0}) : super(delay: Duration.zero);
+  _RecordingSource({this.failSave = false, this.disposalError})
+    : super(delay: Duration.zero);
 
-  int failures;
-  final saved = <List<DishNoteInput>>[];
+  bool failSave;
+  final ApiFailure? disposalError;
+  final saved = <(int?, List<DishNoteInput>)>[];
   final disposed = <int>[];
 
   @override
@@ -23,9 +26,9 @@ class _RecordingSource extends FakeFoodSampleSource {
     int? sampleId,
     required List<DishNoteInput> dishes,
   }) async {
-    saved.add(dishes);
-    if (failures > 0) {
-      failures--;
+    saved.add((sampleId, dishes));
+    if (failSave) {
+      failSave = false;
       throw StateError('mất mạng');
     }
     return super.saveSample(
@@ -38,29 +41,23 @@ class _RecordingSource extends FakeFoodSampleSource {
   @override
   Future<FoodSampleDay> recordDisposal(int sampleId) {
     disposed.add(sampleId);
+    if (disposalError case final error?) return Future.error(error);
     return super.recordDisposal(sampleId);
   }
 }
 
-/// Lần tải đầu lỗi, các lần sau có dữ liệu.
-class _FailOnceSource extends FakeFoodSampleSource {
-  _FailOnceSource() : super(delay: Duration.zero);
-
-  var _failed = false;
+class _DaySource extends FakeFoodSampleSource {
+  _DaySource(this.day);
+  final FoodSampleDay day;
 
   @override
-  Future<FoodSampleDay> loadToday() async {
-    if (!_failed) {
-      _failed = true;
-      throw StateError('mất mạng');
-    }
-    return super.loadToday();
-  }
+  Future<FoodSampleDay> loadToday() async => day;
 }
 
 Future<void> pumpSamples(
   WidgetTester tester, {
   FoodSampleSource? source,
+  bool openDisposal = false,
   double textScale = 1,
 }) async {
   usePhoneSize(tester, textScale: textScale);
@@ -69,229 +66,272 @@ Future<void> pumpSamples(
       theme: buildLightTheme(),
       home: FoodSamplesScreen(
         source: source ?? FakeFoodSampleSource(delay: Duration.zero),
+        openDisposal: openDisposal,
       ),
     ),
   );
   await tester.pumpAndSettle();
 }
 
-/// Danh sách của màn; ô nhập chữ cũng có Scrollable riêng
-Finder get list => find.byType(Scrollable).first;
-
-Finder card(String session) => find.byKey(ValueKey('sample-$session'));
-
-Finder inCard(String session, String text) =>
-    find.descendant(of: card(session), matching: find.text(text));
-
+Finder dish(int id) => find.byKey(ValueKey('sample-dish-$id'));
+Finder field(int index) => find.byType(TextField).at(index);
 Finder disposal(int id) => find.byKey(ValueKey('disposal-$id'));
+Finder disposeButton(int id) => find.descendant(
+  of: disposal(id),
+  matching: find.widgetWithText(AppButton, 'Ghi hủy mẫu'),
+);
 
-Finder inDisposal(int id, String text) =>
-    find.descendant(of: disposal(id), matching: find.text(text));
-
-/// Ô nhập thứ [index] của thẻ bữa (mỗi món 3 ô: khối lượng, dụng cụ, nhiệt độ).
-Finder field(String session, int index) => find
-    .descendant(of: card(session), matching: find.byType(TextField))
-    .at(index);
-
-Future<void> showAndTap(WidgetTester tester, Finder finder) async {
-  await tester.scrollUntilVisible(finder, 200, scrollable: list);
+Future<void> tap(WidgetTester tester, Finder target) async {
+  if (target.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      target,
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
+  }
+  final element = tester.element(target);
+  await Scrollable.ensureVisible(element, alignment: 0.35);
   await tester.pumpAndSettle();
-  await tester.tap(finder);
+  await tester.tap(target);
   await tester.pumpAndSettle();
 }
 
 void main() {
-  testWidgets('Lưu mẫu: bữa đã ghi chờ PHT duyệt, có ghi chú từng món', (
+  testWidgets('Lọc ngày chỉ xem mẫu của ngày chọn và quay về hôm nay', (
     tester,
   ) async {
     await pumpSamples(tester);
-    expect(find.text('Hôm nay · Thứ Hai, 12/10 · Cơ sở chính'), findsOneWidget);
-    expect(inCard('MORNING', 'Chờ duyệt lưu mẫu'), findsOneWidget);
-    expect(inCard('MORNING', 'Lấy mẫu 08:05 · 1 món'), findsOneWidget);
-    expect(inCard('MORNING', 'Cháo thịt băm cà rốt · Nhà trẻ'), findsOneWidget);
+    await tester.tap(find.byTooltip('Ngày trước'));
+    await tester.pumpAndSettle();
     expect(
-      inCard('MORNING', '150 ml · Hộp inox có nắp · 0–5 °C'),
-      findsOneWidget,
+      find.byWidgetPredicate(
+        (w) => w is Icon && w.semanticLabel == 'Đã ghi đủ',
+      ),
+      findsWidgets,
     );
-    expect(inCard('MORNING', 'Sửa lưu mẫu bữa phụ sáng'), findsOneWidget);
+    expect(find.text('Về hôm nay'), findsOneWidget);
+    await tester.tap(find.text('Về hôm nay'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Ngày sau'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chưa có mẫu đã ghi'), findsOneWidget);
+    await tester.tap(find.text('Về hôm nay'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cần hủy'), findsOneWidget);
+  });
+  testWidgets('Đổi tab giữ bản nháp và chỉ mở một món mỗi lần', (tester) async {
+    await pumpSamples(tester);
+    expect(find.text('Đã ghi đủ 0/3 món'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+
+    await tap(tester, dish(21));
+    expect(find.byType(TextField), findsNWidgets(3));
+    expect(tester.widget<TextField>(field(1)).controller!.text, '0–5');
+    expect(
+      tester.widget<TextField>(field(2)).controller!.text,
+      'Hộp inox có nắp',
+    );
+    await tester.enterText(field(0), '150 g');
+    await tester.pumpAndSettle();
+    expect(find.text('Đã ghi đủ 1/3 món'), findsOneWidget);
+    await tap(tester, dish(22));
+    expect(find.byType(TextField), findsNWidgets(3));
+    expect(tester.widget<TextField>(field(0)).controller!.text, isEmpty);
+
+    await tap(tester, find.text('Bữa xế'));
+    expect(find.text('Sữa chua chuối'), findsOneWidget);
+    expect(find.text('Lưu mẫu bữa xế'), findsOneWidget);
+    await tap(tester, find.text('Bữa trưa'));
+    await tap(tester, dish(21));
+    expect(tester.widget<TextField>(field(0)).controller!.text, '150 g');
   });
 
-  testWidgets(
-    'Lưu mẫu: bữa trưa chưa ghi có ô nhập từng món, điền sẵn dụng cụ',
-    (tester) async {
-      await pumpSamples(tester);
-      await tester.scrollUntilVisible(
-        inCard('LUNCH', 'Chưa ghi'),
-        200,
-        scrollable: list,
-      );
-      expect(inCard('LUNCH', '3 món theo thực đơn đã công bố'), findsOneWidget);
-      expect(inCard('LUNCH', 'Cơm tẻ'), findsOneWidget);
-      expect(inCard('LUNCH', 'Cá basa sốt cà chua'), findsOneWidget);
-      expect(inCard('LUNCH', 'Canh bí đỏ thịt băm'), findsOneWidget);
-      expect(
-        find.descendant(of: card('LUNCH'), matching: find.byType(TextField)),
-        findsNWidgets(9),
-      );
-      // Dụng cụ chứa, nhiệt độ lấy theo mẫu gần nhất; khối lượng để trống
-      expect(
-        tester.widget<TextField>(field('LUNCH', 0)).controller?.text,
-        isEmpty,
-      );
-      expect(
-        tester.widget<TextField>(field('LUNCH', 1)).controller?.text,
-        'Hộp inox có nắp',
-      );
-      expect(
-        tester.widget<TextField>(field('LUNCH', 2)).controller?.text,
-        '0–5',
-      );
-    },
-  );
-
-  testWidgets('Lưu mẫu: lưu bữa trưa ⇒ gửi ghi chú từng món, chờ PHT duyệt', (
+  testWidgets('Lỗi lưu giữ chữ, lưu lại hiện giờ lấy mẫu và mốc hủy', (
     tester,
   ) async {
-    final source = _RecordingSource();
+    final source = _RecordingSource(failSave: true);
     await pumpSamples(tester, source: source);
-    await tester.scrollUntilVisible(field('LUNCH', 0), 200, scrollable: list);
+    await tap(tester, dish(21));
+    await tester.enterText(field(0), '150 g');
     await tester.pumpAndSettle();
-    await tester.enterText(field('LUNCH', 0), '150 g');
-    // Ô đang nhập tự cuộn về con trỏ ở khung hình sau ⇒ chờ xong rồi mới cuộn tới nút
-    await tester.pumpAndSettle();
-    await showAndTap(tester, inCard('LUNCH', 'Lưu mẫu bữa trưa'));
-    expect(source.saved, hasLength(1));
-    final rice = source.saved.single.firstWhere((note) => note.dishId == 21);
-    expect(rice.weight, '150 g');
-    expect(rice.container, 'Hộp inox có nắp');
-    expect(rice.temperature, '0–5');
-    expect(inCard('LUNCH', 'Chờ duyệt lưu mẫu'), findsOneWidget);
-    expect(inCard('LUNCH', 'Lấy mẫu 10:50 · 3 món'), findsOneWidget);
-    expect(inCard('LUNCH', '150 g · Hộp inox có nắp · 0–5 °C'), findsOneWidget);
-  });
+    await tap(tester, find.text('Lưu mẫu bữa trưa'));
+    expect(find.textContaining('Chưa lưu được mẫu'), findsOneWidget);
+    expect(tester.widget<TextField>(field(0)).controller!.text, '150 g');
 
-  testWidgets('Lưu mẫu: lưu lỗi ⇒ giữ chữ đã nhập, lưu lại được', (
-    tester,
-  ) async {
-    final source = _RecordingSource(failures: 1);
-    await pumpSamples(tester, source: source);
-    await tester.scrollUntilVisible(field('LUNCH', 0), 200, scrollable: list);
-    await tester.pumpAndSettle();
-    await tester.enterText(field('LUNCH', 0), '150 g');
-    // Ô đang nhập tự cuộn về con trỏ ở khung hình sau ⇒ chờ xong rồi mới cuộn tới nút
-    await tester.pumpAndSettle();
-    await showAndTap(tester, inCard('LUNCH', 'Lưu mẫu bữa trưa'));
-    expect(
-      inCard('LUNCH', 'Chưa lưu được mẫu. Kiểm tra mạng rồi lưu lại.'),
-      findsOneWidget,
-    );
-    expect(
-      tester.widget<TextField>(field('LUNCH', 0)).controller?.text,
-      '150 g',
-    );
-
-    await showAndTap(tester, inCard('LUNCH', 'Lưu mẫu bữa trưa'));
+    await tap(tester, find.text('Lưu mẫu bữa trưa'));
     expect(source.saved, hasLength(2));
-    expect(inCard('LUNCH', 'Chờ duyệt lưu mẫu'), findsOneWidget);
+    expect(source.saved.last.$2.first.weight, '150 g');
+    expect(find.text('Chờ duyệt lưu mẫu'), findsOneWidget);
+    expect(find.text('Lấy mẫu 10:50 · 3 món'), findsOneWidget);
+    expect(find.text('Đủ 24 giờ lúc 10:50 ngày 13/10'), findsOneWidget);
   });
 
-  testWidgets('Lưu mẫu: sửa bản chưa duyệt ⇒ giữ giờ lấy mẫu; Hủy sửa trở lại', (
-    tester,
-  ) async {
-    await pumpSamples(tester);
-    await showAndTap(tester, inCard('MORNING', 'Sửa lưu mẫu bữa phụ sáng'));
-    expect(
-      tester.widget<TextField>(field('MORNING', 0)).controller?.text,
-      '150 ml',
-    );
-    expect(inCard('MORNING', 'Giờ lấy mẫu giữ 08:05.'), findsOneWidget);
-    await showAndTap(tester, inCard('MORNING', 'Hủy sửa'));
-    expect(inCard('MORNING', 'Sửa lưu mẫu bữa phụ sáng'), findsOneWidget);
-
-    await showAndTap(tester, inCard('MORNING', 'Sửa lưu mẫu bữa phụ sáng'));
-    await tester.enterText(field('MORNING', 0), '200 ml');
-    // Ô đang nhập tự cuộn về con trỏ ở khung hình sau ⇒ chờ xong rồi mới cuộn tới nút
-    await tester.pumpAndSettle();
-    await showAndTap(tester, inCard('MORNING', 'Lưu thay đổi'));
-    expect(
-      inCard('MORNING', '200 ml · Hộp inox có nắp · 0–5 °C'),
-      findsOneWidget,
-    );
-    expect(inCard('MORNING', 'Lấy mẫu 08:05 · 1 món'), findsOneWidget);
-  });
-
-  testWidgets('Lưu mẫu: bữa chiều chưa tới ⇒ không có ô nhập', (tester) async {
-    await pumpSamples(tester);
-    await tester.scrollUntilVisible(card('AFTERNOON'), 300, scrollable: list);
-    expect(inCard('AFTERNOON', 'Chưa tới bữa'), findsOneWidget);
-    expect(inCard('AFTERNOON', 'Sữa chua chuối'), findsOneWidget);
-    expect(
-      find.descendant(of: card('AFTERNOON'), matching: find.byType(TextField)),
-      findsNothing,
-    );
-  });
-
-  testWidgets('Hủy mẫu: đến hạn ⇒ hỏi xác nhận rồi chờ PHT duyệt hủy', (
-    tester,
-  ) async {
+  testWidgets('Chọn phụ sáng và sửa đúng bản, giữ giờ lấy mẫu', (tester) async {
     final source = _RecordingSource();
     await pumpSamples(tester, source: source);
-    await tester.scrollUntilVisible(disposal(3), 300, scrollable: list);
-    expect(inDisposal(3, 'Đến hạn hủy'), findsOneWidget);
-    await showAndTap(tester, inDisposal(3, 'Ghi hủy mẫu'));
-    expect(find.text('Ghi hủy mẫu bữa trưa 11/10?'), findsOneWidget);
-    await tester.tap(find.text('Để sau'));
-    await tester.pumpAndSettle();
-    expect(source.disposed, isEmpty);
+    await tap(tester, find.text('Phụ sáng'));
+    expect(find.text('Lấy mẫu 08:05 · 1 món'), findsOneWidget);
+    await tap(tester, find.text('Sửa lưu mẫu bữa phụ sáng'));
+    await tap(tester, dish(11));
+    expect(tester.widget<TextField>(field(0)).controller!.text, '150 ml');
+    await tap(tester, find.text('Hủy sửa'));
+    expect(find.text('Sửa lưu mẫu bữa phụ sáng'), findsOneWidget);
 
-    await showAndTap(tester, inDisposal(3, 'Ghi hủy mẫu'));
-    await tester.tap(
+    await tap(tester, find.text('Sửa lưu mẫu bữa phụ sáng'));
+    await tap(tester, dish(11));
+    await tester.enterText(field(0), '200 ml');
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Lưu thay đổi'));
+    expect(source.saved.single.$1, 1);
+    expect(find.text('200 ml · Hộp inox có nắp · 0–5 °C'), findsOneWidget);
+    expect(find.text('Lấy mẫu 08:05 · 1 món'), findsOneWidget);
+  });
+
+  testWidgets('Chọn đúng bản khi một bữa có nhiều mẫu', (tester) async {
+    final day = DateTime(2026, 11, 28);
+    FoodSample sample(int id) => FoodSample(
+      id: id,
+      date: day,
+      session: 'LUNCH',
+      sessionLabel: 'Bữa trưa',
+      sampledAt: day,
+      dishes: [SampleDish(id: id, name: 'Món $id', weight: '$id g')],
+      status: SampleStatus.recorded,
+      disposableFrom: day.add(const Duration(days: 1)),
+    );
+    await pumpSamples(
+      tester,
+      source: _DaySource(
+        FoodSampleDay(
+          date: day,
+          campusLabel: '',
+          toDispose: const [],
+          sessions: [
+            SampleSession(
+              session: 'LUNCH',
+              label: 'Bữa trưa',
+              dishes: const [],
+              sample: sample(1),
+              otherSamples: [sample(2)],
+            ),
+          ],
+        ),
+      ),
+    );
+    final second = find.byKey(const ValueKey('sample-2'));
+    await tap(
+      tester,
+      find.descendant(of: second, matching: find.text('Sửa lưu mẫu bữa trưa')),
+    );
+    expect(dish(1), findsNothing);
+    await tap(tester, dish(2));
+    expect(tester.widget<TextField>(field(0)).controller!.text, '2 g');
+  });
+
+  testWidgets('Mở Cần hủy, xác nhận rồi hiện giờ ghi hủy', (tester) async {
+    final source = _RecordingSource();
+    await pumpSamples(tester, source: source, openDisposal: true);
+    expect(find.text('Lưu mẫu bữa trưa'), findsNothing);
+    await tap(tester, disposeButton(3));
+    expect(find.text('Ghi hủy mẫu bữa trưa 11/10?'), findsOneWidget);
+    await tap(tester, find.text('Để sau'));
+    expect(source.disposed, isEmpty);
+    await tap(tester, disposeButton(3));
+    await tap(
+      tester,
       find.descendant(
         of: find.byType(BottomSheet),
         matching: find.text('Ghi hủy mẫu'),
       ),
     );
-    await tester.pumpAndSettle();
     expect(source.disposed, [3]);
-    expect(inDisposal(3, 'Chờ duyệt hủy mẫu'), findsOneWidget);
-    expect(inDisposal(3, 'Ghi hủy mẫu'), findsNothing);
+    expect(find.text('Bếp đã ghi hủy lúc 10:50 ngày 12/10.'), findsOneWidget);
+    expect(disposeButton(3), findsNothing);
   });
 
-  testWidgets('Hủy mẫu: chưa đủ 24 giờ hoặc đã ghi ⇒ không có nút', (
-    tester,
-  ) async {
-    await pumpSamples(tester);
-    await tester.scrollUntilVisible(disposal(4), 300, scrollable: list);
-    expect(inDisposal(4, 'Chưa tới giờ hủy'), findsOneWidget);
-    expect(
-      inDisposal(4, 'Lấy mẫu 14:50 ngày 11/10 · hủy được từ 14:50 ngày 12/10'),
-      findsOneWidget,
+  testWidgets('Nút khóa trước mốc rồi tự bật đúng mốc 24 giờ', (tester) async {
+    final now = DateTime(2026, 11, 28, 10, 40);
+    final elapsed = tester.binding.clock.now();
+    final sample = FoodSample(
+      id: 3,
+      date: DateTime(2026, 11, 27),
+      session: 'LUNCH',
+      sessionLabel: 'Bữa trưa',
+      sampledAt: now.subtract(const Duration(days: 1)),
+      dishes: const [],
+      status: SampleStatus.approved,
+      disposableFrom: now.add(const Duration(seconds: 2)),
+      clock: () => now.add(tester.binding.clock.now().difference(elapsed)),
     );
-    expect(inDisposal(4, 'Ghi hủy mẫu'), findsNothing);
-    expect(inDisposal(2, 'Chờ duyệt hủy mẫu'), findsOneWidget);
-    expect(inDisposal(2, 'Ghi hủy mẫu'), findsNothing);
+    await pumpSamples(
+      tester,
+      openDisposal: true,
+      source: _DaySource(
+        FoodSampleDay(
+          date: now,
+          campusLabel: '',
+          sessions: const [],
+          toDispose: [sample],
+          isDayOff: true,
+        ),
+      ),
+    );
+    expect(find.text('Đủ 24 giờ lúc 10:40 ngày 28/11'), findsOneWidget);
+    expect(tester.widget<AppButton>(disposeButton(3)).onPressed, isNull);
+    await tester.pump(
+      elapsed
+          .add(const Duration(seconds: 2))
+          .difference(tester.binding.clock.now()),
+    );
+    expect(tester.widget<AppButton>(disposeButton(3)).onPressed, isNotNull);
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.widget<AppButton>(disposeButton(3)).onPressed, isNotNull);
   });
 
-  testWidgets('Lưu mẫu: tải lỗi rồi Thử lại ⇒ hiện các bữa', (tester) async {
-    await pumpSamples(tester, source: _FailOnceSource());
-    expect(find.text('Chưa tải được sổ lưu mẫu'), findsOneWidget);
-    await tester.tap(find.text('Thử lại'));
-    await tester.pumpAndSettle();
-    expect(card('MORNING'), findsOneWidget);
-  });
+  for (final (code, message) in [
+    (6062, 'Chưa đủ 24 giờ kể từ lúc lấy mẫu'),
+    (6047, 'Biên bản Mẫu 5 đã ký'),
+  ]) {
+    testWidgets('Hiện lỗi BE $code ngay trên thẻ hủy', (tester) async {
+      await pumpSamples(
+        tester,
+        openDisposal: true,
+        source: _RecordingSource(disposalError: ApiFailure(409, message, code)),
+      );
+      await tap(tester, disposeButton(3));
+      await tap(
+        tester,
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('Ghi hủy mẫu'),
+        ),
+      );
+      expect(
+        find.descendant(of: disposal(3), matching: find.text(message)),
+        findsOneWidget,
+      );
+    });
+  }
 
-  testWidgets('Lưu mẫu: ngày nghỉ ⇒ không có bữa cần lưu mẫu', (tester) async {
+  testWidgets('Ngày nghỉ giữ được tab Cần hủy', (tester) async {
     await pumpSamples(
       tester,
       source: FakeFoodSampleSource(mode: FakeMode.empty, delay: Duration.zero),
     );
     expect(find.text('Hôm nay trường nghỉ'), findsOneWidget);
+    expect(find.text('Phụ sáng'), findsNothing);
+    await tap(tester, find.text('Cần hủy'));
+    expect(find.text('Không có mẫu cần hủy'), findsOneWidget);
   });
 
-  testWidgets('AC-10: Sổ lưu mẫu chữ 2.0 không tràn', (tester) async {
+  testWidgets('Chữ 200% không tràn khi mở món và khi sang tab hủy', (
+    tester,
+  ) async {
     await pumpSamples(tester, textScale: 2);
     expect(tester.takeException(), isNull);
-    await tester.scrollUntilVisible(disposal(4), 400, scrollable: list);
+    await tap(tester, dish(21));
+    expect(tester.takeException(), isNull);
+    await tap(tester, find.text('Cần hủy'));
     expect(tester.takeException(), isNull);
   });
 }

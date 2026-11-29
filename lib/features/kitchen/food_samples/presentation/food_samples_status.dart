@@ -54,11 +54,16 @@ abstract final class FoodSamplesStatus {
 
   /// "Bữa trưa 11/10"
   static String pastTitle(FoodSample sample) =>
-      '${sample.sessionLabel} ${DateLabels.dayMonth(sample.date)}';
+      '${mealLabel(sample.session, sample.sessionLabel)} ${DateLabels.dayMonth(sample.date)}';
 
-  /// "Lấy mẫu 10:40 ngày 11/10 · hủy được từ 10:40 ngày 12/10"
+  static String mealLabel(String session, String label) =>
+      session == 'AFTERNOON' ? 'Bữa xế' : label;
+
   static String disposalWindow(FoodSample sample) =>
-      'Lấy mẫu ${_moment(sample.sampledAt)} · hủy được từ ${_moment(sample.disposableFrom)}';
+      'Đủ 24 giờ lúc ${_moment(sample.disposableFrom)}';
+
+  static String disposalRecorded(DateTime value) =>
+      'Bếp đã ghi hủy lúc ${_moment(value)}.';
 
   static String _moment(DateTime value) =>
       '${DateLabels.time24(value)} ngày ${DateLabels.dayMonth(value)}';

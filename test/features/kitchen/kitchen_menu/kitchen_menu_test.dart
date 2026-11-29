@@ -118,6 +118,30 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('Chuyển tuần qua năm mới đến tuần chưa công bố rồi quay lại', (
+      tester,
+    ) async {
+      final api = ScriptedApi(session, {
+        'GET /nutrition/kitchen/day': (_) => _day('2026-12-31'),
+        'GET /nutrition/kitchen/day?date=2027-01-04': (_) =>
+            _day('2027-01-04', status: 'DRAFT'),
+        'GET /nutrition/kitchen/day?date=2026-12-28': (_) => _day('2026-12-28'),
+        'GET /nutrition/kitchen/day?date=2026-12-21': (_) => _day('2026-12-21'),
+      });
+      await pump(tester, LiveKitchenMenuSource(api));
+      await tester.tap(find.byTooltip('Tuần sau'));
+      await tester.pumpAndSettle();
+      expect(find.text('04/01'), findsOneWidget);
+      expect(find.text('Thực đơn tuần này chưa công bố'), findsOneWidget);
+      expect(find.text('Dị ứng cần đối chiếu'), findsNothing);
+      await tester.tap(find.byTooltip('Tuần trước'));
+      await tester.pumpAndSettle();
+      expect(find.text('Dị ứng cần đối chiếu'), findsOneWidget);
+      await tester.tap(find.byTooltip('Tuần trước'));
+      await tester.pumpAndSettle();
+      expect(api.calls.last, 'GET /nutrition/kitchen/day?date=2026-12-21');
+    });
+
     testWidgets('NUT-13: món theo bữa và khối, đổi ngày trong tuần', (
       tester,
     ) async {
@@ -128,11 +152,36 @@ void main() {
       });
       await pump(tester, LiveKitchenMenuSource(api));
       expect(find.text('Thực đơn'), findsOneWidget);
-      expect(find.text('Bữa trưa'), findsOneWidget);
+      final lunch = find.text('Bữa trưa');
+      final notice = find.text('Có trẻ dị ứng');
+      expect(notice, findsOneWidget);
+      expect(
+        tester.getTopLeft(notice).dx,
+        greaterThan(tester.getTopRight(lunch).dx),
+      );
+      expect(tester.getTopLeft(notice).dy, tester.getTopLeft(lunch).dy);
       expect(find.text('Mẫu giáo'), findsOneWidget);
       expect(find.text('Cá basa sốt cà'), findsOneWidget);
-      expect(find.text('Có Cá · Mầm 1: 2 trẻ'), findsOneWidget);
+      final warning = find.text('Chất gây dị ứng: Cá · Mầm 1: 2 trẻ');
+      final dish = find.text('Cá basa sốt cà');
+      expect(warning, findsOneWidget);
+      expect(tester.getTopLeft(warning).dy, tester.getTopLeft(dish).dy);
+      expect(
+        tester.getTopLeft(warning).dx,
+        greaterThan(tester.getTopRight(dish).dx),
+      );
+      expect(tester.getTopRight(warning).dx, tester.getTopRight(notice).dx);
+      final disclosure = find.text('Dị ứng cần đối chiếu');
+      expect(
+        tester.getTopLeft(disclosure).dy,
+        lessThan(tester.getTopLeft(find.text('Bữa phụ sáng')).dy),
+      );
+      expect(find.textContaining('Hạt điều'), findsNothing);
+      await tester.ensureVisible(disclosure);
+      await tester.tap(disclosure);
+      await tester.pumpAndSettle();
       expect(find.textContaining('Hạt điều'), findsOneWidget);
+      await tester.ensureVisible(find.text('27/11'));
 
       // Thứ Sáu 27/11 trong dải ngày tuần 23–27/11
       await tester.tap(find.text('27/11'));

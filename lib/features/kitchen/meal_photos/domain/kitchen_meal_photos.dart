@@ -21,8 +21,7 @@ class SamplePhoto {
   final Uint8List? bytes;
 }
 
-/// Một bữa hôm nay của điểm trường. BE giữ 1 ảnh mỗi điểm trường × ngày × bữa, chụp lại là thay
-/// ảnh cũ (NUT-16, user 25/11) ⇒ [photos] có 0 hoặc 1 ảnh.
+/// Một bữa hôm nay của điểm trường.
 @immutable
 class SampleMeal {
   const SampleMeal({
@@ -71,9 +70,11 @@ class KitchenPhotoDay {
     required this.campusLabel,
     required this.meals,
     this.isDayOff = false,
+    this.refreshAfter,
   });
 
   final DateTime date;
+  final Duration? refreshAfter;
 
   /// "Cơ sở chính"
   final String campusLabel;
@@ -89,7 +90,7 @@ class KitchenPhotoDay {
 abstract interface class KitchenPhotoSource {
   Future<KitchenPhotoDay> loadToday();
 
-  /// Đăng ảnh [bytes] vừa chụp cho bữa [mealId] (thay ảnh cũ nếu có); trả ngày đã cập nhật.
+  /// Đăng ảnh [bytes] vừa chụp cho bữa [mealId]; trả ngày đã cập nhật.
   Future<KitchenPhotoDay> addPhoto({
     required String mealId,
     required Uint8List bytes,
@@ -97,6 +98,13 @@ abstract interface class KitchenPhotoSource {
 
   /// Nội dung ảnh đã đăng [photoId] (API có auth).
   Future<Uint8List> loadPhoto(String photoId);
+  Future<void> deletePhoto(String photoId);
+}
+
+/// BE đã nhận ảnh nhưng lần đọc lại trạng thái bữa ăn thất bại.
+class PhotoRefreshFailure implements Exception {
+  const PhotoRefreshFailure(this.cause);
+  final Object cause;
 }
 
 /// Camera chụp một ảnh mẫu; trả null khi bếp huỷ, ném lỗi khi không mở được camera.

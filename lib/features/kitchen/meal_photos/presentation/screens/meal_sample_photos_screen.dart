@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -8,23 +9,27 @@ import 'package:carenest_app/core/constants/app_icons.dart';
 import 'package:carenest_app/core/constants/colors.dart';
 import 'package:carenest_app/core/constants/sizes.dart';
 import 'package:carenest_app/core/utils/date_labels.dart';
+import 'package:carenest_app/core/widgets/app_card.dart';
 import 'package:carenest_app/core/widgets/app_bottom_sheet.dart';
 import 'package:carenest_app/core/widgets/app_button.dart';
-import 'package:carenest_app/core/widgets/app_card.dart';
 import 'package:carenest_app/core/widgets/app_skeleton.dart';
 import 'package:carenest_app/core/widgets/app_state_view.dart';
 import 'package:carenest_app/features/kitchen/meal_photos/data/fake_kitchen_photo_source.dart';
 import 'package:carenest_app/features/kitchen/meal_photos/data/image_picker_camera.dart';
 import 'package:carenest_app/features/kitchen/meal_photos/domain/kitchen_meal_photos.dart';
-import 'package:carenest_app/features/kitchen/meal_photos/presentation/meal_photos_status.dart';
 import 'package:carenest_app/features/kitchen/meal_photos/presentation/widgets/meal_photo_widgets.dart';
 
-/// Bếp · Ảnh mẫu bữa ăn của điểm trường (NUT-16, user 25/11): mỗi bữa 1 ảnh như BE, chụp lại thì
-/// thay ảnh cũ (có hộp xác nhận). Chỉ đăng trong giờ đăng do Hiệu trưởng đặt; ngoài giờ BE chặn.
+/// Bếp chụp thêm ảnh từng bữa trong khung giờ đã cấu hình.
 class MealSamplePhotosScreen extends StatefulWidget {
-  const MealSamplePhotosScreen({super.key, this.source, this.camera});
+  const MealSamplePhotosScreen({
+    super.key,
+    this.source,
+    this.camera,
+    this.clockChanges,
+  });
 
   final KitchenPhotoSource? source;
+  final Listenable? clockChanges;
 
   /// Mặc định mở app camera của máy (`image_picker`).
   final SamplePhotoCamera? camera;
@@ -33,15 +38,74 @@ class MealSamplePhotosScreen extends StatefulWidget {
   State<MealSamplePhotosScreen> createState() => _MealSamplePhotosScreenState();
 }
 
-class _MealSamplePhotosScreenState extends State<MealSamplePhotosScreen> {
+class _MealSamplePhotosScreenState extends State<MealSamplePhotosScreen>
+    with WidgetsBindingObserver {
   late final KitchenPhotoSource _source =
       widget.source ?? FakeKitchenPhotoSource.shared;
   late final SamplePhotoCamera _camera =
       widget.camera ?? ImagePickerSamplePhotoCamera();
-  late Future<KitchenPhotoDay> _day = _source.loadToday();
+  late Future<KitchenPhotoDay> _day;
+  Timer? _timer;
+  bool _sentNeedsRefresh = false;
+  int _generation = 0;
+  DateTime? _shownDate;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    widget.clockChanges?.addListener(_reload);
+    _day = _track(_source.loadToday());
+  }
+
+  Future<KitchenPhotoDay> _track(Future<KitchenPhotoDay> request) async {
+    final generation = ++_generation;
+    _timer?.cancel();
+    final day = await request;
+    if (mounted && generation == _generation) {
+      if (_shownDate != day.date) {
+        _errors.clear();
+        _unsent.clear();
+        _shownDate = day.date;
+      }
+      if (day.refreshAfter case final delay?) _timer = Timer(delay, _reload);
+    }
+    return day;
+  }
+
+  void _reload() {
+    setState(() {
+      _sentNeedsRefresh = false;
+      _day = _track(_source.loadToday());
+    });
+  }
+
+  @override
+  void didUpdateWidget(MealSamplePhotosScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.clockChanges != widget.clockChanges) {
+      oldWidget.clockChanges?.removeListener(_reload);
+      widget.clockChanges?.addListener(_reload);
+      _reload();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _reload();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    widget.clockChanges?.removeListener(_reload);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   /// Bữa đang chụp hoặc đang đăng: khoá nút để không đăng trùng.
   final Set<String> _posting = {};
+  final Set<String> _deleting = {};
 
   /// Lỗi vừa gặp theo bữa: báo ngay trong thẻ bữa.
   final Map<String, String> _errors = {};
@@ -56,47 +120,66 @@ class _MealSamplePhotosScreenState extends State<MealSamplePhotosScreen> {
 
   /// Lỗi BE (ngoài giờ đăng, ảnh quá lớn…) hiện câu BE; mất mạng hiện câu đăng lại.
   static String _uploadMessage(Object error) => switch (error) {
-    ApiFailure(:final status, :final message)
-        when status >= 400 && status < 500 && status != 401 =>
-      message,
+    ApiFailure(:final message) => message,
     _ => _uploadError,
   };
 
-  /// Bữa đã có ảnh: BE thay ảnh cũ ⇒ hỏi trước khi chụp lại.
-  Future<bool> _confirmRetake(SampleMeal meal) async {
+  Future<void> _deletePhoto(SampleMeal meal, SamplePhoto? photo) async {
+    final date = _shownDate;
     final confirmed = await showAppBottomSheet<bool>(
       context: context,
-      title: 'Chụp lại ảnh ${MealPhotosStatus.inSentence(meal)}?',
-      builder: (sheetContext) => Column(
+      title: 'Xóa ảnh bữa ăn?',
+      builder: (dialog) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Mỗi bữa chỉ giữ 1 ảnh. Ảnh mới sẽ thay ảnh đã đăng, ảnh cũ không xem lại được.',
-            style: Theme.of(
-              sheetContext,
-            ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+            photo == null
+                ? 'Bỏ ảnh chưa đăng của ${meal.name.toLowerCase()}?'
+                : 'Xóa ảnh ${meal.name.toLowerCase()} đăng lúc ${photo.postedAt}?',
           ),
           const SizedBox(height: AppSpacing.space4),
           AppButton(
-            label: 'Chụp ảnh mới',
-            expand: true,
-            onPressed: () => Navigator.of(sheetContext).pop(true),
+            label: 'Xóa ảnh',
+            variant: AppButtonVariant.danger,
+            onPressed: () => Navigator.pop(dialog, true),
           ),
           const SizedBox(height: AppSpacing.space2),
           AppButton(
-            label: 'Giữ ảnh cũ',
+            label: 'Giữ ảnh',
             variant: AppButtonVariant.text,
-            expand: true,
-            onPressed: () => Navigator.of(sheetContext).pop(false),
+            onPressed: () => Navigator.pop(dialog, false),
           ),
         ],
       ),
     );
-    return confirmed == true;
+    if (!mounted || confirmed != true || date != _shownDate) return;
+    if (photo == null) {
+      setState(() {
+        _unsent.remove(meal.id);
+        _errors.remove(meal.id);
+      });
+      return;
+    }
+    setState(() => _deleting.add(meal.id));
+    try {
+      await _source.deletePhoto(photo.id);
+      if (!mounted) return;
+      _errors.remove(meal.id);
+      _reload();
+    } catch (error) {
+      if (mounted && date == _shownDate) {
+        _errors[meal.id] = error is ApiFailure
+            ? error.message
+            : 'Chưa xóa được ảnh. Vui lòng thử lại.';
+      }
+    } finally {
+      if (mounted) setState(() => _deleting.remove(meal.id));
+    }
   }
 
   Future<void> _takePhoto(SampleMeal meal) async {
-    if (meal.photos.isNotEmpty && !await _confirmRetake(meal)) return;
+    final captureDate = _shownDate;
+    if (_posting.contains(meal.id)) return;
     if (!mounted) return;
     setState(() => _posting.add(meal.id));
     final Uint8List? bytes;
@@ -112,7 +195,7 @@ class _MealSamplePhotosScreenState extends State<MealSamplePhotosScreen> {
       return;
     }
     if (!mounted) return;
-    if (bytes == null) {
+    if (bytes == null || captureDate != _shownDate) {
       // Bếp huỷ chụp: không đăng, giữ nguyên báo lỗi cũ (nếu có)
       setState(() => _posting.remove(meal.id));
       return;
@@ -121,6 +204,8 @@ class _MealSamplePhotosScreenState extends State<MealSamplePhotosScreen> {
   }
 
   Future<void> _post(SampleMeal meal, Uint8List bytes) async {
+    final generation = _generation;
+    final date = _shownDate;
     setState(() {
       _posting.add(meal.id);
       _errors.remove(meal.id);
@@ -131,12 +216,23 @@ class _MealSamplePhotosScreenState extends State<MealSamplePhotosScreen> {
       if (!mounted) return;
       setState(() {
         _posting.remove(meal.id);
-        _day = Future.value(day);
+        _day = _track(
+          generation == _generation ? Future.value(day) : _source.loadToday(),
+        );
+      });
+    } on PhotoRefreshFailure {
+      if (!mounted) return;
+      setState(() {
+        _posting.remove(meal.id);
+        if (generation == _generation) {
+          _sentNeedsRefresh = true;
+        }
       });
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _posting.remove(meal.id);
+        if (date != _shownDate) return;
         _errors[meal.id] = _uploadMessage(error);
         _unsent[meal.id] = bytes;
       });
@@ -167,19 +263,21 @@ class _MealSamplePhotosScreenState extends State<MealSamplePhotosScreen> {
   }
 
   Widget _body(BuildContext context, AsyncSnapshot<KitchenPhotoDay> snapshot) {
-    if (snapshot.hasError) {
+    if (_sentNeedsRefresh || snapshot.hasError) {
       return Center(
         child: AppErrorState(
-          title: 'Chưa tải được ảnh mẫu',
-          message: loadFailureMessage(snapshot.error),
-          onRetry: () => setState(() {
-            _day = _source.loadToday();
-          }),
+          title: _sentNeedsRefresh
+              ? 'Đã gửi ảnh, chưa tải lại được danh sách'
+              : 'Chưa tải được ảnh mẫu',
+          message: _sentNeedsRefresh
+              ? 'Chọn Thử lại để cập nhật trạng thái bữa ăn.'
+              : loadFailureMessage(snapshot.error),
+          onRetry: _reload,
         ),
       );
     }
     final day = snapshot.data;
-    if (day == null) {
+    if (day == null || snapshot.connectionState == ConnectionState.waiting) {
       return const Padding(
         padding: EdgeInsets.all(AppSpacing.pagePadding),
         child: AppSkeletonList(rows: 3),
@@ -211,17 +309,21 @@ class _MealSamplePhotosScreenState extends State<MealSamplePhotosScreen> {
           MealTimelineItem(
             status: meal.status,
             isLast: i == day.meals.length - 1,
-            child: MealPhotoCard(
-              key: ValueKey('meal-card-${meal.name}'),
-              meal: meal,
-              posting: _posting.contains(meal.id),
-              error: _errors[meal.id],
-              unsent: _unsent[meal.id],
-              loadPhoto: _source.loadPhoto,
-              onCapture: () => _takePhoto(meal),
-              onRetry: () {
-                if (_unsent[meal.id] case final bytes?) _post(meal, bytes);
-              },
+            child: AbsorbPointer(
+              absorbing: _deleting.contains(meal.id),
+              child: MealPhotoCard(
+                key: ValueKey('meal-card-${meal.name}'),
+                meal: meal,
+                posting: _posting.contains(meal.id),
+                error: _errors[meal.id],
+                unsent: _unsent[meal.id],
+                loadPhoto: _source.loadPhoto,
+                onCapture: () => _takePhoto(meal),
+                onDelete: (photo) => _deletePhoto(meal, photo),
+                onRetry: () {
+                  if (_unsent[meal.id] case final bytes?) _post(meal, bytes);
+                },
+              ),
             ),
           ),
       ],

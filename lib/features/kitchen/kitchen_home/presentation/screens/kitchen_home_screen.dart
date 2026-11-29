@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -21,9 +23,10 @@ import 'package:carenest_app/routing/route_paths.dart';
 /// Bếp · Trang chủ theo BE `/nutrition/kitchen/day` (canvas "Trang chủ bếp (theo BE)", user 18/11):
 /// số suất đã chốt từng bữa → Việc hôm nay (ảnh mẫu, lưu mẫu, hủy mẫu) → Xem nhanh.
 class KitchenHomeScreen extends StatefulWidget {
-  const KitchenHomeScreen({super.key, this.source});
+  const KitchenHomeScreen({super.key, this.source, this.clockChanges});
 
   final KitchenHomeSource? source;
+  final Listenable? clockChanges;
 
   @override
   State<KitchenHomeScreen> createState() => _KitchenHomeScreenState();
@@ -34,25 +37,49 @@ class _KitchenHomeScreenState extends State<KitchenHomeScreen> {
       widget.source ?? FakeKitchenHomeSource();
   KitchenToday? _today;
   Object? _error;
+  Timer? _timer;
+  int _generation = 0;
 
   @override
   void initState() {
     super.initState();
+    widget.clockChanges?.addListener(_load);
     _load();
   }
 
+  @override
+  void didUpdateWidget(KitchenHomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.clockChanges != oldWidget.clockChanges) {
+      oldWidget.clockChanges?.removeListener(_load);
+      widget.clockChanges?.addListener(_load);
+      _load();
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    widget.clockChanges?.removeListener(_load);
+    super.dispose();
+  }
+
   Future<void> _load() async {
+    final generation = ++_generation;
+    _timer?.cancel();
     setState(() {
       _error = null;
     });
     try {
       final today = await _source.loadToday();
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
+      final next = today.tasks.map((t) => t.refreshAfter).nonNulls.firstOrNull;
+      if (next != null) _timer = Timer(next, _load);
       setState(() {
         _today = today;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       setState(() {
         _error = error;
       });
@@ -89,8 +116,10 @@ class _KitchenHomeScreenState extends State<KitchenHomeScreen> {
 
   void _openTask(KitchenTaskKind kind) => switch (kind) {
     KitchenTaskKind.mealPhotos => _open(RoutePaths.kitchenPhotos),
-    KitchenTaskKind.foodSamples ||
-    KitchenTaskKind.sampleDisposal => _open(RoutePaths.kitchenSamples),
+    KitchenTaskKind.foodSamples => _open(RoutePaths.kitchenSamples),
+    KitchenTaskKind.sampleDisposal => _open(
+      '${RoutePaths.kitchenSamples}?tab=dispose',
+    ),
   };
 
   @override
@@ -162,38 +191,9 @@ class _KitchenHomeScreenState extends State<KitchenHomeScreen> {
       else ...[
         _CountCard(
           today: today,
+          onOpenMenu: () => _open(RoutePaths.kitchenMenu),
           onOpenClasses: () => _open(RoutePaths.kitchenMeals),
         ),
-        if (today.allergyDishes > 0) ...[
-          const SizedBox(height: AppSpacing.space3),
-          // NUT-23: chỉ nhắc, chi tiết theo món ở tab Thực đơn; có icon + chữ, không chỉ màu
-          InkWell(
-            onTap: () => _open(RoutePaths.kitchenMenu),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: AppSizes.minimumTapTarget,
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    AppIcons.alertTriangle,
-                    size: AppSizes.iconBadge,
-                    color: AppColors.dangerText,
-                  ),
-                  const SizedBox(width: AppSpacing.space1),
-                  Expanded(
-                    child: Text(
-                      '${today.allergyDishes} món hôm nay có trẻ dị ứng · xem ở Thực đơn',
-                      style: textTheme.bodyMedium?.copyWith(
-                        color: AppColors.dangerText,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
         const SizedBox(height: AppSpacing.sectionGap),
         Semantics(
           header: true,
@@ -265,10 +265,15 @@ class _KitchenHomeScreenState extends State<KitchenHomeScreen> {
 
 /// Số suất đã xác nhận từng bữa (NUT-02): số lớn để đọc từ xa khi đang nấu, kèm số thay thế.
 class _CountCard extends StatelessWidget {
-  const _CountCard({required this.today, required this.onOpenClasses});
+  const _CountCard({
+    required this.today,
+    required this.onOpenClasses,
+    required this.onOpenMenu,
+  });
 
   final KitchenToday today;
   final VoidCallback onOpenClasses;
+  final VoidCallback onOpenMenu;
 
   @override
   Widget build(BuildContext context) {
@@ -281,24 +286,57 @@ class _CountCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppSpacing.space2,
-            runSpacing: AppSpacing.space2,
+          Row(
             children: [
-              Semantics(
-                header: true,
-                child: Text('Số suất đã chốt', style: textTheme.titleMedium),
-              ),
-              if (hasCounts && confirmedAt != null)
-                AppStatusBadge(
-                  label: 'PHT xác nhận ${DateLabels.time24(confirmedAt)}',
-                  tone: AppStatusTone.green,
-                  icon: AppIcons.check,
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text('Số suất đã chốt', style: textTheme.titleMedium),
                 ),
+              ),
+              if (today.allergyDishes > 0 || today.unmatchedAllergies > 0) ...[
+                const SizedBox(width: AppSpacing.space2),
+                Flexible(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: Semantics(
+                      button: true,
+                      child: InkWell(
+                        onTap: onOpenMenu,
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minHeight: AppSizes.minimumTapTarget,
+                          ),
+                          child: Align(
+                            widthFactor: 1,
+                            child: AppStatusBadge(
+                              label: today.allergyDishes > 0
+                                  ? 'Có dị ứng'
+                                  : 'Có thể dị ứng',
+                              tone: today.allergyDishes > 0
+                                  ? AppStatusTone.red
+                                  : AppStatusTone.approval,
+                              icon: AppIcons.alertTriangle,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
+          if (hasCounts && confirmedAt != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: AppStatusBadge(
+                label: 'PHT xác nhận ${DateLabels.time24(confirmedAt)}',
+                tone: AppStatusTone.green,
+                icon: AppIcons.check,
+              ),
+            ),
           if (!hasCounts) ...[
             const SizedBox(height: AppSpacing.space2),
             Text(

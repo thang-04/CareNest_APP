@@ -46,9 +46,14 @@ class FoodSample {
     required this.status,
     required this.disposableFrom,
     this.disposalStatus = SampleDisposalStatus.none,
-    this.disposableNow = false,
+    this.disposedAt,
+    this.note = '',
+    bool disposableNow = false,
+    DateTime Function()? clock,
     bool? editable,
-  }) : _editable = editable; // ignore: prefer_initializing_formals
+  }) : _editable = editable, // ignore: prefer_initializing_formals
+       _clock = clock, // ignore: prefer_initializing_formals
+       _fakeDisposableNow = disposableNow;
 
   final int id;
   final DateTime date;
@@ -65,9 +70,22 @@ class FoodSample {
   /// Lúc lấy mẫu + 24 giờ, BE trả
   final DateTime disposableFrom;
   final SampleDisposalStatus disposalStatus;
+  final DateTime? disposedAt;
+  final String note;
 
-  /// Đã tới giờ hủy theo giờ máy chủ; nguồn dữ liệu trả, App không so giờ máy
-  final bool disposableNow;
+  final DateTime Function()? _clock;
+  final bool _fakeDisposableNow;
+
+  /// Chỉ điều khiển hiển thị. BE kiểm tra lại mốc khi ghi hủy.
+  Duration? get timeUntilDisposable {
+    final clock = _clock;
+    return clock == null ? null : disposableFrom.difference(clock());
+  }
+
+  bool get disposableNow {
+    final remaining = timeUntilDisposable;
+    return remaining == null ? _fakeDisposableNow : remaining <= Duration.zero;
+  }
 
   final bool? _editable;
 
@@ -87,6 +105,7 @@ class SampleSession {
     required this.label,
     required this.dishes,
     this.sample,
+    this.otherSamples = const [],
     this.upcoming = false,
   });
 
@@ -96,6 +115,12 @@ class SampleSession {
   /// Món của bữa theo thực đơn đã công bố; rỗng khi thực đơn chưa công bố
   final List<SampleDish> dishes;
   final FoodSample? sample;
+  final List<FoodSample> otherSamples;
+
+  Iterable<FoodSample> get samples sync* {
+    if (sample case final first?) yield first;
+    yield* otherSamples;
+  }
 
   /// Bữa chưa tới theo giờ máy chủ: chưa có món đã nấu để lưu mẫu
   final bool upcoming;
@@ -109,6 +134,8 @@ class FoodSampleDay {
     required this.sessions,
     required this.toDispose,
     this.isDayOff = false,
+    this.menuPublished = true,
+    this.recentSamples = const [],
   });
 
   final DateTime date;
@@ -120,6 +147,8 @@ class FoodSampleDay {
   /// Mẫu các ngày trước chưa xong hủy (chưa ghi hủy hoặc chờ PHT duyệt hủy)
   final List<FoodSample> toDispose;
   final bool isDayOff;
+  final bool menuPublished;
+  final List<FoodSample> recentSamples;
 }
 
 /// Ghi chú Mẫu 5 của một món khi lưu (BE `FoodSampleRequest.DishDetailInput`).
@@ -140,6 +169,7 @@ class DishNoteInput {
 
 abstract interface class FoodSampleSource {
   Future<FoodSampleDay> loadToday();
+  Future<List<FoodSample>> samplesOn(DateTime date);
 
   /// Ghi mới ([sampleId] null, giờ lấy mẫu = lúc ghi) hoặc sửa bản đã ghi; trả ngày đã cập nhật.
   Future<FoodSampleDay> saveSample({
