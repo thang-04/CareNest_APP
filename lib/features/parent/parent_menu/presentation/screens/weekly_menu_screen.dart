@@ -165,40 +165,48 @@ class _WeeklyMenuScreenState extends State<WeeklyMenuScreen> {
     WeeklyMenu week,
     MenuDay? day,
   ) {
-    final empty = !week.published
-        ? (
-            AppIcons.menuBook,
-            'Thực đơn tuần này chưa công bố',
-            'Nhà trường công bố thực đơn trước đầu tuần.',
-          )
-        : week.mealsHidden
-        ? (
-            AppIcons.meal,
-            'Bé không báo ăn ở trường',
-            'Bé không ăn tại trường nên không có thực đơn.',
-          )
-        : day == null
-        ? (AppIcons.menuBook, 'Chưa có thực đơn', 'Ngày này chưa có món.')
-        : day.dayOff
-        ? (
-            AppIcons.calendarOff,
-            'Ngày nghỉ',
-            'Trường không tổ chức ăn ngày này.',
-          )
-        : !day.enrolled
-        ? (AppIcons.calendarOff, widget.notEnrolled.$1, widget.notEnrolled.$2)
-        : day.meals.isEmpty
-        ? (AppIcons.menuBook, 'Chưa có thực đơn', 'Ngày này chưa có món.')
-        : null;
-    if (empty != null) {
-      return [
-        AppEmptyState(icon: empty.$1, title: empty.$2, message: empty.$3),
-      ];
+    List<Widget> empty(IconData icon, String title, String message) => [
+      AppEmptyState(icon: icon, title: title, message: message),
+    ];
+    if (!week.published) {
+      return empty(
+        AppIcons.menuBook,
+        'Thực đơn tuần này chưa công bố',
+        'Nhà trường công bố thực đơn trước đầu tuần.',
+      );
+    }
+    if (week.mealsHidden) {
+      return empty(
+        AppIcons.meal,
+        'Bé không báo ăn ở trường',
+        'Bé không ăn tại trường nên không có thực đơn.',
+      );
+    }
+    if (day != null && day.dayOff) {
+      return empty(
+        AppIcons.calendarOff,
+        'Ngày nghỉ',
+        'Trường không tổ chức ăn ngày này.',
+      );
+    }
+    if (day != null && !day.enrolled) {
+      return empty(
+        AppIcons.calendarOff,
+        widget.notEnrolled.$1,
+        widget.notEnrolled.$2,
+      );
+    }
+    if (day == null || day.meals.isEmpty) {
+      return empty(
+        AppIcons.menuBook,
+        'Chưa có thực đơn',
+        'Ngày này chưa có món.',
+      );
     }
     final textTheme = Theme.of(context).textTheme;
     final muted = textTheme.bodySmall?.copyWith(color: AppColors.textMuted);
     return [
-      for (final meal in day!.meals) ...[
+      for (final meal in day.meals) ...[
         AppCard(
           dense: true,
           child: Column(
