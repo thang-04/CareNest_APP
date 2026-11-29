@@ -1,4 +1,5 @@
 import 'package:carenest_app/features/parent/school_year/domain/child_school_year.dart';
+import 'package:carenest_app/features/teacher/daily_health/domain/daily_health.dart';
 import 'package:flutter/foundation.dart';
 
 /// Sổ sức khỏe của một bé (user 17/11, canvas "Sổ sức khỏe"). BE dự kiến một API
@@ -226,9 +227,34 @@ abstract class HealthBookSource {
 
   Future<HealthBook> load(String childId, {ChildSchoolYear? year});
 
+  Future<List<HealthDailyRecord>> loadDailyHealth(
+    String childId,
+    DateTime date,
+  );
+
   /// Phiếu khám đầy đủ của một đợt (màn chi tiết); null ⇒ không có hoặc chưa kết luận.
   Future<HealthExam?> loadExam(String childId, String examId) async =>
       (await load(
         childId,
       )).exams.where((exam) => exam.id == examId).firstOrNull;
+}
+
+/// Một lần ghi đã lưu ở Sức khỏe trong ngày.
+@immutable
+class HealthDailyRecord {
+  const HealthDailyRecord({
+    this.recordedAt,
+    this.temperature,
+    this.symptoms = const [],
+    this.actions = const [],
+    this.note,
+    this.recordedByName,
+  });
+
+  final DateTime? recordedAt;
+  final double? temperature;
+  final List<HealthSymptom> symptoms;
+  final List<HealthAction> actions;
+  final String? note;
+  final String? recordedByName;
 }

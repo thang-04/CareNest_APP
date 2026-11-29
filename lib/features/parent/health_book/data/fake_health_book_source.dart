@@ -58,6 +58,22 @@ class FakeHealthBookSource extends HealthBookSource {
     ),
   ];
 
+  @override
+  Future<List<HealthDailyRecord>> loadDailyHealth(
+    String childId,
+    DateTime date,
+  ) async {
+    await Future<void>.delayed(delay);
+    if (mode == FakeMode.error) throw StateError('Không tải được dữ liệu giả');
+    if (mode == FakeMode.empty || childId == 'child-2') return const [];
+    return [
+      HealthDailyRecord(
+        recordedAt: DateTime(date.year, date.month, date.day, 8, 15),
+        temperature: 36.7,
+      ),
+    ];
+  }
+
   /// 24 mục khám lâm sàng của phiếu; [cavities] ⇒ có vết sâu răng.
   static List<ExamSection> _clinical({bool cavities = false}) => [
     const ExamSection('1. Toàn trạng', [

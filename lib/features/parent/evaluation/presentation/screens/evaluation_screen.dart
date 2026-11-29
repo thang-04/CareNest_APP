@@ -14,7 +14,7 @@ import 'package:carenest_app/features/parent/evaluation/domain/evaluation.dart';
 import 'package:carenest_app/features/parent/evaluation/presentation/widgets/evaluation_day_tab.dart';
 import 'package:carenest_app/features/parent/evaluation/presentation/widgets/evaluation_semester_tab.dart';
 import 'package:carenest_app/features/parent/evaluation/presentation/widgets/evaluation_themes_tab.dart';
-import 'package:carenest_app/features/parent/evaluation/presentation/widgets/evaluation_week_tab.dart';
+import 'package:carenest_app/features/parent/evaluation/presentation/widgets/parent_weekly_reviews.dart';
 import 'package:carenest_app/features/parent/evaluation/presentation/widgets/evaluation_year_end_tab.dart';
 import 'package:carenest_app/features/parent/parent_home/domain/parent_today.dart';
 
@@ -103,7 +103,8 @@ class _EvaluationScreenState extends State<EvaluationScreen> {
               const SizedBox(height: AppSpacing.sectionGap),
               switch (_tab) {
                 EvaluationTab.day => EvaluationDayTab(weeks: book.weeks),
-                EvaluationTab.week => EvaluationWeekTab(
+                EvaluationTab.week => ParentWeeklyReviews(
+                  key: ObjectKey(book),
                   comments: book.weeklyComments,
                 ),
                 EvaluationTab.theme => EvaluationThemesTab(

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:carenest_app/core/integration/mobile_api.dart';
 import 'package:carenest_app/features/parent/health_book/data/live_health_book_source.dart';
 import 'package:carenest_app/features/parent/health_book/domain/health_book.dart';
+import 'package:carenest_app/features/teacher/daily_health/domain/daily_health.dart';
 
 import '../../../helpers/live_fakes.dart';
 
@@ -10,6 +11,43 @@ void main() {
   late FakeLiveSession session;
 
   setUp(() => session = FakeLiveSession(['PARENT'], childIds: [5]));
+
+  test(
+    'loadDailyHealth maps every entry and accepts the older response',
+    () async {
+      final api = ScriptedApi(session, {
+        'GET /children/5/daily-health/parent?from=2026-11-28&to=2026-11-28':
+            (_) => [
+              {
+                'recordedAt': '2026-11-28T02:15:00Z',
+                'temperature': 37.4,
+                'symptoms': ['COUGH'],
+                'actions': ['MONITOR', 'PARENT_INFORMED'],
+                'note': 'Đã thông báo cho gia đình.',
+                'recordedByName': 'Giáo viên kiểm thử',
+              },
+              {'symptoms': []},
+            ],
+      });
+      final records = await LiveHealthBookSource(
+        api,
+      ).loadDailyHealth('5', DateTime(2026, 11, 28));
+      expect(records, hasLength(2));
+      final newest = records.first;
+      expect(newest.recordedAt?.toUtc(), DateTime.utc(2026, 11, 28, 2, 15));
+      expect(newest.temperature, 37.4);
+      expect(newest.symptoms, [HealthSymptom.cough]);
+      expect(newest.actions, [
+        HealthAction.monitor,
+        HealthAction.parentInformed,
+      ]);
+      expect(newest.note, 'Đã thông báo cho gia đình.');
+      expect(newest.recordedByName, 'Giáo viên kiểm thử');
+      expect(records.last.recordedAt, isNull);
+      expect(records.last.temperature, isNull);
+      expect(records.last.actions, isEmpty);
+    },
+  );
 
   Future<HealthBook> load(Map<String, Object?> published) =>
       LiveHealthBookSource(

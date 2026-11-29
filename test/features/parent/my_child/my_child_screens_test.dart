@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:carenest_app/features/parent/school_year/domain/child_school_year.dart';
 import 'package:carenest_app/core/theme/app_theme.dart';
+import 'package:carenest_app/core/widgets/app_day_strip.dart';
 import 'package:carenest_app/core/widgets/app_status_badge.dart';
 import 'package:carenest_app/features/parent/my_child/data/fake_my_child_source.dart';
 import 'package:carenest_app/features/parent/my_child/domain/my_child.dart';
@@ -234,6 +235,57 @@ void main() {
     expect(find.text('Lớp chưa có giáo án ngày này'), findsOneWidget);
   });
 
+  testWidgets('Lịch hoạt động chỉ hiện một dòng khi nội dung bị lặp', (
+    tester,
+  ) async {
+    await pumpScreen(
+      tester,
+      const ChildActivitiesScreen(
+        childId: 'child-1',
+        source: _NoActivitySource(
+          groups: [
+            ActivityGroup(
+              label: 'Trò chuyện',
+              items: ['Trò chuyện: Nghề của bố mẹ', 'Nghề của bố mẹ'],
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(find.text('Hoạt động dạy học'), findsOneWidget);
+    expect(find.text('Trò chuyện'), findsOneWidget);
+    expect(find.text('Nghề của bố mẹ'), findsOneWidget);
+    expect(find.textContaining('Trò chuyện:'), findsNothing);
+    expect(find.text('Đánh giá trong ngày'), findsNothing);
+  });
+
+  testWidgets('Hoạt động chuyển được sang tuần trước và tuần sau', (
+    tester,
+  ) async {
+    await pumpScreen(
+      tester,
+      ChildActivitiesScreen(
+        childId: 'child-1',
+        initialDay: DateTime(2026, 11, 25),
+        source: _NoActivitySource(),
+      ),
+    );
+    final weekFilter = find.text('Hoạt động tuần · 23–27/11');
+    expect(weekFilter, findsOneWidget);
+    expect(
+      tester.getBottomLeft(weekFilter).dy,
+      lessThan(tester.getTopLeft(find.byType(AppDayStrip)).dy),
+    );
+    await tester.tap(find.byTooltip('Tuần trước'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hoạt động tuần · 16–20/11'), findsOneWidget);
+    await tester.tap(find.byTooltip('Tuần sau'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Tuần sau'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hoạt động tuần · 30/11–04/12'), findsOneWidget);
+  });
+
   testWidgets('P10: số đếm tháng, chọn ngày nghỉ có phép hiện suất đã huỷ', (
     tester,
   ) async {
@@ -364,9 +416,11 @@ class _NoYearSource implements ChildSchoolYearSource {
 }
 
 class _NoActivitySource extends FakeMyChildSource {
-  const _NoActivitySource();
+  const _NoActivitySource({this.groups = const []});
+
+  final List<ActivityGroup> groups;
 
   @override
   Future<ActivityDay> loadActivities(String childId, {DateTime? date}) async =>
-      ActivityDay(date: DateTime(2026, 10, 12), groups: const []);
+      ActivityDay(date: date ?? DateTime(2026, 10, 12), groups: groups);
 }

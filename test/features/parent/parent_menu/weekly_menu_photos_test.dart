@@ -56,7 +56,7 @@ final _lunch = MenuMealEntry(
     ),
     MenuDish(name: 'Canh rau', allergens: ['Đậu nành']),
   ],
-  photo: MenuPhoto(photoId: '10', uploadedAt: DateTime(2026, 11, 23, 11, 5)),
+  photos: [MenuPhoto(photoId: '10', uploadedAt: DateTime(2026, 11, 23, 11, 5))],
 );
 
 const _snack = MenuMealEntry(

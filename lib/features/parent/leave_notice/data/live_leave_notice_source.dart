@@ -12,7 +12,7 @@ class LiveLeaveNoticeSource implements LeaveNoticeSource {
 
   @override
   DateTime get today {
-    final now = DateTime.now();
+    final now = _api.devClock?.businessNow() ?? DateTime.now();
     return DateTime(now.year, now.month, now.day);
   }
 

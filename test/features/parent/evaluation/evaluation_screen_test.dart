@@ -166,7 +166,7 @@ void main() {
     expect(find.text('Bé được cờ ngày 28/05'), findsOneWidget);
   });
 
-  testWidgets('Mục Tuần: tuần mới nhất mở sẵn, tuần cũ có "Đọc tiếp"', (
+  testWidgets('Mục Tuần mở tuần mới nhất và thu gọn khi chọn tuần khác', (
     tester,
   ) async {
     await _pumpEvaluation(tester, tab: EvaluationTab.week);
@@ -174,11 +174,29 @@ void main() {
     expect(find.textContaining('Trưa thứ Tư con ngủ ít'), findsOneWidget);
     expect(find.text('Cô Trần Thu Hà · gửi 28/05, 16:40'), findsOneWidget);
 
-    final readMore = find.text('Đọc tiếp');
-    final before = tester.widgetList(readMore).length;
-    expect(before, greaterThan(0));
-    await _tapVisible(tester, readMore.first);
-    expect(tester.widgetList(readMore).length, before - 1);
+    for (final label in [
+      'Đi học',
+      '4/5 ngày',
+      'Mục tiêu đạt',
+      '8/9',
+      'Cờ bé ngoan',
+      '3',
+      'Ăn hết suất trưa',
+      '3/4 ngày',
+      'Nhận xét tuần',
+    ]) {
+      expect(find.text(label), findsOneWidget);
+    }
+    final older = find.text('Tuần 34 · 17/05 – 21/05/2027');
+    await _tapVisible(tester, older);
+    expect(find.textContaining('Trưa thứ Tư con ngủ ít'), findsNothing);
+    expect(
+      find.textContaining('Con tích cực tham gia hoạt động khám phá'),
+      findsOneWidget,
+    );
+    expect(find.text('—'), findsNWidgets(4));
+    await _tapVisible(tester, older);
+    expect(find.text('Nhận xét tuần'), findsNothing);
   });
 
   testWidgets('Mục Chủ đề: nhóm theo học kỳ, chạm chủ đề mở kết quả', (

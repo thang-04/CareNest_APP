@@ -50,44 +50,55 @@ void main() {
   test('load_groupsDaysIntoWeeks', () async {
     final book = await load(
       routes(
-        assessments: [
-          emptyDay('2026-11-17', 'ABSENT'),
-          emptyDay('2026-11-18', 'NOT_RECORDED'),
-          {
-            'date': '2026-11-24',
-            'status': 'ASSESSED',
-            'teacherName': 'Cô Hà',
-            'savedAt': '2026-11-24T09:30:00Z',
-            'symptoms': ['COUGH'],
-            'meals': {'MORNING': 'AN_HET', 'LUNCH': 'AN_IT'},
-            'nap': 'NGU_TOT',
-            'emotion': 'HAPPY',
-            'participation': 'TICH_CUC',
-            'behaviors': ['HOP_TAC_TOT'],
-            'activities': [
-              {
-                'label': 'Hoạt động học · Làm quen chữ p',
-                'goalsMet': ['Nhận biết chữ p'],
-                'goalsEffort': ['Tô chữ p'],
-                'goalsNotMet': ['Đọc chữ q'],
-              },
-            ],
-            'flag': true,
-            'comment': 'Con học chăm.',
-          },
-        ],
-        comments: [
-          {
-            'weekStart': '2026-11-16',
-            'weekFrom': '2026-11-16',
-            'weekEnd': '2026-11-20',
-            'weekLabel': 'Tuần 11',
-            'content': 'Đoạn một.\n\nĐoạn hai.',
-            'sentAt': '2026-11-20T10:00:00Z',
-            'teacherName': 'Cô Hà',
-          },
-        ],
-      ),
+          assessments: [
+            emptyDay('2026-11-17', 'ABSENT'),
+            emptyDay('2026-11-18', 'NOT_RECORDED'),
+            {
+              'date': '2026-11-24',
+              'status': 'ASSESSED',
+              'teacherName': 'Cô Hà',
+              'savedAt': '2026-11-24T09:30:00Z',
+              'symptoms': ['COUGH'],
+              'meals': {'MORNING': 'AN_HET', 'LUNCH': 'AN_IT'},
+              'nap': 'NGU_TOT',
+              'emotion': 'HAPPY',
+              'participation': 'TICH_CUC',
+              'behaviors': ['HOP_TAC_TOT'],
+              'activities': [
+                {
+                  'label': 'Hoạt động học · Làm quen chữ p',
+                  'goalsMet': ['Nhận biết chữ p'],
+                  'goalsEffort': ['Tô chữ p'],
+                  'goalsNotMet': ['Đọc chữ q'],
+                },
+              ],
+              'flag': true,
+              'comment': 'Con học chăm.',
+            },
+          ],
+          comments: [
+            {
+              'id': 42,
+              'weekStart': '2026-11-16',
+              'weekFrom': '2026-11-16',
+              'weekEnd': '2026-11-20',
+              'weekLabel': 'Tuần 11',
+              'content': 'Đoạn một.\n\nĐoạn hai.',
+              'sentAt': '2026-11-20T10:00:00Z',
+              'teacherName': 'Cô Hà',
+            },
+          ],
+        )
+        ..['GET /children/5/weekly-comments/42/data'] = (_) => {
+          'presentDays': 5,
+          'schoolDays': 5,
+          'goalsMet': 15,
+          'goalsTotal': 16,
+          'flagCount': 4,
+          'weeklyTicket': false,
+          'lunchFinished': 4,
+          'lunchDays': 5,
+        },
     );
 
     // Tuần mới nhất trước, ngày trong tuần tăng dần
@@ -132,6 +143,16 @@ void main() {
     expect(comment.to, DateTime(2026, 11, 20));
     expect(comment.paragraphs, ['Đoạn một.', 'Đoạn hai.']);
     expect(comment.teacherName, 'Cô Hà');
+    expect(await comment.loadMetrics!(), (
+      presentDays: 5,
+      schoolDays: 5,
+      goalsMet: 15,
+      goalsTotal: 16,
+      flagCount: 4,
+      weeklyTicket: false,
+      lunchFinished: 4,
+      lunchDays: 5,
+    ));
   });
 
   test(

@@ -1,8 +1,10 @@
 import 'package:carenest_app/features/parent/school_year/domain/child_school_year.dart';
+import 'package:carenest_app/core/integration/api_dates.dart';
 import 'package:carenest_app/core/integration/mobile_api.dart';
 import 'package:carenest_app/core/utils/date_labels.dart';
 import 'package:carenest_app/features/parent/health_book/data/exam_form_labels.dart';
 import 'package:carenest_app/features/parent/health_book/domain/health_book.dart';
+import 'package:carenest_app/features/teacher/daily_health/domain/daily_health.dart';
 
 /// Sổ sức khỏe từ BE (PAR-03, HLT-11): `GET /children/{id}/health/published` — chỉ kết quả đã công bố.
 /// Kỳ cân đo = kết quả `MEASUREMENT` đủ số đo; đợt khám = kết quả `EXAM` đã kết luận (chỉ phần kết luận);
@@ -11,6 +13,37 @@ class LiveHealthBookSource extends HealthBookSource {
   LiveHealthBookSource(this._api);
 
   final MobileApi _api;
+
+  @override
+  Future<List<HealthDailyRecord>> loadDailyHealth(
+    String childId,
+    DateTime date,
+  ) async {
+    final day = apiDate(date);
+    final data = await _api.json(
+      'GET',
+      '/children/$childId/daily-health/parent?from=$day&to=$day',
+    );
+    return [
+      for (final row in _maps(data))
+        HealthDailyRecord(
+          recordedAt: DateTime.tryParse(
+            '${row['recordedAt'] ?? ''}',
+          )?.toLocal(),
+          temperature: _number(row['temperature']),
+          symptoms: [
+            for (final code in row['symptoms'] as List? ?? const [])
+              ...HealthSymptom.values.where((symptom) => symptom.code == code),
+          ],
+          actions: [
+            for (final code in row['actions'] as List? ?? const [])
+              ...HealthAction.values.where((action) => action.code == code),
+          ],
+          note: _text(row['note']),
+          recordedByName: _text(row['recordedByName']),
+        ),
+    ];
+  }
 
   @override
   Future<HealthBook> load(String childId, {ChildSchoolYear? year}) async {

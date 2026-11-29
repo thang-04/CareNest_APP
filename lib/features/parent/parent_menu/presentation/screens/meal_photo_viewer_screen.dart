@@ -9,18 +9,20 @@ import 'package:carenest_app/core/utils/date_labels.dart';
 import 'package:carenest_app/core/widgets/app_photo_placeholder.dart';
 import 'package:carenest_app/features/parent/parent_menu/domain/weekly_menu.dart';
 
-/// Xem ảnh một bữa toàn màn (BE: mỗi bữa một ảnh, NUT-16); phóng to bằng hai ngón.
+/// Xem ảnh một bữa toàn màn; phóng to bằng hai ngón.
 /// Byte ảnh do màn thực đơn đã tải truyền vào, chỉ giữ trong bộ nhớ.
 class MealPhotoViewerScreen extends StatelessWidget {
   const MealPhotoViewerScreen({
     super.key,
     required this.date,
     required this.meal,
+    required this.photo,
     required this.bytes,
   });
 
   final DateTime date;
   final MenuMealEntry meal;
+  final MenuPhoto photo;
 
   /// null ⇒ khối giữ chỗ (Xem thử).
   final Uint8List? bytes;
@@ -28,7 +30,6 @@ class MealPhotoViewerScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final photo = meal.photo;
     final image = bytes;
     return Scaffold(
       appBar: AppBar(
@@ -71,7 +72,7 @@ class MealPhotoViewerScreen extends StatelessWidget {
                     '${meal.dishes.map((d) => d.name).join(' · ')}',
                     style: textTheme.titleSmall,
                   ),
-                  if (photo != null) ...[
+                  ...[
                     const SizedBox(height: AppSpacing.space1),
                     Text(
                       'Bếp đăng lúc ${DateLabels.time24(photo.uploadedAt)}',

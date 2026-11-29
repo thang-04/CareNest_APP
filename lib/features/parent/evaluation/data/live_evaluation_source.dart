@@ -45,8 +45,9 @@ class LiveEvaluationSource implements EvaluationSource {
       _api.json('GET', '/children/$childId/weekly-comments$ofYear'),
       _api.json('GET', '/children/$childId/evaluations$ofYear'),
     ]);
-    final comments = [for (final item in _maps(results[1])) _comment(item)]
-      ..sort((a, b) => b.from.compareTo(a.from));
+    final comments = [
+      for (final item in _maps(results[1])) _comment(childId, item),
+    ]..sort((a, b) => b.from.compareTo(a.from));
     final evaluations = results[2] as Map? ?? const {};
     return EvaluationBook(
       weeks: _weeksOf(_maps(results[0]), comments),
@@ -162,20 +163,46 @@ class LiveEvaluationSource implements EvaluationSource {
   static String _weekTitle(DateTime monday) =>
       'Tuần ${DateLabels.dayMonth(monday)}';
 
-  static WeeklyComment _comment(Map<Object?, Object?> item) => WeeklyComment(
-    weekLabel: switch (item['weekLabel']?.toString().trim()) {
-      final String label when label.isNotEmpty => label,
-      _ => _weekTitle(mondayOf(_date(item['weekFrom'] ?? item['weekStart']))),
-    },
-    from: _date(item['weekFrom'] ?? item['weekStart']),
-    to: _date(item['weekEnd']),
-    paragraphs: [
-      for (final line in '${item['content'] ?? ''}'.split('\n'))
-        if (line.trim().isNotEmpty) line.trim(),
-    ],
-    teacherName: item['teacherName']?.toString() ?? '',
-    sentAt: _instant(item['sentAt']) ?? _date(item['weekEnd']),
-  );
+  Future<WeeklyMetrics> _loadMetrics(String childId, int commentId) async {
+    final data =
+        await _api.json(
+              'GET',
+              '/children/$childId/weekly-comments/$commentId/data',
+            )
+            as Map;
+    return (
+      presentDays: data['presentDays'] as int,
+      schoolDays: data['schoolDays'] as int,
+      goalsMet: data['goalsMet'] as int,
+      goalsTotal: data['goalsTotal'] as int,
+      flagCount: data['flagCount'] as int,
+      weeklyTicket: data['weeklyTicket'] as bool,
+      lunchFinished: data['lunchFinished'] as int,
+      lunchDays: data['lunchDays'] as int,
+    );
+  }
+
+  WeeklyComment _comment(String childId, Map<Object?, Object?> item) =>
+      WeeklyComment(
+        loadMetrics: switch (item['id']) {
+          final int id => () => _loadMetrics(childId, id),
+          _ => null,
+        },
+        weekLabel: switch (item['weekLabel']?.toString().trim()) {
+          final String label when label.isNotEmpty => label,
+          _ => _weekTitle(
+            mondayOf(_date(item['weekFrom'] ?? item['weekStart'])),
+          ),
+        },
+        from: _date(item['weekFrom'] ?? item['weekStart']),
+        to: _date(item['weekEnd']),
+        paragraphs: [
+          for (final line in '${item['content'] ?? ''}'.split('\n'))
+            if (line.trim().isNotEmpty) line.trim(),
+        ],
+        teacherName: item['teacherName']?.toString() ?? '',
+        sentAt: _instant(item['sentAt']) ?? _date(item['weekEnd']),
+      );
 
   /// MT cô chưa đánh giá (`met` null) bỏ qua: BE không tính vào đạt / chưa đạt.
   static List<GoalResult> _parentGoals(Object? goals) => [

@@ -18,22 +18,23 @@ import 'package:carenest_app/core/widgets/app_status_badge.dart';
 import 'package:carenest_app/features/parent/health_book/data/fake_health_book_source.dart';
 import 'package:carenest_app/features/parent/health_book/domain/health_book.dart';
 import 'package:carenest_app/features/parent/health_book/presentation/health_labels.dart';
+import 'package:carenest_app/features/parent/health_book/presentation/widgets/health_daily_tab.dart';
 import 'package:carenest_app/features/parent/health_book/presentation/widgets/health_exams_tab.dart';
 import 'package:carenest_app/features/parent/health_book/presentation/widgets/health_trend_tab.dart';
 import 'package:carenest_app/features/parent/health_book/presentation/widgets/health_widgets.dart';
 import 'package:carenest_app/features/parent/parent_home/domain/parent_today.dart';
 
-enum HealthBookTab { rounds, exams, trend }
+enum HealthBookTab { daily, rounds, exams, trend }
 
-/// Phụ huynh · Sổ sức khỏe (user 17/11, canvas "Sổ sức khỏe"): mở từ ô "Sổ sức khỏe" ở Trang chủ;
-/// ba phần Kỳ cân đo | Đợt khám | Xu hướng. Dữ liệu giả, chưa nối BE.
+/// Phụ huynh mở từ ô Sức khỏe ở Trang chủ.
 class HealthBookScreen extends StatefulWidget {
   const HealthBookScreen({
     super.key,
     required this.child,
     this.year,
+    this.today,
     required this.onOpenExam,
-    this.initialTab = HealthBookTab.rounds,
+    this.initialTab = HealthBookTab.daily,
     this.source = const FakeHealthBookSource(),
   });
 
@@ -46,25 +47,42 @@ class HealthBookScreen extends StatefulWidget {
 
   /// Năm học đang chọn (ô Năm học); null ⇒ khoảng gần đây như trước (Xem thử).
   final ChildSchoolYear? year;
+  final DateTime? today;
 
   @override
   State<HealthBookScreen> createState() => _HealthBookScreenState();
 }
 
 class _HealthBookScreenState extends State<HealthBookScreen> {
-  late Future<HealthBook> _book = widget.source.load(
-    widget.child.id,
-    year: widget.year,
-  );
-  late HealthBookTab _tab = widget.initialTab;
+  Future<HealthBook>? _book;
+  HealthBookTab? _tab;
+
+  Object get _tabStorageId => ('healthBookTab', widget.child.id);
+
+  @override
+  void didUpdateWidget(HealthBookScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.child.id != widget.child.id) _tab = null;
+    if (oldWidget.child.id != widget.child.id ||
+        oldWidget.year?.id != widget.year?.id ||
+        oldWidget.source != widget.source) {
+      _book = null;
+    }
+  }
+
+  Future<HealthBook> _loadBook() =>
+      widget.source.load(widget.child.id, year: widget.year);
 
   void _retry() {
     setState(() {
-      _book = widget.source.load(widget.child.id, year: widget.year);
+      _book = _loadBook();
     });
   }
 
   void _showTab(HealthBookTab tab) {
+    PageStorage.maybeOf(
+      context,
+    )?.writeState(context, tab, identifier: _tabStorageId);
     setState(() {
       _tab = tab;
     });
@@ -72,62 +90,80 @@ class _HealthBookScreenState extends State<HealthBookScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final storedTab = PageStorage.maybeOf(
+      context,
+    )?.readState(context, identifier: _tabStorageId);
+    final tab = _tab ?? (storedTab as HealthBookTab?) ?? widget.initialTab;
     return Scaffold(
-      appBar: AppBar(title: const Text('Sổ sức khỏe')),
-      body: FutureBuilder<HealthBook>(
-        future: _book,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return Center(
-              child: AppErrorState(
-                title: 'Chưa tải được sổ sức khỏe',
-                message: loadFailureMessage(snapshot.error),
-                onRetry: _retry,
-              ),
-            );
-          }
-          final book = snapshot.data;
-          if (book == null) {
-            return const Padding(
-              padding: EdgeInsets.all(AppSpacing.pagePadding),
-              child: AppSkeletonList(rows: 4),
-            );
-          }
-          return ListView(
-            padding: const EdgeInsets.all(AppSpacing.pagePadding),
-            children: [
-              _ChildLine(child: widget.child),
-              const SizedBox(height: AppSpacing.space3),
-              const ParentYearChip(),
-              const SizedBox(height: AppSpacing.space4),
-              AppSegmented<HealthBookTab>(
-                segments: const [
-                  (HealthBookTab.rounds, 'Kỳ cân đo'),
-                  (HealthBookTab.exams, 'Đợt khám'),
-                  (HealthBookTab.trend, 'Xu hướng'),
-                ],
-                selected: _tab,
-                onChanged: _showTab,
-              ),
-              const SizedBox(height: AppSpacing.sectionGap),
-              switch (_tab) {
-                HealthBookTab.rounds => _RoundsTab(
-                  rounds: book.rounds,
-                  onOpenExams: () => _showTab(HealthBookTab.exams),
-                ),
-                HealthBookTab.exams => HealthExamsTab(
-                  exams: book.exams,
-                  onOpenExam: widget.onOpenExam,
-                ),
-                HealthBookTab.trend => HealthTrendTab(
-                  growth: book.growth,
-                  interpretation: book.interpretation,
-                ),
-              },
+      appBar: AppBar(title: const Text('Sức khỏe')),
+      body: ListView(
+        padding: const EdgeInsets.all(AppSpacing.pagePadding),
+        children: [
+          _ChildLine(child: widget.child),
+          const SizedBox(height: AppSpacing.space4),
+          AppSegmented<HealthBookTab>(
+            segments: const [
+              (HealthBookTab.daily, 'Hằng ngày'),
+              (HealthBookTab.rounds, 'Kỳ cân đo'),
+              (HealthBookTab.exams, 'Đợt khám'),
+              (HealthBookTab.trend, 'Xu hướng'),
             ],
-          );
-        },
+            selected: tab,
+            onChanged: _showTab,
+          ),
+          const SizedBox(height: AppSpacing.sectionGap),
+          if (tab == HealthBookTab.daily)
+            _dailyTab()
+          else
+            FutureBuilder<HealthBook>(
+              future: _book ??= _loadBook(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const AppSkeletonList(rows: 4);
+                }
+                if (snapshot.hasError) {
+                  return AppErrorState(
+                    title: 'Chưa tải được dữ liệu sức khỏe',
+                    message: loadFailureMessage(snapshot.error),
+                    onRetry: _retry,
+                  );
+                }
+                final book = snapshot.requireData;
+                return switch (tab) {
+                  HealthBookTab.rounds => _RoundsTab(
+                    rounds: book.rounds,
+                    onOpenExams: () => _showTab(HealthBookTab.exams),
+                  ),
+                  HealthBookTab.exams => HealthExamsTab(
+                    exams: book.exams,
+                    onOpenExam: widget.onOpenExam,
+                  ),
+                  HealthBookTab.trend => HealthTrendTab(
+                    growth: book.growth,
+                    interpretation: book.interpretation,
+                  ),
+                  HealthBookTab.daily => throw StateError('Tab Hằng ngày'),
+                };
+              },
+            ),
+        ],
       ),
+    );
+  }
+
+  Widget _dailyTab() {
+    final today = DateUtils.dateOnly(widget.today ?? DateTime.now());
+    final year = widget.year;
+    final firstDay = year?.startDate ?? DateTime(today.year, 1, 1);
+    final lastDay = year != null && year.endDate.isBefore(today)
+        ? year.endDate
+        : today;
+    return HealthDailyTab(
+      key: ValueKey((widget.child.id, year?.id, widget.source)),
+      childId: widget.child.id,
+      source: widget.source,
+      firstDay: firstDay,
+      lastDay: lastDay,
     );
   }
 }
@@ -141,6 +177,7 @@ class _ChildLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final hasYear = ParentYearScope.maybeOf(context) != null;
     return Row(
       children: [
         AppAvatar(name: child.fullName),
@@ -149,7 +186,22 @@ class _ChildLine extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(child.fullName, style: textTheme.titleSmall),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: Text(child.fullName, style: textTheme.titleSmall),
+                  ),
+                  if (hasYear) ...[
+                    const SizedBox(width: AppSpacing.space2),
+                    const Flexible(
+                      flex: 2,
+                      child: ParentYearChip(compact: true),
+                    ),
+                  ],
+                ],
+              ),
               Text(
                 child.classAndAge,
                 style: textTheme.bodyMedium?.copyWith(

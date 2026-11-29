@@ -229,6 +229,16 @@ EvaluationBook _minhAnh() {
         weekLabel: 'Tuần 35',
         from: DateTime(2027, 5, 24),
         to: DateTime(2027, 5, 28),
+        loadMetrics: () async => (
+          presentDays: 4,
+          schoolDays: 5,
+          goalsMet: 8,
+          goalsTotal: 9,
+          flagCount: 3,
+          weeklyTicket: false,
+          lunchFinished: 3,
+          lunchDays: 4,
+        ),
         paragraphs: const [
           'Tuần này con đi học 4 ngày, nghỉ thứ Năm. Con nhận biết hình tròn, hình vuông rất nhanh, '
               'hát thuộc bài Cả nhà thương nhau và hay giúp bạn cất ghế, cất đồ chơi.',
