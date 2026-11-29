@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_appauth/flutter_appauth.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:carenest_app/core/integration/mobile_api.dart';
@@ -112,7 +111,7 @@ void main() {
     expect(setup.signIns, ['0900000001', '0900000001']);
   });
 
-  testWidgets('activate_whileLoginPageOpen_signInButtonBusy', (tester) async {
+  testWidgets('activate_whileOpeningLoginForm_buttonBusy', (tester) async {
     final page = Completer<void>();
     final setup = await _pump(tester, signInDone: () => page.future);
     setup.activation.replies.add('0900000001');
@@ -122,11 +121,11 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    await tester.tap(find.textContaining('Đang mở trang đăng nhập'));
+    await tester.tap(find.textContaining('Đang mở đăng nhập'));
     await tester.pump();
 
     expect(setup.signIns, ['0900000001']);
-    expect(find.text('Đang mở trang đăng nhập...'), findsOneWidget);
+    expect(find.text('Đang mở đăng nhập...'), findsOneWidget);
     page.complete();
     await tester.pumpAndSettle();
   });
@@ -286,7 +285,7 @@ void main() {
   testWidgets('activate_signInFails_showsBannerOnDoneView', (tester) async {
     final setup = await _pump(
       tester,
-      signInDone: () async => throw StateError('Keycloak không phản hồi'),
+      signInDone: () async => throw StateError('Không mở được form'),
     );
     setup.activation.replies.add('0900000001');
     await _fill(tester);
@@ -295,27 +294,8 @@ void main() {
 
     expect(find.text('Tài khoản đã kích hoạt'), findsOneWidget);
     expect(
-      find.text(
-        'Chưa mở được trang đăng nhập. Kiểm tra mạng rồi bấm Đăng nhập.',
-      ),
+      find.text('Chưa mở được form đăng nhập. Vui lòng thử lại.'),
       findsOneWidget,
     );
-  });
-
-  testWidgets('activate_signInCancelled_noError', (tester) async {
-    final setup = await _pump(
-      tester,
-      signInDone: () async => throw FlutterAppAuthUserCancelledException(
-        code: 'user_cancelled',
-        platformErrorDetails: FlutterAppAuthPlatformErrorDetails(),
-      ),
-    );
-    setup.activation.replies.add('0900000001');
-    await _fill(tester);
-
-    await _tapSubmit(tester);
-
-    expect(find.text('Tài khoản đã kích hoạt'), findsOneWidget);
-    expect(find.textContaining('Chưa mở được trang đăng nhập'), findsNothing);
   });
 }

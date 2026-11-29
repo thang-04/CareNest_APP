@@ -15,6 +15,16 @@ Lệnh chuẩn: `node scripts/verify.mjs`. Repo Flutter (có `pubspec.yaml`): ki
 | AI layer nhất quán | `node scripts/check-ai-layer.mjs` exit 0 |
 | Không dính file rác | `node scripts/ai-layer/junk-files.mjs` exit 0 (verify tự chạy; cảnh báo `[JUNK] WARN` ⇒ commit hoặc thêm `.gitignore`) |
 
+## 2026-11-29 — Form đăng nhập Mobile qua gateway (đang review)
+- Môi trường: `CareNest_APP-video` detached worktree; Flutter 3.47.6 / Dart 3.13.5 gọi bằng đường dẫn tuyệt đối.
+- `flutter analyze --no-pub` → No issues found; `dart format --output=none --set-exit-if-changed lib test` → 327 file, 0 đổi; `node scripts/check-design.mjs` → ok.
+- `flutter test --no-pub` → 514 pass, 0 fail sau bước hardening cuối của gateway parser/form; `flutter analyze --no-pub` → No issues found sau bước đó.
+- `flutter build apk --debug --no-pub --dart-define=CARENEST_API_BASE_URL=https://example.invalid/api` → build thành công `build/app/outputs/flutter-apk/app-debug.apk` (URL giả, chỉ kiểm đóng gói).
+- `node scripts/check-ai-layer.mjs` → 0 lỗi, 3 cảnh báo có sẵn ở tài liệu/glob khác.
+- `node scripts/verify.mjs` chưa có dòng VERIFY PASS: script kẹt ở bước gọi `dart` qua `cmd` trên Windows, log trống; đã dừng và chạy từng bước tương đương bằng SDK 3.47.6.
+- BE: test service/controller và OpenAPI snapshot đạt; Keycloak extension E2E 29/29 bằng Docker project cô lập. App chưa chạy cùng BE/Keycloak thật.
+- Chưa kiểm: chạy trên Android/emulator (ADB không có thiết bị/AVD), lưu phiên sau khởi động lại trên thiết bị, đăng nhập ba role với BE thật.
+
 ## Báo cáo cuối task
 ```text
 Làn S (≤3 dòng):  Đã làm: … · Verify: <dòng VERIFY | chưa chạy — lý do> · Memory: <chỉ khi có trigger>
