@@ -130,6 +130,24 @@ void main() {
     expect(find.text('Bé chưa học ngày này'), findsOneWidget);
   });
 
+  testWidgets('Tuần trước đã công bố hiển thị món sau tuần chưa công bố', (
+    tester,
+  ) async {
+    final source = await _pumpMenu(tester, _week(published: false));
+    final previous = DateTime(2026, 11, 16);
+    source.week = WeeklyMenu(
+      weekStart: previous,
+      days: [
+        MenuDay(date: previous, meals: [_snack]),
+      ],
+    );
+    await tester.tap(find.byTooltip('Tuần trước'));
+    await tester.pumpAndSettle();
+    expect(source.requested, [null, previous]);
+    expect(find.text('Sữa chua'), findsOneWidget);
+    expect(find.text('Thực đơn tuần này chưa công bố'), findsNothing);
+  });
+
   testWidgets('Tuần sau ⇒ tải tuần kế tiếp theo weekStart', (tester) async {
     final source = await _pumpMenu(tester, _week(meals: [_snack]));
     await tester.tap(find.byTooltip('Tuần sau'));
