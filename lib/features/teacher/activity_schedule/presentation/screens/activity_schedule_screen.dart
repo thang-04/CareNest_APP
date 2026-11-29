@@ -5,13 +5,10 @@ import 'package:carenest_app/core/constants/colors.dart';
 import 'package:carenest_app/core/constants/sizes.dart';
 import 'package:carenest_app/core/utils/date_labels.dart';
 import 'package:carenest_app/core/widgets/app_card.dart';
-import 'package:carenest_app/core/widgets/app_bottom_sheet.dart';
 import 'package:carenest_app/core/widgets/app_day_strip.dart';
 import 'package:carenest_app/core/widgets/app_list_row.dart';
 import 'package:carenest_app/core/widgets/app_skeleton.dart';
 import 'package:carenest_app/core/widgets/app_state_view.dart';
-import 'package:carenest_app/core/widgets/app_status_badge.dart';
-import 'package:carenest_app/core/theme/app_status_colors.dart';
 import 'package:carenest_app/features/teacher/activity_schedule/data/fake_activity_schedule_source.dart';
 import 'package:carenest_app/features/teacher/activity_schedule/domain/activity_schedule.dart';
 import 'package:carenest_app/features/teacher/class_roster/data/fake_class_roster_source.dart';
@@ -38,36 +35,12 @@ class _ActivityScheduleScreenState extends State<ActivityScheduleScreen> {
     widget.classId,
   );
   late DateTime _selected = widget.initialDay;
+  String? _expandedEntryKey;
 
-  Future<void> _openGoals(ScheduleEntry entry) => showAppBottomSheet<void>(
-    context: context,
-    title: entry.title,
-    builder: (context) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (entry.detail case final detail?) ...[
-          Text(detail, style: Theme.of(context).textTheme.bodyLarge),
-          const SizedBox(height: AppSpacing.space3),
-        ],
-        Text('Mục tiêu', style: Theme.of(context).textTheme.titleSmall),
-        const SizedBox(height: AppSpacing.space2),
-        AppCard(
-          flush: true,
-          child: AppDividedColumn(
-            children: [
-              for (final (index, goal) in entry.goals.indexed)
-                AppListRow(
-                  title: goal.number == null
-                      ? 'Mục tiêu ${index + 1}'
-                      : 'Mục tiêu ${goal.number}',
-                  subtitle: Text(goal.text),
-                ),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
+  void _toggleEntry(DateTime day, int index) {
+    final key = '${day.toIso8601String()}-$index';
+    setState(() => _expandedEntryKey = _expandedEntryKey == key ? null : key);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -109,7 +82,10 @@ class _ActivityScheduleScreenState extends State<ActivityScheduleScreen> {
                           week.weekStart.add(Duration(days: i)),
                       ],
                       selected: selected,
-                      onChanged: (value) => setState(() => _selected = value),
+                      onChanged: (value) => setState(() {
+                        _selected = value;
+                        _expandedEntryKey = null;
+                      }),
                     ),
                     const SizedBox(height: AppSpacing.space3),
                     AppCard(
@@ -147,27 +123,13 @@ class _ActivityScheduleScreenState extends State<ActivityScheduleScreen> {
                         flush: true,
                         child: AppDividedColumn(
                           children: [
-                            for (final entry in entries)
-                              AppListRow(
-                                leading: const Icon(
-                                  AppIcons.review,
-                                  size: AppSizes.iconInline,
-                                  color: AppColors.primary,
-                                ),
-                                title: entry.title,
-                                subtitle: entry.detail == null
-                                    ? null
-                                    : Text(entry.detail!),
-                                trailing: entry.goals.isEmpty
-                                    ? null
-                                    : AppStatusBadge(
-                                        label: '${entry.goals.length} mục tiêu',
-                                        tone: AppStatusTone.blue,
-                                      ),
-                                showChevron: entry.goals.isNotEmpty,
-                                onTap: entry.goals.isEmpty
-                                    ? null
-                                    : () => _openGoals(entry),
+                            for (final (index, entry) in entries.indexed)
+                              _ActivityEntry(
+                                entry: entry,
+                                expanded:
+                                    _expandedEntryKey ==
+                                    '${selected.toIso8601String()}-$index',
+                                onTap: () => _toggleEntry(selected, index),
                               ),
                           ],
                         ),
@@ -181,6 +143,100 @@ class _ActivityScheduleScreenState extends State<ActivityScheduleScreen> {
                 ),
         );
       },
+    );
+  }
+}
+
+class _ActivityEntry extends StatelessWidget {
+  const _ActivityEntry({
+    required this.entry,
+    required this.expanded,
+    required this.onTap,
+  });
+
+  final ScheduleEntry entry;
+  final bool expanded;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppListRow(
+          title: entry.title,
+          titleMaxLines: 3,
+          trailing: AnimatedRotation(
+            turns: expanded ? 0.5 : 0,
+            duration: const Duration(milliseconds: 180),
+            child: const Icon(
+              AppIcons.chevronDown,
+              size: AppSizes.iconInline,
+              color: AppColors.textMuted,
+            ),
+          ),
+          onTap: onTap,
+        ),
+        if (expanded)
+          Container(
+            key: ValueKey('activity-detail-${entry.title}'),
+            margin: const EdgeInsets.fromLTRB(
+              AppSpacing.space4,
+              0,
+              AppSpacing.space4,
+              AppSpacing.space4,
+            ),
+            padding: const EdgeInsets.all(AppSpacing.space4),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceMuted,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (entry.detail case final detail?) ...[
+                  Text('Chi tiết', style: textTheme.labelLarge),
+                  const SizedBox(height: AppSpacing.space1),
+                  Text(detail, style: textTheme.bodyMedium),
+                ],
+                if (entry.detail != null && entry.goals.isNotEmpty)
+                  const SizedBox(height: AppSpacing.space4),
+                if (entry.goals.isNotEmpty) ...[
+                  Text(
+                    'Mục tiêu (${entry.goals.length})',
+                    style: textTheme.labelLarge,
+                  ),
+                  const SizedBox(height: AppSpacing.space2),
+                  for (final (index, goal) in entry.goals.indexed) ...[
+                    if (index > 0) const SizedBox(height: AppSpacing.space3),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${index + 1}.', style: textTheme.bodyMedium),
+                        const SizedBox(width: AppSpacing.space2),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                goal.number == null
+                                    ? 'Mục tiêu ${index + 1}'
+                                    : 'Mục tiêu ${goal.number}',
+                                style: textTheme.titleSmall,
+                              ),
+                              Text(goal.text, style: textTheme.bodyMedium),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
