@@ -167,9 +167,7 @@ class _MealParticipationScreenState extends State<MealParticipationScreen> {
               children: [
                 AppBanner(
                   kind: AppBannerKind.info,
-                  title: '$_eatingCount/${present.length} trẻ có ăn',
-                  message:
-                      'Trẻ có mặt được chọn ăn mặc định. Tắt công tắc nếu hôm nay trẻ không ăn tại trường.',
+                  message: '$_eatingCount/${present.length} trẻ có ăn',
                 ),
                 const SizedBox(height: AppSpacing.space3),
                 for (final kid in present) ...[
