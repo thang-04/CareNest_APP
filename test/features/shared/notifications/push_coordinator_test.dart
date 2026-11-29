@@ -18,9 +18,13 @@ class FakeProvider implements PushProvider {
   final openController = StreamController<int>.broadcast(sync: true);
   final foregroundController = StreamController<int>.broadcast(sync: true);
   bool allowed = true;
+  bool failInitialize = false;
   String? currentToken = 'fake-token-a';
   @override
-  Future<void> initialize() async {}
+  Future<void> initialize() async {
+    if (failInitialize) throw StateError('missing firebase config');
+  }
+
   @override
   Future<bool> requestPermission() async => allowed;
   @override
@@ -180,11 +184,13 @@ void main() {
       final provider = FakeProvider()..allowed = false;
       final api = FakeApi(session);
       final opened = <int>[];
+      final issues = <PushIssue>[];
       final coordinator = PushCoordinator(
         session,
         api,
         opened.add,
         provider: provider,
+        onIssue: issues.add,
       );
       await coordinator.initialize();
       provider.openController.add(91);
@@ -194,6 +200,46 @@ void main() {
       expect(api.calls, isEmpty);
       expect(await coordinator.stopSession(), isTrue);
       expect(api.calls, ['unregister:1:fake-token-a']);
+      expect(issues, [PushIssue.permissionDenied]);
+      await coordinator.dispose();
+      await provider.close();
+    },
+  );
+
+  test('thiếu cấu hình Firebase báo rõ và không làm App crash', () async {
+    final session = FakeSession();
+    final provider = FakeProvider()..failInitialize = true;
+    final issues = <PushIssue>[];
+    final coordinator = PushCoordinator(
+      session,
+      MobileApi(session),
+      (_) {},
+      provider: provider,
+      onIssue: issues.add,
+    );
+    expect(await coordinator.initialize(), isFalse);
+    expect(issues, [PushIssue.unavailable]);
+    await coordinator.dispose();
+    await provider.close();
+  });
+
+  test(
+    'lỗi đăng ký thiết bị được báo nhưng danh sách App không bị chặn',
+    () async {
+      final session = FakeSession()..owner = 1;
+      final provider = FakeProvider();
+      final api = FakeApi(session)..offline = true;
+      final issues = <PushIssue>[];
+      final coordinator = PushCoordinator(
+        session,
+        api,
+        (_) {},
+        provider: provider,
+        onIssue: issues.add,
+      );
+      await coordinator.initialize();
+      await expectLater(coordinator.startSession(), throwsException);
+      expect(issues, [PushIssue.registrationFailed]);
       await coordinator.dispose();
       await provider.close();
     },

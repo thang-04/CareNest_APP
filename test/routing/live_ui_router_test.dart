@@ -41,7 +41,10 @@ void main() {
       'classId': 12,
       'className': 'Mầm 3A',
     },
-    'GET /me/notifications': (_) => {'unreadCount': 0, 'items': <Object>[]},
+    'GET /me/notifications?limit=1': (_) => {
+      'unreadCount': 0,
+      'items': <Object>[],
+    },
     'GET /leave-requests/me': (_) => <Object>[],
     // Năm đang chạy phủ hôm nay (giờ máy) ⇒ khoảng ngày như trước khi có ô Năm học
     'GET /children/5/school-years': (_) {
@@ -110,30 +113,57 @@ void main() {
     expect(find.textContaining('Cơ sở'), findsNothing);
   });
 
-  testWidgets('live_parentHome_menuAndActivityComingSoon', (tester) async {
+  testWidgets('live_parentActivities_usesBe (EDU-37)', (tester) async {
     final session = FakeLiveSession(['PARENT'], childIds: [5]);
+    final api = parentApi(session);
+    api.routes['GET /children/5/activities'] = (_) => {
+      'date': '2026-11-24',
+      'activities': [
+        {
+          'label': 'Hoạt động học',
+          'items': ['Bật xa'],
+        },
+      ],
+    };
     await pumpLiveApp(
       tester,
       session,
-      api: parentApi(session),
-      location: RoutePaths.parentToday,
+      api: api,
+      location: RoutePaths.withChild(RoutePaths.parentActivities, '5'),
     );
-    expect(find.bySemanticsLabel('Thực đơn: Sắp có'), findsOneWidget);
+    expect(find.text('Bật xa'), findsOneWidget);
   });
 
-  for (final path in [RoutePaths.parentMenu, RoutePaths.parentActivities]) {
-    testWidgets('live_parentNoApiRoute_showsComingSoon $path', (tester) async {
-      final session = FakeLiveSession(['PARENT'], childIds: [5]);
-      await pumpLiveApp(
-        tester,
-        session,
-        api: parentApi(session),
-        location: RoutePaths.withChild(path, '5'),
-      );
-      // Q1: chưa có API ở BE ⇒ không hiện thực đơn/hoạt động giả
-      expect(find.byType(AppComingSoon), findsOneWidget);
-    });
-  }
+  testWidgets('live_parentHome_menuStatusFromBe (PAR-14)', (tester) async {
+    final session = FakeLiveSession(['PARENT'], childIds: [5]);
+    final api = parentApi(session)
+      ..routes['GET /children/5/menu'] = (_) => {'published': true};
+    await pumpLiveApp(
+      tester,
+      session,
+      api: api,
+      location: RoutePaths.parentToday,
+    );
+    expect(find.bySemanticsLabel('Thực đơn: Đã công bố'), findsOneWidget);
+  });
+
+  testWidgets('live_parentMenu_loadsWeekFromBe (PAR-14)', (tester) async {
+    final session = FakeLiveSession(['PARENT'], childIds: [5]);
+    final api = parentApi(session)
+      ..routes['GET /children/5/menu'] = (_) => {
+        'weekStart': '2026-11-23',
+        'published': false,
+        'days': <Object>[],
+      };
+    await pumpLiveApp(
+      tester,
+      session,
+      api: api,
+      location: RoutePaths.withChild(RoutePaths.parentMenu, '5'),
+    );
+    expect(find.byType(AppComingSoon), findsNothing);
+    expect(find.text('Thực đơn tuần này chưa công bố'), findsOneWidget);
+  });
 
   testWidgets('live_myChildTab_showsBeProfile', (tester) async {
     final session = FakeLiveSession(['PARENT'], childIds: [5]);
@@ -266,7 +296,7 @@ void main() {
             'session': 'LUNCH',
             'status': 'CONFIRMED',
             'needsReconfirmation': false,
-            'totals': {'normal': 135, 'substitute': 4},
+            'totals': {'normal': 139, 'substitute': 0},
           },
         ],
       },
@@ -283,7 +313,7 @@ void main() {
       location: RoutePaths.kitchenHome,
     );
     expect(api.calls, contains('GET /nutrition/kitchen/day'));
-    // Bản giả có bữa trưa 182 suất; BE trả 139 (135 thường + 4 thay thế)
+    // Bản giả có bữa trưa 182 suất; BE trả 139
     expect(find.text('139'), findsOneWidget);
     expect(find.text('182'), findsNothing);
   });
@@ -423,7 +453,7 @@ void main() {
     await session.signOut();
     await pumpLiveApp(tester, session, location: RoutePaths.login);
 
-    await tester.tap(find.text('Kích hoạt tài khoản'));
+    await tester.tap(find.text('Kích hoạt tài khoản mới'));
     await tester.pumpAndSettle();
 
     expect(find.byType(ActivationScreen), findsOneWidget);

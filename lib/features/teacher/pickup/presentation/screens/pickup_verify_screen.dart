@@ -28,8 +28,11 @@ class PickupVerifyScreen extends StatefulWidget {
     required this.onDone,
     this.source,
     this.now,
+    this.callMode = false,
   });
 
+  /// true ⇒ mở từ "Gọi phụ huynh": chỉ gọi và ghi kết quả cuộc gọi (không so ảnh).
+  final bool callMode;
   final String childId;
   final VoidCallback onDone;
   final PickupSource? source;
@@ -77,6 +80,16 @@ class _PickupVerifyScreenState extends State<PickupVerifyScreen> {
     } catch (error) {
       if (mounted) setState(() => _error = error);
     }
+  }
+
+  /// "Lần trước (16:20): Gọi phụ huynh – không trả. `ghi chú`" — từ attempts BE trả.
+  static String _lastFailure(PickupRow row) {
+    final last = row.attempts.lastWhere((a) => !a.verification.handedOver);
+    final at = last.recordedAt == null
+        ? ''
+        : ' (${DateLabels.time24(last.recordedAt!)})';
+    return 'Lần trước$at: ${last.verification.label}. ${last.note ?? ''}'
+        .trim();
   }
 
   DateTime _now() => (widget.now ?? DateTime.now)();
@@ -170,9 +183,12 @@ class _PickupVerifyScreenState extends State<PickupVerifyScreen> {
         .where((guardian) => guardian.position == _selectedGuardianPosition)
         .firstOrNull;
     return Scaffold(
-      appBar: AppBar(title: const Text('Trả trẻ')),
+      appBar: AppBar(
+        title: Text(widget.callMode ? 'Gọi phụ huynh' : 'Trả trẻ'),
+      ),
       bottomNavigationBar:
-          child?.row.status == PickupStatus.waiting &&
+          !widget.callMode &&
+              child?.row.status == PickupStatus.waiting &&
               child!.guardians.isNotEmpty
           ? AppBottomDock(
               children: [
@@ -237,6 +253,15 @@ class _PickupVerifyScreenState extends State<PickupVerifyScreen> {
                     ],
                   ),
                 ),
+                if (child.row.attempts
+                    .where((a) => !a.verification.handedOver)
+                    .isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.space3),
+                  AppBanner(
+                    kind: AppBannerKind.warning,
+                    message: _lastFailure(child.row),
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.space3),
                 AppCard(
                   flush: true,
@@ -259,6 +284,7 @@ class _PickupVerifyScreenState extends State<PickupVerifyScreen> {
                 for (final guardian in child.guardians) ...[
                   _GuardianCard(
                     guardian: guardian,
+                    source: _source,
                     enabled: !_saving,
                     selected: guardian.position == _selectedGuardianPosition,
                     onSelect: () => setState(
@@ -291,12 +317,13 @@ class _PickupVerifyScreenState extends State<PickupVerifyScreen> {
 
 /// Ảnh giữ chỗ: bản giả không dùng ảnh người thật; ảnh thật chỉ tải qua URL có auth.
 class _Photo extends StatelessWidget {
-  const _Photo({required this.size, this.url});
+  const _Photo({required this.size, this.url, this.source});
 
   final double size;
 
   /// URL ảnh có hạn BE trả (`photoUrl`); null/lỗi tải ⇒ icon, GV phải gọi xác nhận (PCK-02).
   final String? url;
+  final PickupSource? source;
 
   @override
   Widget build(BuildContext context) {
@@ -314,14 +341,28 @@ class _Photo extends StatelessWidget {
         color: AppColors.primarySoft,
         borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
-      // TODO(G94-385): gắn header Authorization khi có HTTP client (ảnh chỉ tải qua auth)
-      child: photoUrl == null || !photoUrl.startsWith('http')
+      child: photoUrl == null
           ? placeholder
-          : Image.network(
+          : photoUrl.startsWith('http')
+          ? Image.network(
               photoUrl,
               fit: BoxFit.cover,
               gaplessPlayback: true,
               errorBuilder: (_, _, _) => placeholder,
+            )
+          : FutureBuilder(
+              future: source?.loadPhoto(photoUrl),
+              builder: (context, snapshot) {
+                final bytes = snapshot.data;
+                return bytes == null
+                    ? placeholder
+                    : Image.memory(
+                        bytes,
+                        fit: BoxFit.cover,
+                        gaplessPlayback: true,
+                        errorBuilder: (_, _, _) => placeholder,
+                      );
+              },
             ),
     );
   }
@@ -330,6 +371,7 @@ class _Photo extends StatelessWidget {
 class _GuardianCard extends StatelessWidget {
   const _GuardianCard({
     required this.guardian,
+    required this.source,
     required this.enabled,
     required this.selected,
     required this.onSelect,
@@ -337,6 +379,7 @@ class _GuardianCard extends StatelessWidget {
   });
 
   final PickupGuardian guardian;
+  final PickupSource source;
   final bool enabled;
   final bool selected;
   final VoidCallback onSelect;
@@ -361,7 +404,7 @@ class _GuardianCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  _Photo(size: 96, url: guardian.photoUrl),
+                  _Photo(size: 96, url: guardian.photoUrl, source: source),
                   const SizedBox(width: AppSpacing.space3),
                   Expanded(
                     child: Column(

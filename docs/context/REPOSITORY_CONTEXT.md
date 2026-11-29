@@ -31,7 +31,7 @@ App chỉ cho Phụ huynh, Giáo viên, Bếp; Ban giám hiệu không dùng App
 | --- | --- | --- |
 | Parent | Đăng nhập bằng SĐT (AUTH-18); một tài khoản xem mọi con (PAR-06); xem thông tin **được nhà trường cho phép** của con (default-deny, ADR-0010; danh sách PAR-01, dữ liệu có công bố PAR-03), thực đơn tuần/ngày kèm ảnh suất (PAR-01); nhận thông báo trường, sức khỏe trong ngày, đã đón con (PAR-05, HLT-14, PCK-04); gửi/hủy báo nghỉ cho con, không cần duyệt (ATT-05); sửa thông tin liên lạc của mình (CHD-05) | `docs/features/parent/` |
 | Teacher | Điểm danh chủ yếu trên App (ATT-01; có mặt là ăn — ATT-02) + nhiệt độ đầu ngày (HLT-07), đón trẻ = xác nhận trả trẻ (PCK-02, PCK-04, ATT-10), đánh giá hằng ngày (OBS-01, OBS-02), sức khỏe trong ngày, cân đo (HLT-14, HLT-09), xem báo nghỉ của lớp (không tạo thay — ATT-05), (xác nhận nhận xét định kỳ nếu làm trên mobile — OBS-05) | `docs/features/teacher/` |
-| Kitchen Staff | Chỉ App, màn tối thiểu (AUTH-21, user chốt 29/10), 1 tài khoản chung mỗi cơ sở (AUTH-22). Xem thực đơn đã công bố, số suất đã xác nhận theo lớp từng bữa, định lượng, số suất dị ứng/thay thế theo món và lớp không tên trẻ (AUTH-05, NUT-17, NUT-23); chụp ảnh mẫu bữa, ghi sổ lưu mẫu (NUT-16, NUT-21) | `docs/features/kitchen/` |
+| Kitchen Staff | Chỉ App, màn tối thiểu (AUTH-21, user chốt 29/10), 1 tài khoản chung mỗi cơ sở (AUTH-22). Xem thực đơn đã công bố, số suất đã xác nhận theo lớp từng bữa, định lượng và cảnh báo dị ứng theo món và lớp, không tên trẻ (AUTH-05, NUT-17, NUT-23). Chụp ảnh mẫu bữa và ghi sổ lưu mẫu (NUT-16, NUT-21) | `docs/features/kitchen/` |
 | Principal / Vice Principal | Không dùng App — chỉ Web (AUTH-21). Màn đã dựng giữ làm tham khảo | `docs/features/principal/`, `docs/features/vice-principal/` |
 
 ## Ngoài scope

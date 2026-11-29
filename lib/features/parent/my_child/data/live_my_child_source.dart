@@ -16,10 +16,47 @@ class LiveMyChildSource implements MyChildSource {
   final MobileApi _api;
   final DateTime Function() _clock;
 
-  /// Q1 (user 25/11): BE chưa có API hoạt động trong ngày; phiên thật mở "Sắp có", không gọi tới đây.
+  /// EDU-37: `GET /children/{id}/activities?date=` — dòng hoạt động của giáo án ngày đã ban hành.
   @override
-  Future<ActivityDay> loadActivities(String childId) =>
-      Future.error(UnsupportedError('Hoạt động trong ngày chưa có API'));
+  Future<ActivityDay> loadActivities(String childId, {DateTime? date}) async {
+    final query = date == null ? '' : '?date=${apiDate(date)}';
+    final data =
+        await _api.json('GET', '/children/$childId/activities$query') as Map? ??
+        const {};
+    return ActivityDay(
+      date: switch (data['date']) {
+        final String day => DateTime.parse(day),
+        _ => date ?? DateTime.now(),
+      },
+      groups: [
+        for (final row
+            in (data['activities'] as List? ?? const []).whereType<Map>())
+          ActivityGroup(
+            label: '${row['label'] ?? ''}',
+            items: [
+              for (final item in row['items'] as List? ?? const []) '$item',
+            ],
+          ),
+      ],
+    );
+  }
+
+  /// PAR-04: `GET /children/{id}/teachers` — GV đang dạy lớp, chủ nhiệm trước (BE xếp).
+  @override
+  Future<List<ChildTeacher>> loadTeachers(String childId) async {
+    final data = await _api.json('GET', '/children/$childId/teachers');
+    return [
+      for (final item in (data as List? ?? const []).whereType<Map>())
+        ChildTeacher(
+          fullName: '${item['fullName'] ?? ''}',
+          homeroom: item['homeroom'] == true,
+          phone: switch (item['phone']) {
+            final String phone when phone.isNotEmpty => phone,
+            _ => null,
+          },
+        ),
+    ];
+  }
 
   @override
   Future<AttendanceMonth> loadAttendance(
@@ -85,7 +122,8 @@ class LiveMyChildSource implements MyChildSource {
       absentCount: _count(totals['absent']),
       days: [
         for (final day in (data['days'] as List? ?? const []).whereType<Map>())
-          if (_dayStatus(day['status']) case final status?)
+          if (_dayStatus(day['status'], health['${day['date']}'])
+              case final status?)
             _day(day, status, health['${day['date']}']),
       ],
     );
@@ -142,13 +180,15 @@ class LiveMyChildSource implements MyChildSource {
 
   static double _count(Object? value) => (value as num?)?.toDouble() ?? 0;
 
-  /// Không phải ngày học / chưa vào lớp / chưa điểm danh ⇒ không có dấu trên lịch.
-  static AttendanceDayStatus? _dayStatus(Object? code) => switch (code) {
-    'PRESENT' => AttendanceDayStatus.present,
-    'ABSENT_EXCUSED' => AttendanceDayStatus.excused,
-    'ABSENT' => AttendanceDayStatus.absent,
-    _ => null,
-  };
+  /// Không phải ngày học / chưa vào lớp ⇒ bỏ; chưa điểm danh ⇒ chỉ giữ khi đã có sức khỏe đầu ngày.
+  static AttendanceDayStatus? _dayStatus(Object? code, Map? health) =>
+      switch (code) {
+        'PRESENT' => AttendanceDayStatus.present,
+        'ABSENT_EXCUSED' => AttendanceDayStatus.excused,
+        'ABSENT' => AttendanceDayStatus.absent,
+        'NOT_RECORDED' when health != null => AttendanceDayStatus.notRecorded,
+        _ => null,
+      };
 
   static AttendanceDay _day(
     Map<Object?, Object?> day,
@@ -156,6 +196,9 @@ class LiveMyChildSource implements MyChildSource {
     Map<Object?, Object?>? health,
   ) {
     final eaten = _meals(day['mealsEaten']);
+    final pickupName = (day['pickedUpByName'] as String?)?.trim();
+    final pickupInstant = DateTime.tryParse(day['pickedUpAt'] as String? ?? '');
+    final schoolTime = pickupInstant?.toUtc().add(const Duration(hours: 7));
     return AttendanceDay(
       date: DateTime.parse(day['date']! as String),
       status: status,
@@ -165,13 +208,25 @@ class LiveMyChildSource implements MyChildSource {
       },
       mealsLine: eaten.isEmpty ? null : 'đã ăn ${eaten.join(' · ')}',
       mealCancelled: (day['cancelledMeals'] as List? ?? const []).isNotEmpty,
+      pickupLine: switch ((pickupName, schoolTime)) {
+        (null || '', _) => null,
+        (final name, null) => name,
+        (final name, final at?) => '${DateLabels.time24(at)} · $name',
+      },
       absentPart: switch (day['absentPart']) {
         'MORNING' => AbsentPart.morning,
         'AFTERNOON' => AbsentPart.afternoon,
         _ => null,
       },
-      healthLine: health == null ? null : _healthLine(health),
-      healthNote: health?['note']?.toString(),
+      // Không có nhiệt độ / biểu hiện / lời cô ⇒ không hiện dòng trống
+      healthLine: switch (health == null ? '' : _healthLine(health)) {
+        '' => null,
+        final line => line,
+      },
+      healthNote: switch (health?['note']?.toString().trim()) {
+        final String note when note.isNotEmpty => note,
+        _ => null,
+      },
     );
   }
 

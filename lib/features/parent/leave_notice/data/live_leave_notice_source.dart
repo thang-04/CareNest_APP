@@ -4,7 +4,7 @@ import 'package:carenest_app/features/parent/leave_notice/data/fake_leave_notice
 import 'package:carenest_app/features/parent/leave_notice/domain/leave_notice.dart';
 
 /// Đơn xin nghỉ từ BE (ATT-04, ATT-05, ATT-12): `GET /leave-requests/me`, `POST /leave-requests`,
-/// `POST /leave-requests/preview` (bữa bị huỷ / bữa còn học của đơn nửa buổi).
+/// `POST /leave-requests/preview` (ngày áp dụng và bữa ăn).
 class LiveLeaveNoticeSource implements LeaveNoticeSource {
   LiveLeaveNoticeSource(this._api);
 
@@ -14,6 +14,31 @@ class LiveLeaveNoticeSource implements LeaveNoticeSource {
   DateTime get today {
     final now = DateTime.now();
     return DateTime(now.year, now.month, now.day);
+  }
+
+  @override
+  Future<LeaveAttendanceSchedule> loadAttendanceSchedule(DateTime date) async {
+    final data =
+        await _api.json(
+              'GET',
+              '/parent/attendance-schedule?date=${apiDate(date)}',
+            )
+            as Map;
+    return LeaveAttendanceSchedule(
+      attendanceCutoff: _schoolTime(data['attendanceCutoff']),
+      afternoonStart: _schoolTime(data['afternoonStart']),
+    );
+  }
+
+  static final _localTime = RegExp(
+    r'^([01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9](?:\.[0-9]{1,9})?)?$',
+  );
+
+  static String _schoolTime(Object? value) {
+    if (value is! String || !_localTime.hasMatch(value)) {
+      throw const FormatException('Giờ sinh hoạt không hợp lệ');
+    }
+    return value.substring(0, 5);
   }
 
   @override
@@ -49,17 +74,21 @@ class LiveLeaveNoticeSource implements LeaveNoticeSource {
   @override
   Future<LeaveMealPlan> loadMealPlan(
     String childId,
-    DateTime date,
+    DateTime from,
+    DateTime to,
     LeaveSession session,
   ) async {
     final data =
         await _api.json(
               'POST',
               '/leave-requests/preview',
-              body: {..._range(childId, date, date), 'part': _part(session)},
+              body: {..._range(childId, from, to), 'part': _part(session)},
             )
             as Map;
     return LeaveMealPlan(
+      noticeOnly: data['noticeOnly'] == true,
+      appliedDates: _dates(data['appliedDates']),
+      skippedDates: _dates(data['skippedDates']),
       offMeals: _meals(data['offMeals']),
       // eatsApplies false ⇒ buổi còn học không có bữa của nhóm tuổi, không hỏi ăn
       keptMeals: data['eatsApplies'] == true
@@ -94,6 +123,11 @@ class LiveLeaveNoticeSource implements LeaveNoticeSource {
       },
   ];
 
+  static List<DateTime> _dates(Object? dates) => [
+    for (final date in (dates as List? ?? const []).whereType<String>())
+      DateTime.parse(date),
+  ];
+
   static LeaveNotice _notice(Map<Object?, Object?> item) => LeaveNotice(
     id: '${item['id']}',
     childId: '${item['childId']}',
@@ -111,5 +145,15 @@ class LiveLeaveNoticeSource implements LeaveNoticeSource {
     seenByTeacher: item['teacherSeenAt'] != null,
     eats: item['eats'] as bool?,
     eatsMeals: _meals(item['eatsMeals']),
+    noticeOnly: item['noticeOnly'] == true,
+    effectiveTo: switch (item['effectiveTo']) {
+      final String date => DateTime.parse(date),
+      _ => null,
+    },
+    skippedDates: _dates(item['skippedDates']),
+    schoolDays: [
+      for (final day in (item['days'] as List? ?? const []).whereType<Map>())
+        if (day['date'] case final String date) DateTime.parse(date),
+    ],
   );
 }

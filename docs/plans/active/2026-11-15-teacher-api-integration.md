@@ -1,14 +1,14 @@
 ---
 title: Thiết kế tối giản và nối API thật cho App giáo viên
-status: approved     # user duyệt phạm vi UI 16/11/2026
+status: approved     # user duyệt Phase 6–7 ngày 28/11/2026
 owner: Nguyễn Vy Anh
 jira: G94-385 / APP-FEAT-54
-branch: feature/teacher-app-screens
+branch: feature/G94-385-APP-FEAT-54-teacher-app
 modules: [attendance, health, observation, identity-access]
-rules: [AUTH-03, AUTH-21, ATT-02, ATT-04, ATT-09, HLT-07, HLT-14, PCK-02, PCK-03, PCK-04]
+rules: [AUTH-03, AUTH-21, ATT-02, ATT-04, ATT-09, HLT-07, HLT-14, PCK-02, PCK-03, PCK-04, PAR-05, PAR-12]
 risk: high           # thêm thư viện nền, auth, API client dùng chung
 created: 2026-11-15
-updated: 2026-11-17
+updated: 2026-11-28
 ---
 # Thiết kế tối giản và nối API thật cho App giáo viên
 
@@ -94,6 +94,36 @@ Mỗi màn: thêm `Api<Xxx>Source` cạnh `Fake<Xxx>Source`; chọn theo `USE_MO
 4. Các màn chỉ xem + thông báo ⇒ dừng review.
 5. Trả trẻ + rà tổng thể UI giáo viên ⇒ dừng review.
 
+### Phase 6 — Sửa regression màn giáo viên sau merge
+- **Context:** `flutter analyze` đang sạch và APK debug build được, nhưng `flutter test test/features/teacher` ngày 28/11/2026 có 27 ca đỏ thuộc điểm danh/báo ăn, đơn nghỉ, danh sách lớp, sức khỏe/cân đo, trả trẻ, đánh giá, khen thưởng và lịch hoạt động. Hai file nguồn vừa nối cho thực đơn/lịch hoạt động cùng test của chúng đang là thay đổi cục bộ, phải được giữ nguyên.
+- **AC-6.1** (ATT-02/04/09): điểm danh giữ Có mặt/Vắng, chọn ăn theo từng bữa; chỉ gửi trẻ thay đổi; trạng thái khóa/ngày khác/lỗi lưu đúng như tài liệu và test.
+- **AC-6.2** (HLT-07/14): danh sách kiểm tra đầu ngày và cân đo giữ lọc, trạng thái kỳ, BMI do BE trả, chỉ cho nhập khi được phép.
+- **AC-6.3** (PCK-02/03/04): danh sách trả trẻ lọc đúng trạng thái; chi tiết chỉ có một nút Trả trẻ; gọi phụ huynh chỉ hiện khi có callback.
+- **AC-6.4** (AUTH-03): đơn nghỉ, danh sách trẻ, đánh giá, khen thưởng và lịch hoạt động là màn chỉ xem đúng lớp được phân công; không đưa lại thao tác đã bỏ.
+- **Cách làm:** chạy từng nhóm test đỏ, đối chiếu `docs/features/teacher/README.md` + DTO BE trước khi sửa. Chỉ cập nhật expectation khi test đang giữ giao diện cũ trái quyết định đã chốt; nếu hành vi mất thì sửa implementation và thêm regression test.
+- **Files dự kiến:** nhiều hơn 8 file trong `lib/features/teacher/**` và `test/features/teacher/**`; chia thành các commit/điểm review theo nhóm: (a) điểm danh + đơn nghỉ + lớp, (b) sức khỏe/cân đo, (c) trả trẻ + đánh giá + khen thưởng + lịch.
+- **Exit:** `flutter test test/features/teacher` pass; sau đó `node scripts/verify.mjs` → `VERIFY PASS full`, skip 0. **Dừng chờ user review.**
+
+### Phase 7 — Hoàn thiện thông báo đẩy Android
+- **Context:** App đã có nhận token, đăng ký `/me/devices`, foreground message và deep link (`lib/features/shared/notifications/data/push_coordinator.dart:25-46,149-181`), nhưng máy chưa có `android/app/google-services.json`; BE chưa đặt `CARENEST_PUSH_FCM_CREDENTIALS_FILE`. Vì vậy Firebase khởi tạo thất bại và hiện chưa thể nhận banner khi App ở nền/đã đóng. BE đã gửi cả `notification` title/body và `data` (`FcmPushGateway.java:77-84`), nên Android sẽ tự hiện banner sau khi cấu hình đúng.
+- **AC-7.1** (PAR-05): App đang mở nhận tin và cho mở đúng chi tiết thông báo; danh sách trong App vẫn tải từ BE, không phụ thuộc push.
+- **AC-7.2** (PAR-05/PAR-12): App ở nền, bị đóng thường hoặc khóa màn hình vẫn hiện banner hệ thống; chạm banner mở đúng `/live/notifications/{id}` sau khi đăng nhập/scope được kiểm tra.
+- **AC-7.3:** thiếu/từ chối quyền hoặc thiếu Firebase config được ghi nhận rõ ở bản debug, không làm App crash và không báo giả là đã bật push.
+- **Files dự kiến:** `lib/app.dart`, `lib/features/shared/notifications/data/push_coordinator.dart`, test push; cấu hình thật đặt ngoài Git theo `docs/integration/FIREBASE_SETUP.md`.
+- **Exit code:** test push + `node scripts/verify.mjs` pass. **Exit thiết bị:** có `google-services.json`, khóa service account ngoài Git, BE worker bật; gửi một tin thử và quan sát đủ foreground/nền/đóng/khóa. **Dừng chờ user review.**
+
+## Bản tác động 28/11/2026
+```text
+Thay đổi: sửa regression màn GV; bổ sung trạng thái/kiểm thử push trong push_coordinator.dart và app.dart.
+Ảnh hưởng impact.mjs: app.dart là vùng dùng chung, dùng trực tiếp bởi main.dart; lan 0 màn hình.
+push_coordinator.dart dùng trực tiếp bởi app.dart; lan 0 màn hình. Ownership chưa khai.
+Luồng người dùng: GV lấy lại đúng hành vi đã chốt; khi có push, foreground báo trong App,
+nền/đóng/khóa hiện banner hệ thống và chạm mở chi tiết. Không đổi quyền hay contract BE.
+Phương án A (đề xuất): sửa theo từng nhóm test + giữ FCM hiện có, bổ sung chẩn đoán và test.
+Phương án B: chỉ sửa test/giấu lỗi Firebase — nhanh nhưng có thể bỏ sót lỗi thật và vẫn không nhận push.
+Cách kiểm: teacher suite, push suite, verify full; cuối cùng kiểm trên điện thoại Android thật.
+```
+
 ## Câu hỏi mở
 - [x] Thêm `flutter_appauth`, `dio`, `flutter_secure_storage`; giữ `StatefulWidget`, chưa thêm Riverpod — user không đổi đề xuất kỹ thuật và yêu cầu tiếp tục 16/11/2026.
 - [x] Trả trẻ giữ thao tác trên App theo PCK-02/PCK-04 — user xác nhận 16/11/2026.
@@ -108,3 +138,9 @@ Mỗi màn: thêm `Api<Xxx>Source` cạnh `Fake<Xxx>Source`; chọn theo `USE_MO
 - 2026-11-17: Đối chiếu BE/FE module assessment; bổ sung nhận xét chung của lớp, nhận xét/lưu ý riêng và hồ sơ từng trẻ từ ngày tới tuần/định kỳ trong luồng chỉ xem của App.
 - 2026-11-17: Tách chi tiết theo đúng tab đang chọn; bổ sung dữ liệu demo cuối chủ đề/cuối năm và menu Khen thưởng chỉ xem gồm phiếu bé ngoan, đề xuất.
 - 2026-11-17: Loại bỏ đánh giá tháng theo xác nhận mới nhất của user; định kỳ chỉ còn cuối chủ đề, học kỳ và cuối năm.
+- 2026-11-28: Phase 6 xong phần code; Phase 7 xong phần code. Sửa lỗi bỏ `_registeredToken` khi từ chối quyền (logout không gỡ thiết bị) và warning analyze. `node scripts/verify.mjs`: VERIFY PASS full, 604 test, skip 0. Chưa kiểm push trên thiết bị thật (thiếu `google-services.json`, khóa FCM của BE). Cần user chốt: màn điểm danh hiện "Suất ăn" do APP đếm, lệch NUT-01.
+- 2026-11-28: Bỏ dòng "Suất ăn" do APP đếm ở điểm danh (NUT-01), khôi phục test AC-5; thêm lại kiểm tra nút "Có mặt tất cả" bị khóa và nút "Gọi" phụ huynh ở màn Trả trẻ. Giữ điểm danh tối giản: không hộp xác nhận, không tìm kiếm/lọc.
+- 2026-11-28: User yêu cầu số suất khớp BE/Web: thêm thẻ "Suất ăn của lớp" ở điểm danh (`GET /meal-counts/class`). Chưa kiểm với BE thật.
+- 2026-11-29: Màn đăng nhập nói rõ khi nào cần kích hoạt, bỏ dòng mô tả trang bảo mật, thêm phiên bản. Màn kích hoạt thêm hạn mã, hướng dẫn liên hệ nhà trường (số lấy từ `CARENEST_SCHOOL_PHONE`, chưa có số thì không hiện nút gọi), lối quay lại đăng nhập. Theme Keycloak ở `keycloak-theme/`.
+- 2026-11-29: User duyệt demo đăng nhập: logo trong ô trắng, tên trường, khối đăng nhập cao hơn giữa, link "Kích hoạt tài khoản mới"; bỏ các dòng giải thích ở màn đăng nhập và kích hoạt.
+- 2026-11-29: Gộp `feature/TBD-4-FE-FEAT-0-app-foundation`. Xung đột điểm danh, thực đơn, hoạt động và test lấy bản TBD-4; giữ thẻ "Suất ăn của lớp" (ẩn khi BE chưa có số). Gỡ `_ComingSoonPage` không còn dùng. `node scripts/verify.mjs`: VERIFY PASS full, 655 test.

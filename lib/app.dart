@@ -27,6 +27,7 @@ class _CareNestAppState extends State<CareNestApp> {
     signInAs: (username) => _signIn(loginHint: username),
   );
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+  final Set<PushIssue> _shownPushIssues = {};
   late final PushCoordinator _push = PushCoordinator(
     _session,
     _api,
@@ -39,7 +40,26 @@ class _CareNestAppState extends State<CareNestApp> {
         ),
       );
     },
+    onIssue: _showPushIssue,
   );
+
+  void _showPushIssue(PushIssue issue) {
+    if (!_shownPushIssues.add(issue)) return;
+    final message = switch (issue) {
+      PushIssue.unavailable =>
+        'Chưa bật được thông báo đẩy trên bản này. Thông báo trong App vẫn dùng được.',
+      PushIssue.permissionDenied =>
+        'Bạn đang tắt quyền thông báo. Hãy bật lại trong Cài đặt điện thoại.',
+      PushIssue.tokenUnavailable || PushIssue.registrationFailed =>
+        'Chưa kết nối được thông báo đẩy. Thông báo trong App vẫn dùng được.',
+    };
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _messengerKey.currentState?.showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+    });
+  }
 
   @override
   void initState() {

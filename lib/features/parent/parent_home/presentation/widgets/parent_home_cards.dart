@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:carenest_app/core/utils/class_labels.dart';
 import 'package:carenest_app/core/constants/app_icons.dart';
 import 'package:carenest_app/core/constants/colors.dart';
 import 'package:carenest_app/core/constants/shadows.dart';
@@ -21,13 +22,13 @@ class ChildWalletCard extends StatelessWidget {
     required this.onOpenMenu,
     required this.onOpenActivities,
     required this.onOpenProfile,
-    this.menuAndActivityComingSoon = false,
+    this.activityNotLoaded = false,
   });
 
   final ParentToday today;
 
-  /// BE chưa có API thực đơn tuần, hoạt động trong ngày ⇒ hai ô ghi "Sắp có" (Q1).
-  final bool menuAndActivityComingSoon;
+  /// Phiên thật không tải tên hoạt động ở trang chủ ⇒ ô Hoạt động mời "Xem".
+  final bool activityNotLoaded;
   final VoidCallback onOpenAttendance;
   final VoidCallback onOpenMenu;
   final VoidCallback onOpenActivities;
@@ -59,7 +60,12 @@ class ChildWalletCard extends StatelessWidget {
                       ),
                     ),
                     if (today.absentPart case final part?)
-                      Text(part.label, style: textTheme.bodyMedium),
+                      Text(part.label, style: textTheme.bodyMedium)
+                    else if (today.afternoonNoticeSent)
+                      Text(
+                        'Đã báo cô nghỉ buổi chiều',
+                        style: textTheme.bodyMedium,
+                      ),
                   ],
                 ),
               ),
@@ -86,18 +92,15 @@ class ChildWalletCard extends StatelessWidget {
               ),
               _StripCell(
                 label: 'Thực đơn',
-                value: menuAndActivityComingSoon
-                    ? 'Sắp có'
-                    : today.menuPublished
-                    ? 'Đã công bố'
-                    : 'Chưa công bố',
+                value: today.menuPublished ? 'Đã công bố' : 'Chưa công bố',
                 onTap: onOpenMenu,
               ),
               _StripCell(
                 label: 'Hoạt động',
-                value: menuAndActivityComingSoon
-                    ? 'Sắp có'
-                    : today.activityTitle ?? 'Chưa có',
+                // Phiên thật không tải tên hoạt động ở trang chủ ⇒ mời mở màn hoạt động
+                value:
+                    today.activityTitle ??
+                    (activityNotLoaded ? 'Xem' : 'Chưa có'),
                 onTap: onOpenActivities,
               ),
             ],
@@ -265,7 +268,7 @@ class OtherChildrenPeek extends StatelessWidget {
     return Semantics(
       button: true,
       label: single
-          ? 'Xem bé ${first.fullName}, lớp ${first.className}'
+          ? 'Xem bé ${first.fullName}, ${classLabel(first.className, lower: true)}'
           : 'Chọn trong ${others.length} bé khác',
       excludeSemantics: true,
       child: Material(
