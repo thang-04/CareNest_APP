@@ -3,8 +3,7 @@ import 'package:carenest_app/features/kitchen/meal_photos/domain/kitchen_meal_ph
 import 'package:carenest_app/features/parent/parent_home/data/fake_parent_home_source.dart';
 
 /// Ảnh mẫu giả của bếp cơ sở chính lúc 10:50 ngày 12/10: bữa phụ sáng đã có ảnh (hết giờ đăng), bữa
-/// trưa đang mở chưa có ảnh, bữa chiều chưa tới giờ. 1 ảnh mỗi bữa như BE (NUT-16, user 25/11);
-/// ảnh chụp thêm chỉ giữ trong bộ nhớ và thay ảnh cũ.
+/// trưa đang mở chưa có ảnh, bữa chiều chưa tới giờ.
 class FakeKitchenPhotoSource implements KitchenPhotoSource {
   FakeKitchenPhotoSource({
     this.mode = FakeMode.data,
@@ -20,8 +19,10 @@ class FakeKitchenPhotoSource implements KitchenPhotoSource {
   /// Giờ giả "bây giờ", gắn cho ảnh vừa đăng
   static const _now = '10:50';
 
-  /// Ảnh vừa chụp theo bữa (thay ảnh có sẵn).
-  final Map<String, Uint8List> _added = {};
+  /// Ảnh vừa chụp theo bữa.
+  final Map<String, List<SamplePhoto>> _added = {};
+  final _removed = <String>{};
+  int _nextId = 0;
 
   /// Bữa: tên, giờ mở, giờ đóng, trạng thái giờ đăng, số phút còn, giờ đăng ảnh có sẵn.
   static const _meals = [
@@ -63,11 +64,9 @@ class FakeKitchenPhotoSource implements KitchenPhotoSource {
                 closesAt: closesAt,
                 minutesLeft: left,
                 photos: [
-                  if (_added[id] case final bytes?)
-                    SamplePhoto(id: '$id-new', postedAt: _now, bytes: bytes)
-                  // Ảnh giả có sẵn: chưa có tệp, hiện ô giữ chỗ
-                  else if (posted != null)
+                  if (posted != null && !_removed.contains('$id-1'))
                     SamplePhoto(id: '$id-1', postedAt: posted),
+                  ...?_added[id],
                 ],
               ),
           ],
@@ -86,11 +85,23 @@ class FakeKitchenPhotoSource implements KitchenPhotoSource {
     required Uint8List bytes,
   }) async {
     await Future<void>.delayed(delay);
-    _added[mealId] = bytes;
+    final photos = _added[mealId] ??= [];
+    photos.add(
+      SamplePhoto(id: '$mealId-new-${_nextId++}', postedAt: _now, bytes: bytes),
+    );
     return _day();
   }
 
   @override
   Future<Uint8List> loadPhoto(String photoId) =>
       Future.error(StateError('Ảnh giả không có tệp'));
+
+  @override
+  Future<void> deletePhoto(String photoId) async {
+    await Future<void>.delayed(delay);
+    _removed.add(photoId);
+    for (final photos in _added.values) {
+      photos.removeWhere((photo) => photo.id == photoId);
+    }
+  }
 }

@@ -17,17 +17,25 @@ import 'package:carenest_app/features/parent/parent_menu/data/fake_weekly_menu_s
 import 'package:carenest_app/features/parent/parent_menu/domain/weekly_menu.dart';
 import 'package:carenest_app/features/parent/parent_menu/presentation/screens/meal_photo_viewer_screen.dart';
 
-/// Thực đơn tuần của bé (PAR-14): món đã công bố theo lớp của bé từng ngày, cảnh báo món có chất
-/// bé dị ứng (BE đối chiếu, NUT-23), ảnh bữa bếp đăng. Ngày trống hiện lý do theo cờ BE.
+/// Thực đơn tuần, dùng cho phụ huynh (PAR-14, theo bé) và giáo viên (NUT-36, theo lớp): món đã
+/// công bố, ảnh bữa bếp đăng, cảnh báo dị ứng khi BE trả (NUT-23). Ngày trống hiện lý do theo cờ BE.
 class WeeklyMenuScreen extends StatefulWidget {
   const WeeklyMenuScreen({
     super.key,
     required this.childId,
     required this.initialDay,
     this.source = const FakeWeeklyMenuSource(),
+    this.notEnrolled = ('Bé chưa học ngày này', 'Chưa có thực đơn cho bé.'),
+    this.footnote =
+        'Cảnh báo theo dị ứng phụ huynh đã khai; món không có cảnh báo chưa chắc an toàn.',
   });
 
+  /// ID bé (phụ huynh) hoặc ID lớp (giáo viên), nguồn tự hiểu.
   final String childId;
+
+  /// Tiêu đề và lời giải thích cho ngày [MenuDay.enrolled] false.
+  final (String, String) notEnrolled;
+  final String footnote;
   final DateTime initialDay;
   final WeeklyMenuSource source;
 
@@ -178,11 +186,7 @@ class _WeeklyMenuScreenState extends State<WeeklyMenuScreen> {
             'Trường không tổ chức ăn ngày này.',
           )
         : !day.enrolled
-        ? (
-            AppIcons.calendarOff,
-            'Bé chưa học ngày này',
-            'Chưa có thực đơn cho bé.',
-          )
+        ? (AppIcons.calendarOff, widget.notEnrolled.$1, widget.notEnrolled.$2)
         : day.meals.isEmpty
         ? (AppIcons.menuBook, 'Chưa có thực đơn', 'Ngày này chưa có món.')
         : null;
@@ -251,10 +255,7 @@ class _WeeklyMenuScreenState extends State<WeeklyMenuScreen> {
         ),
         const SizedBox(height: AppSpacing.space3),
       ],
-      Text(
-        'Cảnh báo theo dị ứng phụ huynh đã khai; món không có cảnh báo chưa chắc an toàn.',
-        style: muted,
-      ),
+      Text(widget.footnote, style: muted),
     ];
   }
 
@@ -264,8 +265,7 @@ class _WeeklyMenuScreenState extends State<WeeklyMenuScreen> {
     MenuMealEntry meal,
   ) {
     final textTheme = Theme.of(context).textTheme;
-    final photo = meal.photo;
-    if (photo == null) {
+    if (meal.photos.isEmpty) {
       return [
         Row(
           children: [
@@ -287,6 +287,18 @@ class _WeeklyMenuScreenState extends State<WeeklyMenuScreen> {
         ),
       ];
     }
+    return [
+      for (final photo in meal.photos) ..._photoTile(context, day, meal, photo),
+    ];
+  }
+
+  List<Widget> _photoTile(
+    BuildContext context,
+    MenuDay day,
+    MenuMealEntry meal,
+    MenuPhoto photo,
+  ) {
+    final textTheme = Theme.of(context).textTheme;
     final bytes = _photo(photo.photoId);
     return [
       FutureBuilder<Uint8List?>(
@@ -308,6 +320,7 @@ class _WeeklyMenuScreenState extends State<WeeklyMenuScreen> {
                     builder: (_) => MealPhotoViewerScreen(
                       date: day.date,
                       meal: meal,
+                      photo: photo,
                       bytes: image,
                     ),
                   ),

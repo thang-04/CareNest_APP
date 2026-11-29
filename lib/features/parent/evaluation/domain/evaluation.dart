@@ -108,6 +108,17 @@ class EvaluationWeek {
   final List<DayEvaluation> days;
 }
 
+typedef WeeklyMetrics = ({
+  int presentDays,
+  int schoolDays,
+  int goalsMet,
+  int goalsTotal,
+  int flagCount,
+  bool weeklyTicket,
+  int lunchFinished,
+  int lunchDays,
+});
+
 /// Nhận xét tuần cô đã gửi phụ huynh (OBS-29, BE `ParentWeeklyCommentResponse`).
 @immutable
 class WeeklyComment {
@@ -118,6 +129,7 @@ class WeeklyComment {
     required this.paragraphs,
     required this.teacherName,
     required this.sentAt,
+    this.loadMetrics,
   });
 
   final String weekLabel;
@@ -126,6 +138,7 @@ class WeeklyComment {
   final List<String> paragraphs;
   final String teacherName;
   final DateTime sentAt;
+  final Future<WeeklyMetrics> Function()? loadMetrics;
 }
 
 /// Kỳ đánh giá: chưa có kết quả cho phụ huynh hoặc cô đã xác nhận (PAR-03).

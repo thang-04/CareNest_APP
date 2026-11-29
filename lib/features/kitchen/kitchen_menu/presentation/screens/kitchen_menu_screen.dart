@@ -32,9 +32,6 @@ class _KitchenMenuScreenState extends State<KitchenMenuScreen> {
   DateTime? _date;
   late Future<KitchenMenuDay> _day = widget.source.loadDay();
 
-  /// Thứ Hai – Thứ Sáu của tuần đang xem, lấy theo ngày BE trả lần đầu
-  List<DateTime> _week = const [];
-
   void _open(DateTime date) => setState(() {
     _date = date;
     _day = widget.source.loadDay(date);
@@ -48,42 +45,52 @@ class _KitchenMenuScreenState extends State<KitchenMenuScreen> {
       child: FutureBuilder<KitchenMenuDay>(
         future: _day,
         builder: (context, snapshot) {
-          final day = snapshot.data;
-          if (day != null && _week.isEmpty) {
-            final monday = mondayOf(day.date);
-            _week = [
+          final selected = _date ?? snapshot.data?.date;
+          final monday = selected == null ? null : mondayOf(selected);
+          final days = [
+            if (monday != null)
               for (var i = 0; i < 5; i++)
                 DateTime(monday.year, monday.month, monday.day + i),
-            ];
-          }
+          ];
           return ListView(
             padding: const EdgeInsets.all(AppSpacing.pagePadding),
             children: [
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.end,
-                spacing: AppSpacing.space2,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text('Thực đơn', style: textTheme.headlineSmall),
-                  ),
-                  if (_week.isNotEmpty)
-                    Text(
-                      'Tuần ${_week.first.day}–${DateLabels.dayMonth(_week.last)}',
-                      style: textTheme.labelMedium?.copyWith(
-                        color: AppColors.primary,
-                      ),
-                    ),
-                ],
+              Semantics(
+                header: true,
+                child: Text('Thực đơn', style: textTheme.headlineSmall),
               ),
               const SizedBox(height: AppSpacing.space4),
-              if (_week.isNotEmpty) ...[
-                AppDayStrip(
-                  days: _week,
-                  selected: _date ?? day?.date ?? _week.first,
-                  onChanged: _open,
+              if (monday != null) ...[
+                AppCard(
+                  dense: true,
+                  child: Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Tuần trước',
+                        icon: const Icon(AppIcons.back),
+                        onPressed: () => _open(
+                          DateTime(monday.year, monday.month, monday.day - 7),
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          'Tuần ${DateLabels.dayMonth(monday)} – ${DateLabels.date(days.last)}',
+                          textAlign: TextAlign.center,
+                          style: textTheme.titleSmall,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Tuần sau',
+                        icon: const Icon(AppIcons.chevronRight),
+                        onPressed: () => _open(
+                          DateTime(monday.year, monday.month, monday.day + 7),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+                const SizedBox(height: AppSpacing.space3),
+                AppDayStrip(days: days, selected: selected!, onChanged: _open),
                 const SizedBox(height: AppSpacing.space4),
               ],
               ..._content(context, snapshot),
@@ -132,13 +139,65 @@ class _KitchenMenuScreenState extends State<KitchenMenuScreen> {
     }
     final textTheme = Theme.of(context).textTheme;
     return [
+      if (day.unmatched.isNotEmpty) ...[
+        AppCard(
+          flush: true,
+          child: Material(
+            color: AppColors.toneApprovalSoft,
+            child: ExpansionTile(
+              key: ValueKey(day.date),
+              leading: const Icon(
+                AppIcons.alertTriangle,
+                color: AppColors.toneApprovalText,
+              ),
+              title: Text(
+                'Dị ứng cần đối chiếu',
+                style: textTheme.titleSmall?.copyWith(
+                  color: AppColors.toneApprovalText,
+                ),
+              ),
+              expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+              childrenPadding: const EdgeInsets.fromLTRB(
+                AppSpacing.cardPaddingDense,
+                0,
+                AppSpacing.cardPaddingDense,
+                AppSpacing.cardPaddingDense,
+              ),
+              children: [
+                for (final item in day.unmatched)
+                  Text(item, style: textTheme.bodyMedium),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.space3),
+      ],
       for (final session in day.sessions) ...[
         AppCard(
           dense: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(session.label, style: textTheme.titleMedium),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(session.label, style: textTheme.titleMedium),
+                  ),
+                  if (session.hasWarnings) ...[
+                    const SizedBox(width: AppSpacing.space2),
+                    Flexible(
+                      child: Text(
+                        'Có trẻ dị ứng',
+                        textAlign: TextAlign.end,
+                        style: textTheme.labelMedium?.copyWith(
+                          color: AppColors.dangerText,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
               for (final block in session.blocks) ...[
                 const SizedBox(height: AppSpacing.space3),
                 Text(
@@ -148,52 +207,50 @@ class _KitchenMenuScreenState extends State<KitchenMenuScreen> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.space1),
-                for (final dish in block.dishes) ...[
-                  Text(dish.name, style: textTheme.bodyMedium),
-                  // NUT-23: cảnh báo có biểu tượng + chữ, không chỉ màu
-                  for (final warning in dish.warnings) ...[
-                    const SizedBox(height: AppSpacing.space1),
+                for (final dish in block.dishes)
+                  if (dish.warnings.isEmpty)
+                    Text(dish.name, style: textTheme.bodyMedium)
+                  else
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(
-                          AppIcons.alertTriangle,
-                          size: AppSizes.iconBadge,
-                          color: AppColors.dangerText,
-                        ),
-                        const SizedBox(width: AppSpacing.space1),
                         Expanded(
-                          child: Text(
-                            'Có ${warning.allergen} · '
-                            '${warning.byClass.join(' · ')}',
-                            style: textTheme.bodySmall?.copyWith(
-                              color: AppColors.dangerText,
-                            ),
+                          flex: 2,
+                          child: Text(dish.name, style: textTheme.bodyMedium),
+                        ),
+                        const SizedBox(width: AppSpacing.space2),
+                        Expanded(
+                          flex: 3,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              for (final warning in dish.warnings)
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Icon(
+                                      AppIcons.alertTriangle,
+                                      size: AppSizes.iconBadge,
+                                      color: AppColors.dangerText,
+                                    ),
+                                    const SizedBox(width: AppSpacing.space1),
+                                    Flexible(
+                                      child: Text(
+                                        'Chất gây dị ứng: ${warning.allergen} · ${warning.byClass.join(' · ')}',
+                                        textAlign: TextAlign.end,
+                                        style: textTheme.bodySmall?.copyWith(
+                                          color: AppColors.dangerText,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                            ],
                           ),
                         ),
                       ],
                     ),
-                  ],
-                ],
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.space3),
-      ],
-      if (day.unmatched.isNotEmpty) ...[
-        AppCard(
-          dense: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Dị ứng đã khai chưa khớp danh mục chất',
-                style: textTheme.titleSmall,
-              ),
-              for (final item in day.unmatched) ...[
-                const SizedBox(height: AppSpacing.space1),
-                Text(item, style: textTheme.bodyMedium),
               ],
             ],
           ),

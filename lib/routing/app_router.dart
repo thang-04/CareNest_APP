@@ -93,9 +93,7 @@ import 'package:carenest_app/features/shared/notifications/domain/app_notificati
 import 'package:carenest_app/features/shared/notifications/presentation/screens/notification_detail_screen.dart';
 import 'package:carenest_app/features/shared/notifications/presentation/screens/notifications_screen.dart';
 import 'package:carenest_app/features/shared/school_menu/presentation/screens/school_menu_overview_screen.dart';
-import 'package:carenest_app/features/shared/school_menu/presentation/screens/school_menu_screen.dart';
 import 'package:carenest_app/features/shared/school_menu/data/live_teacher_menu_source.dart';
-import 'package:carenest_app/features/shared/school_menu/data/fake_school_menu_source.dart';
 import 'package:carenest_app/features/teacher/activity_schedule/data/fake_activity_schedule_source.dart';
 import 'package:carenest_app/features/teacher/activity_schedule/data/live_activity_schedule_source.dart';
 import 'package:carenest_app/features/teacher/activity_schedule/presentation/screens/activity_schedule_screen.dart';
@@ -286,6 +284,7 @@ List<RouteBase> _staffAndParentRoutes(
     {
       RoutePaths.parentToday: (context, state) => ParentHomeScreen(
         source: parent.home,
+        devClock: parent.devClock,
         live: parent.live,
         onSwitchToTeacher: _homeSwitch(context, account, AppMode.teacher),
       ),
@@ -365,8 +364,13 @@ List<RouteBase> _staffAndParentRoutes(
     AppRole.kitchen,
     NavDestinations.kitchen,
     {
-      RoutePaths.kitchenHome: (context, state) =>
-          KitchenHomeScreen(source: kitchen.home),
+      RoutePaths.kitchenHome: (context, state) => KitchenHomeScreen(
+        source: kitchen.home,
+        clockChanges: switch (kitchen.photos) {
+          LiveKitchenPhotoSource(:final devClock) => devClock,
+          _ => null,
+        },
+      ),
       RoutePaths.kitchenMenu: (context, state) => KitchenMenuScreen(
         source: kitchen.menu ?? const FakeKitchenMenuSource(),
       ),
@@ -488,10 +492,14 @@ List<GoRoute> _parentChildRoutes(ParentSources parent) {
       RoutePaths.parentHealthBook,
       (context, state, child) => inYear(
         child,
-        'Sổ sức khỏe',
+        'Sức khỏe',
         (year) => HealthBookScreen(
           child: child,
           year: year,
+          today: parent.devClock?.active == true ? parent.today : null,
+          initialTab: state.uri.queryParameters['tab'] == 'rounds'
+              ? HealthBookTab.rounds
+              : HealthBookTab.daily,
           source: parent.healthBook ?? const FakeHealthBookSource(),
           onOpenExam: (examId) => context.push<void>(
             RoutePaths.parentHealthExam(examId, childId: child.id),
@@ -686,13 +694,19 @@ List<GoRoute> _teacherRoutes(TeacherSources teacher) {
     GoRoute(
       path: RoutePaths.teacherMenu,
       builder: (context, state) => gated(
-        (classId, classes) => SchoolMenuScreen(
+        (classId, classes) => WeeklyMenuScreen(
+          // Đổi lớp ⇒ tải lại từ tuần hiện tại
+          key: ValueKey(classId),
+          childId: classId,
           initialDay: teacher.live
               ? DateTime.now()
               : FakeParentHomeSource.today,
-          footerNote: 'Chỉ xem thực đơn đã công bố.',
-          campusId: classId,
-          source: teacher.menu ?? const FakeSchoolMenuSource(),
+          source: teacher.menu ?? const FakeWeeklyMenuSource(),
+          notEnrolled: (
+            'Ngoài năm học của lớp',
+            'Chưa có thực đơn cho ngày này.',
+          ),
+          footnote: 'Chỉ xem thực đơn đã công bố.',
         ),
       ),
     ),
@@ -786,11 +800,24 @@ List<GoRoute> _kitchenRoutes(KitchenSources kitchen) => [
   ),
   GoRoute(
     path: RoutePaths.kitchenPhotos,
-    builder: (context, state) => MealSamplePhotosScreen(source: kitchen.photos),
+    builder: (context, state) => MealSamplePhotosScreen(
+      source: kitchen.photos,
+      clockChanges: switch (kitchen.photos) {
+        LiveKitchenPhotoSource(:final devClock) => devClock,
+        _ => null,
+      },
+    ),
   ),
   GoRoute(
     path: RoutePaths.kitchenSamples,
-    builder: (context, state) => FoodSamplesScreen(source: kitchen.samples),
+    builder: (context, state) => FoodSamplesScreen(
+      source: kitchen.samples,
+      openDisposal: state.uri.queryParameters['tab'] == 'dispose',
+      clockChanges: switch (kitchen.samples) {
+        LiveFoodSampleSource(:final devClock) => devClock,
+        _ => null,
+      },
+    ),
   ),
 ];
 
@@ -1018,11 +1045,15 @@ GoRouter _buildLiveRouter(
         notifications: LiveNotificationSource(api),
         parent: ParentSources(
           live: true,
+          devClock: api.devClock,
           home: LiveParentHomeSource(api, session),
           leave: LiveLeaveNoticeSource(api),
-          myChild: LiveMyChildSource(api),
-          evaluation: LiveEvaluationSource(api),
-          rewards: LiveRewardSource(api),
+          myChild: LiveMyChildSource(api, clock: api.devClock?.businessNow),
+          evaluation: LiveEvaluationSource(
+            api,
+            clock: api.devClock?.businessNow,
+          ),
+          rewards: LiveRewardSource(api, clock: api.devClock?.businessNow),
           healthBook: LiveHealthBookSource(api),
           menu: LiveWeeklyMenuSource(api),
           schoolYears: LiveChildSchoolYearSource(api),

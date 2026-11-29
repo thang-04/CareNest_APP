@@ -7,6 +7,8 @@ import 'package:carenest_app/features/kitchen/cooking_status/presentation/screen
 import 'package:carenest_app/features/kitchen/food_quantities/data/fake_food_quantity_source.dart';
 import 'package:carenest_app/features/kitchen/food_quantities/presentation/screens/food_quantities_screen.dart';
 import 'package:carenest_app/features/kitchen/food_samples/data/fake_food_sample_source.dart';
+import 'package:carenest_app/features/kitchen/food_samples/domain/food_samples.dart';
+import 'package:carenest_app/features/kitchen/kitchen_home/domain/kitchen_tasks.dart';
 import 'package:carenest_app/features/kitchen/kitchen_home/data/fake_kitchen_home_source.dart';
 import 'package:carenest_app/features/kitchen/kitchen_home/domain/kitchen_today.dart';
 import 'package:carenest_app/features/kitchen/kitchen_home/presentation/screens/kitchen_home_screen.dart';
@@ -14,6 +16,7 @@ import 'package:carenest_app/features/kitchen/kitchen_meals/data/fake_kitchen_me
 import 'package:carenest_app/features/kitchen/kitchen_meals/domain/kitchen_meals.dart';
 import 'package:carenest_app/features/kitchen/kitchen_meals/presentation/screens/kitchen_meals_screen.dart';
 import 'package:carenest_app/features/kitchen/meal_photos/data/fake_kitchen_photo_source.dart';
+import 'package:carenest_app/features/kitchen/meal_photos/domain/kitchen_meal_photos.dart';
 import 'package:carenest_app/features/parent/parent_home/data/fake_parent_home_source.dart';
 import 'package:carenest_app/features/shared/school_menu/presentation/screens/school_menu_screen.dart';
 
@@ -81,6 +84,69 @@ String? labelOf(String prefix) => find
     ?.label;
 
 void main() {
+  test(
+    '8h: giữ trạng thái bữa sáng đã gửi và chỉ nhắc bữa trưa khi tới giờ',
+    () {
+      KitchenPhotoDay photos(PhotoWindow lunch) => KitchenPhotoDay(
+        date: today,
+        campusLabel: '',
+        meals: [
+          const SampleMeal(
+            id: 'MORNING',
+            name: 'Bữa phụ sáng',
+            window: PhotoWindow.open,
+            photos: [SamplePhoto(id: '23', postedAt: '08:00')],
+          ),
+          SampleMeal(id: 'LUNCH', name: 'Bữa trưa', window: lunch),
+        ],
+      );
+      FoodSampleDay samples(SampleStatus status) => FoodSampleDay(
+        date: today,
+        campusLabel: '',
+        toDispose: const [],
+        sessions: [
+          SampleSession(
+            session: 'MORNING',
+            label: 'Bữa phụ sáng',
+            dishes: const [],
+            sample: FoodSample(
+              id: 1,
+              date: today,
+              session: 'MORNING',
+              sessionLabel: 'Bữa phụ sáng',
+              sampledAt: today,
+              disposableFrom: today.add(const Duration(days: 1)),
+              dishes: const [],
+              status: status,
+            ),
+          ),
+          const SampleSession(
+            session: 'LUNCH',
+            label: 'Bữa trưa',
+            dishes: [SampleDish(id: 2, name: 'Canh')],
+          ),
+        ],
+      );
+      for (final status in SampleStatus.values) {
+        final tasks = kitchenTasks(
+          photos(PhotoWindow.upcoming),
+          samples(status),
+        );
+        expect(tasks.first.badge, 'Đã gửi ảnh');
+        expect(
+          tasks.last.badge,
+          status == SampleStatus.recorded ? 'Chờ duyệt' : 'Đã duyệt',
+        );
+      }
+      final lunch = kitchenTasks(
+        photos(PhotoWindow.open),
+        samples(SampleStatus.approved),
+      );
+      expect(lunch.first.badge, 'Cần chụp');
+      expect(lunch.last.badge, 'Cần ghi');
+      expect(lunch.last.subtitle, 'Bữa trưa chưa ghi');
+    },
+  );
   testWidgets('K01 (NUT-02): số suất đã chốt từng bữa, giờ PHT xác nhận', (
     tester,
   ) async {
@@ -96,11 +162,37 @@ void main() {
     expect(labelOf('Bữa trưa'), 'Bữa trưa, 182 suất');
     expect(labelOf('Bữa chiều'), 'Bữa chiều, 182 suất');
     expect(find.text('Xem theo lớp'), findsOneWidget);
-    expect(
-      find.text('1 món hôm nay có trẻ dị ứng · xem ở Thực đơn'),
-      findsOneWidget,
-    );
+    expect(find.text('Có dị ứng'), findsOneWidget);
   });
+
+  for (final matched in [false, true]) {
+    testWidgets('Cảnh báo khi có khai báo chưa khớp và matched=$matched', (
+      tester,
+    ) async {
+      await pumpScreen(
+        tester,
+        KitchenHomeScreen(
+          source: _TodaySource(
+            KitchenToday(
+              date: today,
+              campusLabel: 'Cơ sở chính',
+              countStatus: KitchenCountStatus.none,
+              servings: const [],
+              tasks: const [],
+              unmatchedAllergies: 1,
+              allergyDishes: matched ? 1 : 0,
+            ),
+          ),
+        ),
+        inScaffold: true,
+      );
+      expect(
+        find.text('Có thể dị ứng'),
+        matched ? findsNothing : findsOneWidget,
+      );
+      expect(find.text('Có dị ứng'), matched ? findsOneWidget : findsNothing);
+    });
+  }
 
   testWidgets('K01 (NUT-16, NUT-21): việc hôm nay từ ảnh mẫu và sổ lưu mẫu', (
     tester,

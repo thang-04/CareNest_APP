@@ -71,6 +71,16 @@ void main() {
       ]) {
         expect(find.bySemanticsLabel(title), findsOneWidget, reason: title);
       }
+      expect(
+        tester.getTopLeft(find.bySemanticsLabel('Lịch hoạt động')).dx,
+        lessThan(tester.getTopLeft(find.bySemanticsLabel('Đánh giá trẻ')).dx),
+      );
+      expect(
+        tester.getTopLeft(find.bySemanticsLabel('Khen thưởng')).dy,
+        lessThan(
+          tester.getTopLeft(find.bySemanticsLabel('Đơn xin nghỉ của lớp')).dy,
+        ),
+      );
     },
   );
 

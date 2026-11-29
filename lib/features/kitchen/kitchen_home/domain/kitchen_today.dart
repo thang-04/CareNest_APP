@@ -14,6 +14,7 @@ class KitchenTask {
     required this.subtitle,
     required this.badge,
     required this.level,
+    this.refreshAfter,
   });
 
   final KitchenTaskKind kind;
@@ -21,6 +22,7 @@ class KitchenTask {
   final String subtitle;
   final String badge;
   final KitchenTaskLevel level;
+  final Duration? refreshAfter;
 }
 
 /// Trạng thái số suất trong ngày theo BE `KitchenDayResponse.countStatus`.
@@ -59,6 +61,7 @@ class KitchenToday {
     this.confirmedAt,
     this.isDayOff = false,
     this.allergyDishes = 0,
+    this.unmatchedAllergies = 0,
   });
 
   final DateTime date;
@@ -73,8 +76,9 @@ class KitchenToday {
   final List<KitchenTask> tasks;
   final bool isDayOff;
 
-  /// Số món hôm nay có trẻ dị ứng (BE `allergyWarnings`, NUT-23) + dị ứng chưa khớp danh mục ⇒ nhắc 1 dòng
+  /// Số món hôm nay có trẻ dị ứng (BE `allergyWarnings`, NUT-23)
   final int allergyDishes;
+  final int unmatchedAllergies;
 }
 
 abstract interface class KitchenHomeSource {

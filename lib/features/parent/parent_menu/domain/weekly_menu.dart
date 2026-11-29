@@ -43,14 +43,13 @@ class MenuMealEntry {
   const MenuMealEntry({
     required this.session,
     required this.dishes,
-    this.photo,
+    this.photos = const [],
   });
 
   final MenuSession session;
   final List<MenuDish> dishes;
 
-  /// null ⇒ bếp chưa đăng ảnh bữa này.
-  final MenuPhoto? photo;
+  final List<MenuPhoto> photos;
 }
 
 /// Một ngày trong tuần của bé. [meals] rỗng khi chưa công bố, ngày nghỉ, bé chưa học hoặc

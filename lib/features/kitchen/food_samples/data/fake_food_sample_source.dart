@@ -170,6 +170,20 @@ class FakeFoodSampleSource implements FoodSampleSource {
   }
 
   @override
+  Future<List<FoodSample>> samplesOn(DateTime date) async {
+    await Future<void>.delayed(delay);
+    if (mode == FakeMode.error) throw StateError('Không tải được dữ liệu giả');
+    return [
+      for (final sample in [..._past, ..._todaySamples.values])
+        if (mode != FakeMode.empty &&
+            sample.date.year == date.year &&
+            sample.date.month == date.month &&
+            sample.date.day == date.day)
+          sample,
+    ];
+  }
+
+  @override
   Future<FoodSampleDay> loadToday() async {
     await Future<void>.delayed(delay);
     if (mode == FakeMode.error) throw StateError('Không tải được dữ liệu giả');
@@ -235,6 +249,7 @@ class FakeFoodSampleSource implements FoodSampleSource {
       disposableFrom: sample.disposableFrom,
       disposalStatus: SampleDisposalStatus.recorded,
       disposableNow: true,
+      disposedAt: _now,
     );
     return _day();
   }

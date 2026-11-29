@@ -23,11 +23,17 @@ class LiveWeeklyMenuSource implements WeeklyMenuSource {
         for (final name in data['unmatchedAllergies'] as List? ?? const [])
           '$name',
       ],
-      days: [
-        for (final day in _maps(data['days']))
+      days: parseDays(data['days'], enrolledKey: 'enrolled'),
+    );
+  }
+
+  /// Ngày trong tuần, chung dạng cho thực đơn của bé và của lớp; [enrolledKey] là cờ ngày thuộc lớp.
+  static List<MenuDay> parseDays(Object? days, {required String enrolledKey}) =>
+      [
+        for (final day in _maps(days))
           MenuDay(
             date: DateTime.parse('${day['date']}'),
-            enrolled: day['enrolled'] != false,
+            enrolled: day[enrolledKey] != false,
             dayOff: day['dayOff'] == true,
             meals: [
               for (final session in MenuSession.values)
@@ -43,21 +49,21 @@ class LiveWeeklyMenuSource implements WeeklyMenuSource {
                             childAllergens: _names(dish['childAllergens']),
                           ),
                       ],
-                      photo: switch (meal['photo']) {
-                        final Map photo => MenuPhoto(
-                          photoId: '${photo['photoId']}',
-                          uploadedAt: DateTime.parse(
-                            '${photo['uploadedAt']}',
-                          ).toLocal(),
-                        ),
-                        _ => null,
-                      },
+                      photos: [
+                        for (final photo in _maps(
+                          meal['photos'] ?? [meal['photo']],
+                        ))
+                          MenuPhoto(
+                            photoId: '${photo['photoId']}',
+                            uploadedAt: DateTime.parse(
+                              '${photo['uploadedAt']}',
+                            ).toLocal(),
+                          ),
+                      ],
                     ),
             ],
           ),
-      ],
-    );
-  }
+      ];
 
   @override
   Future<Uint8List?> loadPhoto(String childId, String photoId) =>

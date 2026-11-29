@@ -255,18 +255,18 @@ void main() {
   );
 
   testWidgets(
-    'Phụ huynh: Việc nhanh › Sổ sức khỏe mở sổ, chạm đợt khám mở chi tiết',
+    'Phụ huynh: Việc nhanh › Sức khỏe mở Hằng ngày và xem được đợt khám',
     (tester) async {
       final router = await pumpRouter(tester, enablePreview: true);
       router.go(RoutePaths.parentToday);
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('Sổ sức khỏe'), 200);
+      await tester.scrollUntilVisible(find.text('Sức khỏe'), 200);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Sổ sức khỏe'));
+      await tester.tap(find.text('Sức khỏe'));
       await tester.pumpAndSettle();
       expect(find.byType(HealthBookScreen), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
-      expect(find.text('Cân đo định kỳ tháng 10/2026'), findsOneWidget);
+      expect(find.text('36,7 °C'), findsOneWidget);
 
       await tester.tap(find.text('Đợt khám'));
       await tester.pumpAndSettle();
@@ -330,6 +330,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(FoodSamplesScreen), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
+
+    router.go(RoutePaths.kitchenHome);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Hủy mẫu'), 200);
+    await tester.tap(find.text('Hủy mẫu'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<FoodSamplesScreen>(find.byType(FoodSamplesScreen))
+          .openDisposal,
+      isTrue,
+    );
+    expect(find.text('Đến hạn hủy'), findsOneWidget);
 
     // Nhận nguyên liệu, Báo thiếu, Trạng thái nấu (NUT-11, NUT-12, NUT-14, NUT-22)
     for (final path in [

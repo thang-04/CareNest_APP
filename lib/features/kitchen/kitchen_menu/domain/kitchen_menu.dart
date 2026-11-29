@@ -55,6 +55,10 @@ class MenuSessionDishes {
   /// "Bữa trưa"
   final String label;
   final List<MenuBlockDishes> blocks;
+
+  bool get hasWarnings => blocks.any(
+    (block) => block.dishes.any((dish) => dish.warnings.isNotEmpty),
+  );
 }
 
 /// Thực đơn một ngày bếp xem (BE `/nutrition/kitchen/day.menu`): chỉ tuần đã công bố (NUT-08), kèm
@@ -80,11 +84,7 @@ class KitchenMenuDay {
   final bool isDayOff;
 
   /// Có món nào trong ngày có trẻ dị ứng (Trang chủ bếp nhắc 1 dòng).
-  bool get hasWarnings =>
-      unmatched.isNotEmpty ||
-      sessions.any(
-        (s) => s.blocks.any((b) => b.dishes.any((d) => d.warnings.isNotEmpty)),
-      );
+  bool get hasWarnings => sessions.any((session) => session.hasWarnings);
 }
 
 abstract interface class KitchenMenuSource {

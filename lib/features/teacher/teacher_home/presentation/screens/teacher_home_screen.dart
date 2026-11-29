@@ -288,19 +288,30 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
       const SizedBox(height: AppSpacing.space3),
       UtilityGrid(
         items: [
-          for (final task in viewTasks)
-            UtilityItem(
-              _icon(task.kind),
-              task.title,
-              () => context.push(_path(task.kind)),
-              tone: _gridTone(task.kind),
-            ),
           UtilityItem(
             AppIcons.calendar,
             'Lịch hoạt động',
             () => context.push(RoutePaths.teacherSchedule),
             tone: AppStatusTone.blue,
           ),
+          for (final task in viewTasks.where(
+            (task) => task.kind != TeacherTaskKind.leave,
+          ))
+            UtilityItem(
+              _icon(task.kind),
+              task.title,
+              () => context.push(_path(task.kind)),
+              tone: _gridTone(task.kind),
+            ),
+          for (final task in viewTasks.where(
+            (task) => task.kind == TeacherTaskKind.leave,
+          ))
+            UtilityItem(
+              _icon(task.kind),
+              task.title,
+              () => context.push(_path(task.kind)),
+              tone: _gridTone(task.kind),
+            ),
         ],
       ),
     ];

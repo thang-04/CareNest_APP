@@ -10,7 +10,7 @@ import 'package:carenest_app/routing/route_paths.dart';
   final (label, path) = switch (type) {
     'HEALTH_RESULT_PUBLISHED' ||
     'HEALTH_RESULT_UPDATED' ||
-    'HEALTH_TREND_APPROVED' => ('Xem sổ sức khỏe', RoutePaths.parentHealthBook),
+    'HEALTH_TREND_APPROVED' => ('Xem sức khỏe', RoutePaths.parentHealthBook),
     'CHILD_EVALUATION_CONFIRMED' ||
     'THEME_EVALUATION_CONFIRMED' ||
     'WEEKLY_COMMENT_SENT' => (
@@ -29,6 +29,15 @@ import 'package:carenest_app/routing/route_paths.dart';
     _ => (null, null),
   };
   if (label == null || path == null) return null;
+  if (path == RoutePaths.parentHealthBook) {
+    return (
+      label: label,
+      path: Uri(
+        path: path,
+        queryParameters: {'child': childId, 'tab': 'rounds'},
+      ).toString(),
+    );
+  }
   return (label: label, path: RoutePaths.withChild(path, childId));
 }
 

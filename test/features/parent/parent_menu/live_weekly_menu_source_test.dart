@@ -49,7 +49,11 @@ Map<String, Object?> menuJson({
               ],
             },
           ],
-          'photo': {'photoId': 10, 'uploadedAt': '2026-11-23T04:05:00Z'},
+          'photo': {'photoId': 11, 'uploadedAt': '2026-11-23T04:15:00Z'},
+          'photos': [
+            {'photoId': 10, 'uploadedAt': '2026-11-23T04:05:00Z'},
+            {'photoId': 11, 'uploadedAt': '2026-11-23T04:15:00Z'},
+          ],
         },
       ],
     },
@@ -105,8 +109,11 @@ void main() {
       expect(fish.name, 'Cá sốt cà chua');
       expect(fish.allergens, ['Cá', 'Đậu nành']);
       expect(fish.childAllergens, ['Cá']);
-      expect(monday.meals.first.photo!.photoId, '10');
-      expect(monday.meals.last.photo, isNull);
+      expect(monday.meals.first.photos.map((photo) => photo.photoId), [
+        '10',
+        '11',
+      ]);
+      expect(monday.meals.last.photos, isEmpty);
       expect(week.days[1].dayOff, isTrue);
       expect(week.days[2].enrolled, isFalse);
     },

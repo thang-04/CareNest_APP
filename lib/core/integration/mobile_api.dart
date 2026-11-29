@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'mobile_config.dart';
+import 'mobile_dev_clock.dart';
 import 'mobile_session.dart';
 
 class ApiFailure implements Exception {
@@ -17,10 +18,12 @@ class MobileApi {
   MobileApi(
     this.session, {
     this.baseUrl = MobileConfig.apiBaseUrl,
+    this.devClock,
     http.Client? client,
   }) : _client = client ?? http.Client();
   final MobileCredentials session;
   final String baseUrl;
+  final MobileDevClock? devClock;
   final http.Client _client;
 
   Future<Object?> json(String method, String path, {Object? body}) async {
@@ -75,6 +78,10 @@ class MobileApi {
   }) async {
     final owner = session.userId;
     final generation = session.generation;
+    final uri = Uri.parse('$baseUrl$path');
+    final simulated = auth && MobileDevClock.supports(uri)
+        ? devClock?.requestTime
+        : null;
     if (auth && owner == null) {
       throw ApiFailure(401, 'Bạn cần đăng nhập.');
     }
@@ -85,7 +92,10 @@ class MobileApi {
       if (session.userId != owner || session.generation != generation) {
         throw ApiFailure(401, 'Phiên đăng nhập đã thay đổi.');
       }
-      final request = http.Request(method, Uri.parse('$baseUrl$path'));
+      final request = http.Request(method, uri);
+      if (simulated != null) {
+        request.headers[MobileDevClock.headerName] = simulated;
+      }
       if (token != null) request.headers['Authorization'] = 'Bearer $token';
       if (body != null) {
         request.headers['Content-Type'] = 'application/json';

@@ -24,11 +24,13 @@ class ParentHomeScreen extends StatefulWidget {
   const ParentHomeScreen({
     super.key,
     this.source,
+    this.devClock,
     this.live = false,
     this.onSwitchToTeacher,
   });
 
   final ParentHomeSource? source;
+  final Listenable? devClock;
 
   /// Phiên thật: trang chủ không tải tên hoạt động trong ngày ⇒ ô Hoạt động mời "Xem".
   final bool live;
@@ -54,12 +56,23 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
   void initState() {
     super.initState();
     SelectedChild.notifier.addListener(_load);
+    widget.devClock?.addListener(_load);
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(ParentHomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.devClock == widget.devClock) return;
+    oldWidget.devClock?.removeListener(_load);
+    widget.devClock?.addListener(_load);
     _load();
   }
 
   @override
   void dispose() {
     SelectedChild.notifier.removeListener(_load);
+    widget.devClock?.removeListener(_load);
     super.dispose();
   }
 
@@ -222,7 +235,7 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
               ),
               UtilityItem(
                 AppIcons.image,
-                'Hoạt động & đánh giá',
+                'Lịch hoạt động',
                 () => _push(RoutePaths.parentActivities),
                 tone: AppStatusTone.blue,
               ),
@@ -232,10 +245,9 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
                 () => _push(RoutePaths.parentMenu),
                 tone: AppStatusTone.green,
               ),
-              // User 17/11: Sổ sức khỏe là màn riêng (Kỳ cân đo | Đợt khám | Xu hướng)
               UtilityItem(
                 AppIcons.heart,
-                'Sổ sức khỏe',
+                'Sức khỏe',
                 () => _push(RoutePaths.parentHealthBook),
                 tone: AppStatusTone.red,
               ),

@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:carenest_app/core/integration/mobile_api.dart';
+import 'package:carenest_app/core/integration/mobile_dev_clock.dart';
 import 'package:carenest_app/core/theme/app_theme.dart';
 import 'package:carenest_app/core/widgets/app_skeleton.dart';
+import 'package:carenest_app/core/widgets/mobile_dev_clock_control.dart';
 import 'package:carenest_app/features/parent/parent_home/data/fake_parent_home_source.dart';
 import 'package:carenest_app/features/parent/parent_home/domain/parent_today.dart';
 import 'package:carenest_app/features/parent/parent_home/presentation/screens/parent_home_screen.dart';
@@ -74,6 +76,19 @@ class _TodaySource implements ParentHomeSource {
 }
 
 /// Hôm nay bị BE từ chối (403): con không còn thuộc tài khoản.
+class _ClockTodaySource extends _TodaySource {
+  _ClockTodaySource(this.clock);
+
+  final MobileDevClock clock;
+
+  @override
+  Future<ParentToday> loadToday(String childId) => _TodaySource(
+    attendance: clock.active
+        ? ParentAttendanceStatus.notRecorded
+        : ParentAttendanceStatus.noSchool,
+  ).loadToday(childId);
+}
+
 class _ForbiddenTodaySource extends _TodaySource {
   @override
   Future<ParentToday> loadToday(String childId) => Future.error(
@@ -119,6 +134,55 @@ Future<void> pumpParentHome(
 void main() {
   setUp(SelectedChild.reset);
 
+  testWidgets('Hộp DEV áp dụng được và tắt được giờ giả lập', (tester) async {
+    final clock = MobileDevClock(realNow: () => DateTime.utc(2026, 11, 30, 1));
+    addTearDown(clock.dispose);
+    await pumpWithTheme(
+      tester,
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () => showMobileDevClock(context, clock),
+          child: const Text('DEV'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('DEV'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ngày 30/11/2026'), findsOneWidget);
+    await tester.tap(find.text('Áp dụng'));
+    await tester.pumpAndSettle();
+    expect(clock.requestTime, '2026-11-30T01:00:00.000Z');
+    await tester.tap(find.text('DEV'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Về giờ thật'));
+    await tester.pumpAndSettle();
+    expect(clock.active, isFalse);
+  });
+
+  testWidgets('Trang chủ tải lại sau khi áp dụng và tắt giờ giả lập', (
+    tester,
+  ) async {
+    final clock = MobileDevClock();
+    addTearDown(clock.dispose);
+    await pumpWithTheme(
+      tester,
+      ParentHomeScreen(
+        source: _ClockTodaySource(clock),
+        live: true,
+        devClock: clock,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final noSchool = find.bySemanticsLabel('Điểm danh: Không phải ngày học');
+    expect(noSchool, findsOneWidget);
+    clock.simulate(DateTime(2026, 11, 30), hour: 8, minute: 0);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Điểm danh: Chưa điểm danh'), findsOneWidget);
+    clock.reset();
+    await tester.pumpAndSettle();
+    expect(noSchool, findsOneWidget);
+  });
+
   testWidgets(
     'Nút "Giáo viên" chỉ khi kiêm GV, chạm ⇒ chuyển chế độ (AUTH-21)',
     (tester) async {
@@ -157,13 +221,13 @@ void main() {
       top(find.text('Chị Nguyễn Thu Lan')),
       lessThan(top(find.text('Minh Anh'))),
     );
-    await tester.scrollUntilVisible(find.text('Sổ sức khỏe'), 200);
+    await tester.scrollUntilVisible(find.text('Sức khỏe'), 200);
     expect(top(find.text('Minh Anh')), lessThan(top(find.text('Việc nhanh'))));
     for (final label in [
       'Xin nghỉ cho bé',
-      'Hoạt động & đánh giá',
+      'Lịch hoạt động',
       'Thực đơn tuần',
-      'Sổ sức khỏe',
+      'Sức khỏe',
     ]) {
       expect(find.text(label), findsOneWidget);
     }

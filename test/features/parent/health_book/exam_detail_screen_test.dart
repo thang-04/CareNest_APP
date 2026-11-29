@@ -35,6 +35,12 @@ class _ConclusionOnlySource extends HealthBookSource {
   const _ConclusionOnlySource();
 
   @override
+  Future<List<HealthDailyRecord>> loadDailyHealth(
+    String childId,
+    DateTime date,
+  ) async => const [];
+
+  @override
   Future<HealthBook> load(String childId, {ChildSchoolYear? year}) async =>
       HealthBook(
         rounds: const [],

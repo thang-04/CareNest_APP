@@ -83,7 +83,7 @@ class _FailOnceSource extends FakeKitchenPhotoSource {
 class _DaySource implements KitchenPhotoSource {
   _DaySource(this.day);
 
-  final KitchenPhotoDay day;
+  KitchenPhotoDay day;
 
   @override
   Future<KitchenPhotoDay> loadToday() async => day;
@@ -96,6 +96,10 @@ class _DaySource implements KitchenPhotoSource {
 
   @override
   Future<Uint8List> loadPhoto(String photoId) async => _png;
+
+  @override
+  Future<void> deletePhoto(String photoId) =>
+      throw UnsupportedError('read only');
 }
 
 KitchenPhotoDay _day(List<SampleMeal> meals) => KitchenPhotoDay(
@@ -141,9 +145,39 @@ Future<void> tapLunchCapture(WidgetTester tester) =>
     tapIn(tester, inCard('Bữa trưa', 'Chụp ảnh mẫu bữa trưa'));
 
 void main() {
-  testWidgets('NUT-16: mỗi bữa 1 ảnh của điểm trường, tiến độ theo bữa', (
-    tester,
-  ) async {
+  testWidgets('Mở nút chụp khi tới giờ trên màn hình đang xem', (tester) async {
+    final source = _DaySource(
+      KitchenPhotoDay(
+        date: FakeParentHomeSource.today,
+        campusLabel: '',
+        refreshAfter: const Duration(minutes: 1),
+        meals: const [
+          SampleMeal(
+            id: 'LUNCH',
+            name: 'Bữa trưa',
+            window: PhotoWindow.upcoming,
+            opensAt: '10:30',
+          ),
+        ],
+      ),
+    );
+    await pumpPhotos(tester, source: source);
+    expect(inCard('Bữa trưa', 'Chưa tới giờ'), findsOneWidget);
+    source.day = _day(const [
+      SampleMeal(
+        id: 'LUNCH',
+        name: 'Bữa trưa',
+        window: PhotoWindow.open,
+        opensAt: '10:30',
+        closesAt: '11:45',
+      ),
+    ]);
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(inCard('Bữa trưa', 'Chụp ảnh mẫu bữa trưa'), findsOneWidget);
+  });
+
+  testWidgets('NUT-16: ảnh của điểm trường, tiến độ theo bữa', (tester) async {
     await pumpPhotos(tester);
     expect(find.text('Cơ sở chính'), findsOneWidget);
     expect(find.text('1/3 bữa đã có ảnh mẫu'), findsOneWidget);
@@ -213,9 +247,7 @@ void main() {
     );
   });
 
-  testWidgets('Ảnh mẫu: chụp lại phải xác nhận vì ảnh mới thay ảnh cũ', (
-    tester,
-  ) async {
+  testWidgets('Ảnh mẫu: chụp thêm giữ cả hai ảnh của bữa', (tester) async {
     final camera = _FakeCamera();
     final source = _RecordingSource();
     await pumpPhotos(tester, source: source, camera: camera);
@@ -223,20 +255,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(inCard('Bữa trưa', 'Chụp ảnh mẫu bữa trưa'), findsNothing);
 
-    await tapIn(tester, inCard('Bữa trưa', 'Chụp lại'));
+    await tapIn(tester, inCard('Bữa trưa', 'Chụp thêm'));
     await tester.pumpAndSettle();
-    expect(find.text('Chụp lại ảnh bữa trưa?'), findsOneWidget);
-    await tester.tap(find.text('Giữ ảnh cũ'));
-    await tester.pumpAndSettle();
-    expect(camera.calls, 1);
-
-    await tapIn(tester, inCard('Bữa trưa', 'Chụp lại'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Chụp ảnh mới'));
-    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: mealCard('Bữa trưa'), matching: find.byType(Image)),
+      findsNWidgets(2),
+    );
     expect(camera.calls, 2);
     expect(source.posted, hasLength(2));
     expect(inCard('Bữa trưa', 'Đã có ảnh'), findsOneWidget);
+    final remove = find.byTooltip('Xóa Ảnh 1 bữa trưa, đăng 10:50');
+    await tapIn(tester, remove);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Giữ ảnh'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: mealCard('Bữa trưa'), matching: find.byType(Image)),
+      findsNWidgets(2),
+    );
+    await tapIn(tester, remove);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Xóa ảnh'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: mealCard('Bữa trưa'), matching: find.byType(Image)),
+      findsOneWidget,
+    );
+    await tapIn(tester, remove);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Xóa ảnh'));
+    await tester.pumpAndSettle();
+    expect(inCard('Bữa trưa', 'Chụp ảnh mẫu bữa trưa'), findsOneWidget);
   });
 
   testWidgets('Ảnh mẫu: không mở được camera ⇒ báo, vùng chụp bấm lại được', (
@@ -286,7 +335,7 @@ void main() {
       inCard('Bữa phụ sáng', 'Đăng được 07:30–08:30 · đã qua'),
       findsOneWidget,
     );
-    expect(inCard('Bữa phụ sáng', 'Chụp lại'), findsNothing);
+    expect(inCard('Bữa phụ sáng', 'Chụp thêm'), findsNothing);
     await tester.scrollUntilVisible(mealCard('Bữa chiều'), 200);
     expect(inCard('Bữa chiều', 'Chưa tới giờ'), findsOneWidget);
     expect(inCard('Bữa chiều', 'Nút chụp mở lúc 14:30'), findsOneWidget);
@@ -398,6 +447,47 @@ void main() {
     await tapLunchCapture(tester);
     await tester.pumpAndSettle();
     expect(inCard('Bữa trưa', 'Ngoài giờ đăng ảnh bữa này'), findsOneWidget);
+  });
+
+  testWidgets('Kho ảnh local chưa cấu hình: báo đúng lỗi BE và giữ ảnh', (
+    tester,
+  ) async {
+    final source = _RecordingSource(
+      failures: 1,
+      error: ApiFailure(
+        503,
+        'Chưa cấu hình kho lưu tệp, liên hệ quản trị',
+        8010,
+      ),
+    );
+    await pumpPhotos(tester, source: source);
+    await tapLunchCapture(tester);
+    await tester.pumpAndSettle();
+    expect(
+      inCard('Bữa trưa', 'Chưa cấu hình kho lưu tệp, liên hệ quản trị'),
+      findsOneWidget,
+    );
+    expect(inCard('Bữa trưa', 'Chưa gửi được'), findsOneWidget);
+    expect(inCard('Bữa trưa', 'Đăng lại ảnh'), findsOneWidget);
+  });
+
+  testWidgets('Đã gửi nhưng lỗi tải lại: chỉ thử đọc, không đăng lần hai', (
+    tester,
+  ) async {
+    final source = _RecordingSource(
+      failures: 1,
+      error: PhotoRefreshFailure(StateError('offline')),
+    );
+    await pumpPhotos(tester, source: source);
+    await tapLunchCapture(tester);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Đã gửi ảnh, chưa tải lại được danh sách'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Thử lại'));
+    await tester.pumpAndSettle();
+    expect(source.posted, hasLength(1));
   });
 
   testWidgets('Ảnh mẫu: tải lỗi rồi Thử lại ⇒ hiện các bữa', (tester) async {

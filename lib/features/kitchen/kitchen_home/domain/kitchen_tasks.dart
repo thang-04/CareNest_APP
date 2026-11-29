@@ -8,7 +8,7 @@ import 'package:carenest_app/features/kitchen/meal_photos/domain/kitchen_meal_ph
 List<KitchenTask> kitchenTasks(KitchenPhotoDay photos, FoodSampleDay samples) =>
     [
       ?KitchenTasks._photoTask(photos),
-      ?KitchenTasks._sampleTask(samples),
+      ?KitchenTasks._sampleTask(samples, photos),
       ?KitchenTasks._disposalTask(samples),
     ];
 
@@ -39,9 +39,21 @@ abstract final class KitchenTasks {
         ? ('Thiếu ảnh', KitchenTaskLevel.missed, '$missed bữa quá giờ')
         : done == meals.length
         ? ('Đủ ảnh', KitchenTaskLevel.done, null)
+        : done > 0
+        ? (
+            'Đã gửi ảnh',
+            KitchenTaskLevel.done,
+            _join([
+              for (final meal in meals)
+                if (meal.photos.isNotEmpty) _lower(meal.name),
+            ]),
+          )
+        : meals.every((meal) => meal.window == PhotoWindow.notSet)
+        ? ('Chưa đặt giờ', KitchenTaskLevel.later, null)
         : ('Chưa tới giờ', KitchenTaskLevel.later, null);
     return KitchenTask(
       kind: KitchenTaskKind.mealPhotos,
+      refreshAfter: day.refreshAfter,
       title: 'Ảnh mẫu bữa ăn',
       subtitle: [progress, ?detail].join(' · '),
       badge: badge,
@@ -49,18 +61,28 @@ abstract final class KitchenTasks {
     );
   }
 
-  static KitchenTask? _sampleTask(FoodSampleDay day) {
+  static KitchenTask? _sampleTask(FoodSampleDay day, KitchenPhotoDay photos) {
     if (day.isDayOff || day.sessions.isEmpty) return null;
+    // Mốc bữa chỉ dùng để nhắc trên trang chủ. BE cho phép ghi sổ sớm.
+    final later = {
+      if (photos.date == day.date)
+        for (final meal in photos.meals)
+          if (meal.window == PhotoWindow.upcoming) meal.id,
+    };
     final toRecord = [
       for (final session in day.sessions)
         if (session.sample == null &&
             !session.upcoming &&
+            !later.contains(session.session) &&
             session.dishes.isNotEmpty)
           session.label,
     ];
     final waiting = [
       for (final session in day.sessions)
-        if (session.sample?.status == SampleStatus.recorded) session.label,
+        if (session.samples.any(
+          (sample) => sample.status == SampleStatus.recorded,
+        ))
+          session.label,
     ];
     final parts = [
       if (toRecord.isNotEmpty) '${_join(toRecord)} chưa ghi',
@@ -72,8 +94,8 @@ abstract final class KitchenTasks {
         ? ('Cần ghi', KitchenTaskLevel.todo)
         : waiting.isNotEmpty
         ? ('Chờ duyệt', KitchenTaskLevel.waiting)
-        : recorded == day.sessions.length
-        ? ('Đã ghi', KitchenTaskLevel.done)
+        : recorded > 0
+        ? ('Đã duyệt', KitchenTaskLevel.done)
         : ('Chưa tới bữa', KitchenTaskLevel.later);
     final subtitle = parts.isEmpty
         ? '$recorded/${day.sessions.length} bữa đã ghi'

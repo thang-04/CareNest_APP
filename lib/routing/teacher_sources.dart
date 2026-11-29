@@ -5,7 +5,7 @@ import 'package:carenest_app/core/widgets/app_state_view.dart';
 import 'package:carenest_app/features/parent/evaluation/domain/evaluation.dart';
 import 'package:carenest_app/features/teacher/attendance/data/fake_attendance_source.dart';
 import 'package:carenest_app/features/teacher/attendance/domain/attendance_summary.dart';
-import 'package:carenest_app/features/shared/school_menu/domain/school_menu.dart';
+import 'package:carenest_app/features/parent/parent_menu/domain/weekly_menu.dart';
 import 'package:carenest_app/features/teacher/activity_schedule/domain/activity_schedule.dart';
 import 'package:carenest_app/features/teacher/class_leave_notices/domain/class_leave_notice.dart';
 import 'package:carenest_app/features/teacher/class_roster/domain/child_health.dart';
@@ -66,7 +66,7 @@ class TeacherSources {
   final DailyReviewSource? review;
   final EvaluationSource? evaluation;
   final TeacherRewardSource? rewards;
-  final SchoolMenuSource? menu;
+  final WeeklyMenuSource? menu;
   final ActivityScheduleSource? schedule;
 }
 

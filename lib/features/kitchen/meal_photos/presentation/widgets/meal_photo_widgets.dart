@@ -91,6 +91,7 @@ class MealPhotoCard extends StatelessWidget {
     required this.posting,
     required this.onCapture,
     required this.onRetry,
+    required this.onDelete,
     this.error,
     this.unsent,
     this.loadPhoto,
@@ -105,6 +106,7 @@ class MealPhotoCard extends StatelessWidget {
   final bool posting;
   final VoidCallback onCapture;
   final VoidCallback onRetry;
+  final ValueChanged<SamplePhoto?> onDelete;
   final String? error;
 
   /// Ảnh vừa chụp mà đăng lỗi, giữ để đăng lại
@@ -149,7 +151,13 @@ class MealPhotoCard extends StatelessWidget {
           runSpacing: AppSpacing.space2,
           children: [
             Text(meal.name, style: textTheme.titleMedium),
-            AppStatusBadge(label: badge, tone: tone, icon: icon),
+            if (unsent != null)
+              const AppStatusBadge(
+                label: 'Chưa gửi được',
+                tone: AppStatusTone.red,
+              )
+            else
+              AppStatusBadge(label: badge, tone: tone, icon: icon),
           ],
         ),
         const SizedBox(height: AppSpacing.space1),
@@ -172,6 +180,7 @@ class MealPhotoCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.space3),
           _PhotoGrid(
             meal: meal,
+            onDelete: posting ? null : onDelete,
             unsent: unsent,
             loadPhoto: loadPhoto,
             addTile: canCapture && meal.photos.isNotEmpty
@@ -200,7 +209,7 @@ class MealPhotoCard extends StatelessWidget {
             ),
           ),
         ],
-        if (unsent != null) ...[
+        if (unsent != null && meal.window == PhotoWindow.open) ...[
           const SizedBox(height: AppSpacing.space3),
           AppButton(
             label: 'Đăng lại ảnh',
@@ -326,7 +335,7 @@ class _CaptureZone extends StatelessWidget {
   }
 }
 
-/// Ô "Chụp lại" cạnh ảnh khi bữa còn trong giờ đăng: ảnh mới thay ảnh cũ (BE 1 ảnh/bữa).
+/// Ô "Chụp thêm" cạnh ảnh khi bữa còn trong giờ đăng.
 class _AddPhotoTile extends StatelessWidget {
   const _AddPhotoTile({
     required this.meal,
@@ -340,13 +349,13 @@ class _AddPhotoTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = posting ? 'Đang đăng ảnh…' : 'Chụp lại';
+    final label = posting ? 'Đang đăng ảnh…' : 'Chụp thêm';
     return Semantics(
       button: true,
       enabled: !posting,
       label: posting
           ? label
-          : 'Chụp lại ảnh mẫu ${MealPhotosStatus.inSentence(meal)}, thay ảnh cũ',
+          : 'Chụp thêm ảnh mẫu ${MealPhotosStatus.inSentence(meal)}',
       excludeSemantics: true,
       child: _DashedFrame(
         radius: AppRadius.lg,
@@ -400,12 +409,14 @@ class _AddPhotoTile extends StatelessWidget {
 class _PhotoGrid extends StatelessWidget {
   const _PhotoGrid({
     required this.meal,
+    required this.onDelete,
     this.unsent,
     this.addTile,
     this.loadPhoto,
   });
 
   final SampleMeal meal;
+  final ValueChanged<SamplePhoto?>? onDelete;
   final Future<Uint8List> Function(String photoId)? loadPhoto;
   final Uint8List? unsent;
   final Widget? addTile;
@@ -422,6 +433,8 @@ class _PhotoGrid extends StatelessWidget {
         final tiles = [
           for (final (i, photo) in meal.photos.indexed)
             _PhotoTile(
+              photo: photo,
+              onDelete: onDelete,
               bytes: photo.bytes,
               load: photo.bytes == null && loadPhoto != null
                   ? () => loadPhoto!(photo.id)
@@ -435,6 +448,7 @@ class _PhotoGrid extends StatelessWidget {
             ),
           if (unsent case final bytes?)
             _PhotoTile(
+              onDelete: onDelete,
               bytes: bytes,
               cacheWidth: cacheWidth,
               semanticLabel: 'Ảnh $mealName vừa chụp, chưa đăng',
@@ -451,6 +465,7 @@ class _PhotoGrid extends StatelessWidget {
           children: [
             for (final tile in tiles)
               SizedBox(
+                key: ValueKey(tile.photo?.id),
                 width: width,
                 child: AspectRatio(aspectRatio: 4 / 3, child: tile),
               ),
@@ -476,6 +491,8 @@ class _PhotoTile extends StatelessWidget {
     required this.cacheWidth,
     required this.semanticLabel,
     required this.chip,
+    this.photo,
+    this.onDelete,
     this.failed = false,
     this.load,
   });
@@ -486,42 +503,75 @@ class _PhotoTile extends StatelessWidget {
   final int cacheWidth;
   final String semanticLabel;
   final Widget chip;
+  final SamplePhoto? photo;
+  final ValueChanged<SamplePhoto?>? onDelete;
   final bool failed;
 
   @override
   Widget build(BuildContext context) {
     final bytes = this.bytes;
-    return Semantics(
-      image: true,
-      label: semanticLabel,
-      excludeSemantics: true,
-      child: Container(
-        foregroundDecoration: failed
-            ? BoxDecoration(
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-                border: Border.all(color: AppColors.toneRed, width: 2),
-              )
-            : null,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (bytes != null)
-                Image.memory(bytes, fit: BoxFit.cover, cacheWidth: cacheWidth)
-              else if (load case final load?)
-                _LoadedPhoto(load: load, cacheWidth: cacheWidth)
-              else
-                const _PhotoPlaceholder(),
-              Positioned(
-                left: AppSpacing.space2,
-                bottom: AppSpacing.space2,
-                child: chip,
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Semantics(
+          image: true,
+          label: semanticLabel,
+          excludeSemantics: true,
+          child: Container(
+            foregroundDecoration: failed
+                ? BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                    border: Border.all(color: AppColors.toneRed, width: 2),
+                  )
+                : null,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (bytes != null)
+                    Image.memory(
+                      bytes,
+                      fit: BoxFit.cover,
+                      cacheWidth: cacheWidth,
+                    )
+                  else if (load case final load?)
+                    _LoadedPhoto(load: load, cacheWidth: cacheWidth)
+                  else
+                    const _PhotoPlaceholder(),
+                  Positioned(
+                    left: AppSpacing.space2,
+                    bottom: AppSpacing.space2,
+                    child: chip,
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
-      ),
+        Positioned(
+          top: 0,
+          right: 0,
+          child: IconButton(
+            tooltip: 'Xóa $semanticLabel',
+            onPressed: onDelete == null ? null : () => onDelete!(photo),
+            icon: DecoratedBox(
+              decoration: const BoxDecoration(
+                color: AppColors.surface,
+                shape: BoxShape.circle,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.space1),
+                child: Icon(
+                  AppIcons.close,
+                  size: AppSizes.iconInline,
+                  color: AppColors.dangerText,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

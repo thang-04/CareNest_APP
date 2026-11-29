@@ -57,22 +57,24 @@ class FakeWeeklyMenuSource implements WeeklyMenuSource {
                 MenuMealEntry(
                   session: MenuSession.morning,
                   dishes: dishes(_breakfasts[i]),
-                  photo: i == 0
-                      ? MenuPhoto(
-                          photoId: 'fake-0-morning',
-                          uploadedAt: DateTime(2026, 10, 12, 7, 50),
-                        )
-                      : null,
+                  photos: [
+                    if (i == 0)
+                      MenuPhoto(
+                        photoId: 'fake-0-morning',
+                        uploadedAt: DateTime(2026, 10, 12, 7, 50),
+                      ),
+                  ],
                 ),
               MenuMealEntry(
                 session: MenuSession.lunch,
                 dishes: dishes(_lunches[i]),
-                photo: i == 0 && eatsMorning
-                    ? MenuPhoto(
-                        photoId: 'fake-0-lunch',
-                        uploadedAt: DateTime(2026, 10, 12, 10, 52),
-                      )
-                    : null,
+                photos: [
+                  if (i == 0 && eatsMorning)
+                    MenuPhoto(
+                      photoId: 'fake-0-lunch',
+                      uploadedAt: DateTime(2026, 10, 12, 10, 52),
+                    ),
+                ],
               ),
               MenuMealEntry(
                 session: MenuSession.afternoon,

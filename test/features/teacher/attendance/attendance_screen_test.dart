@@ -377,6 +377,13 @@ void main() {
     await tester.tap(find.textContaining('Tham gia ăn ('));
     await tester.pumpAndSettle();
     expect(find.text('Trẻ tham gia ăn'), findsOneWidget);
+    expect(find.textContaining('trẻ có ăn'), findsWidgets);
+    expect(
+      find.text(
+        'Trẻ có mặt được chọn ăn mặc định. Tắt công tắc nếu hôm nay trẻ không ăn tại trường.',
+      ),
+      findsNothing,
+    );
     final card = find.ancestor(
       of: find.byKey(const ValueKey('meal-child-1')),
       matching: find.byType(Column),

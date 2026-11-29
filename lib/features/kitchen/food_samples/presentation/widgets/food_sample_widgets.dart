@@ -30,6 +30,12 @@ class DishNoteControllers {
     temperature: temperature.text.trim(),
   );
 
+  bool get complete => [
+    weight,
+    container,
+    temperature,
+  ].every((controller) => controller.text.trim().isNotEmpty);
+
   void dispose() {
     weight.dispose();
     container.dispose();
@@ -111,7 +117,27 @@ class SampleDishLine extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(FoodSamplesStatus.dishName(dish), style: textTheme.titleSmall),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  FoodSamplesStatus.dishName(dish),
+                  style: textTheme.titleSmall,
+                ),
+              ),
+              if ([
+                dish.weight,
+                dish.container,
+                dish.temperature,
+              ].every((value) => value.trim().isNotEmpty))
+                const Icon(
+                  AppIcons.checkCircle,
+                  color: AppColors.successText,
+                  size: AppSizes.iconInline,
+                  semanticLabel: 'Đã ghi đủ',
+                ),
+            ],
+          ),
           Text(
             note ?? 'Chưa ghi khối lượng, dụng cụ chứa, nhiệt độ',
             style: textTheme.bodyMedium?.copyWith(
@@ -130,48 +156,69 @@ class SampleDishLine extends StatelessWidget {
 class DishNoteFields extends StatelessWidget {
   const DishNoteFields({
     super.key,
-    required this.dish,
     required this.controllers,
+    required this.onChanged,
   });
 
-  final SampleDish dish;
   final DishNoteControllers controllers;
+  final ValueChanged<String> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Container(
+    final weight = AppTextField(
+      label: 'Khối lượng / thể tích',
+      hint: 'VD. 150 g hoặc 150 ml',
+      controller: controllers.weight,
+      maxLength: 50,
+      onChanged: onChanged,
+      textInputAction: TextInputAction.next,
+    );
+    final temperature = AppTextField(
+      label: 'Nhiệt độ bảo quản (°C)',
+      hint: 'VD. 0–5',
+      controller: controllers.temperature,
+      maxLength: 50,
+      onChanged: onChanged,
+      textInputAction: TextInputAction.next,
+    );
+    return Padding(
       padding: const EdgeInsets.all(AppSpacing.cardGap),
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(AppRadius.xl),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(FoodSamplesStatus.dishName(dish), style: textTheme.titleSmall),
-          const SizedBox(height: AppSpacing.space3),
-          AppTextField(
-            label: 'Khối lượng / thể tích',
-            hint: 'vd. 150 g hoặc 150 ml',
-            controller: controllers.weight,
-            maxLength: 50,
-            textInputAction: TextInputAction.next,
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final scaled = MediaQuery.textScalerOf(
+                context,
+              ).scale(Theme.of(context).textTheme.bodyMedium!.fontSize!);
+              final minimumWidth = AppSizes.inputHeight * 4 + AppSpacing.space3;
+              if (constraints.maxWidth < minimumWidth ||
+                  scaled > AppSpacing.space5) {
+                return Column(
+                  children: [
+                    weight,
+                    const SizedBox(height: AppSpacing.space3),
+                    temperature,
+                  ],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: weight),
+                  const SizedBox(width: AppSpacing.space3),
+                  Expanded(child: temperature),
+                ],
+              );
+            },
           ),
           const SizedBox(height: AppSpacing.space3),
           AppTextField(
             label: 'Dụng cụ chứa',
-            hint: 'vd. Hộp inox có nắp',
+            hint: 'VD. Hộp inox có nắp',
             controller: controllers.container,
             maxLength: 100,
-            textInputAction: TextInputAction.next,
-          ),
-          const SizedBox(height: AppSpacing.space3),
-          AppTextField(
-            label: 'Nhiệt độ bảo quản (°C)',
-            hint: 'vd. 0–5',
-            controller: controllers.temperature,
-            maxLength: 50,
+            onChanged: onChanged,
             textInputAction: TextInputAction.done,
           ),
         ],
@@ -192,7 +239,7 @@ class DisposalCard extends StatelessWidget {
 
   final FoodSample sample;
   final bool busy;
-  final VoidCallback onDispose;
+  final VoidCallback? onDispose;
   final String? error;
 
   @override
@@ -212,6 +259,9 @@ class DisposalCard extends StatelessWidget {
       badge: badge,
       subtitle: FoodSamplesStatus.disposalWindow(sample),
       children: [
+        Text(FoodSamplesStatus.sampled(sample)),
+        if (sample.disposedAt case final disposedAt?)
+          Text(FoodSamplesStatus.disposalRecorded(disposedAt)),
         const SizedBox(height: AppSpacing.space2),
         Text(
           sample.dishes.map(FoodSamplesStatus.dishName).join(', '),
@@ -229,7 +279,7 @@ class DisposalCard extends StatelessWidget {
             ),
           ),
         ],
-        if (canDispose) ...[
+        if (sample.disposalStatus == SampleDisposalStatus.none) ...[
           const SizedBox(height: AppSpacing.space3),
           AppButton(
             label: 'Ghi hủy mẫu',
@@ -238,7 +288,7 @@ class DisposalCard extends StatelessWidget {
             expand: true,
             isLoading: busy,
             loadingLabel: 'Đang ghi…',
-            onPressed: onDispose,
+            onPressed: canDispose ? onDispose : null,
           ),
         ],
       ],

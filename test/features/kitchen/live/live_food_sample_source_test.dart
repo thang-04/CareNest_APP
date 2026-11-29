@@ -33,8 +33,10 @@ Map<String, Object?> _sample(
     },
   ],
   'status': status,
+  'note': 'Ghi chú đã lưu',
   'disposableFrom': disposableFrom,
   'disposalStatus': disposal,
+  if (disposal == 'RECORDED') 'disposedAt': '2026-11-25T05:00:00Z',
   'editable': editable,
 };
 
@@ -75,6 +77,7 @@ void main() {
     final day = await LiveFoodSampleSource(
       api([
         _sample(9, editable: false),
+        _sample(10),
         _sample(7, date: '2026-11-24', disposableFrom: '2026-11-25T03:00:00Z'),
         _sample(5, date: '2026-11-20', disposal: 'APPROVED'),
       ]),
@@ -90,6 +93,7 @@ void main() {
     // Cờ `editable` lấy từ BE, App không tự suy
     expect(lunch.sample?.editable, isFalse);
     expect(lunch.sample?.dishes.single.weight, '150 g');
+    expect(lunch.samples.map((sample) => sample.id), [9, 10]);
     // Mẫu đã PHT duyệt hủy thì xong; mẫu hôm qua đã qua mốc hủy
     expect(day.toDispose.map((s) => s.id), [7]);
     expect(day.toDispose.single.disposableNow, isTrue);
@@ -100,11 +104,13 @@ void main() {
     Object? sent;
     scripted.routes['POST /nutrition/food-samples'] = (body) {
       sent = body;
+      scripted.routes['GET /nutrition/kitchen/day'] = (_) =>
+          throw StateError('Lần tải sau đã mất mạng');
       return _sample(10);
     };
     final source = LiveFoodSampleSource(scripted);
     await source.loadToday();
-    await source.saveSample(
+    final saved = await source.saveSample(
       session: 'LUNCH',
       dishes: const [
         DishNoteInput(
@@ -115,6 +121,8 @@ void main() {
         ),
       ],
     );
+    expect(saved.sessions.single.sample?.id, 10);
+    await expectLater(source.loadToday(), throwsStateError);
     expect(sent, {
       'date': _today,
       'session': 'LUNCH',
@@ -131,19 +139,38 @@ void main() {
   });
 
   test('saveSample_existing_putsById', () async {
-    final scripted = api([_sample(9)]);
-    scripted.routes['PUT /nutrition/food-samples/9'] = (_) => _sample(9);
-    await LiveFoodSampleSource(
+    final scripted = api([_sample(8), _sample(9)]);
+    Object? sent;
+    scripted.routes['PUT /nutrition/food-samples/9'] = (body) {
+      sent = body;
+      return _sample(9);
+    };
+    final day = await LiveFoodSampleSource(
       scripted,
     ).saveSample(session: 'LUNCH', sampleId: 9, dishes: const []);
     expect(scripted.calls, contains('PUT /nutrition/food-samples/9'));
+    expect(day.sessions.single.samples.map((sample) => sample.id), [9, 8]);
+    expect(sent, {
+      'date': _today,
+      'session': 'LUNCH',
+      'dishIds': [3],
+      'note': 'Ghi chú đã lưu',
+      'dishDetails': <Object>[],
+    });
   });
 
   test('recordDisposal_postsDispose', () async {
     final scripted = api([_sample(7, date: '2026-11-24')]);
-    scripted.routes['POST /nutrition/food-samples/7/dispose'] = (_) =>
-        _sample(7, date: '2026-11-24', disposal: 'RECORDED');
-    await LiveFoodSampleSource(scripted).recordDisposal(7);
+    scripted.routes['POST /nutrition/food-samples/7/dispose'] = (body) {
+      expect(body, isEmpty);
+      return _sample(7, date: '2026-11-24', disposal: 'RECORDED');
+    };
+    final day = await LiveFoodSampleSource(scripted).recordDisposal(7);
+    expect(day.toDispose.single.disposalStatus, SampleDisposalStatus.recorded);
+    expect(
+      day.toDispose.single.disposedAt?.toUtc(),
+      DateTime.utc(2026, 11, 25, 5),
+    );
     expect(scripted.calls, contains('POST /nutrition/food-samples/7/dispose'));
   });
 

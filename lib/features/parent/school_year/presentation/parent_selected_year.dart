@@ -162,7 +162,9 @@ class _ParentYearGateState extends State<ParentYearGate> {
 /// Ô chọn năm học: "Năm học 2026–2027"; năm không đang chạy kèm nhãn "Chỉ xem". Không có
 /// [ParentYearScope] (Xem thử ngoài cổng) ⇒ không hiện.
 class ParentYearChip extends StatelessWidget {
-  const ParentYearChip({super.key});
+  const ParentYearChip({super.key, this.compact = false});
+
+  final bool compact;
 
   Future<void> _pick(BuildContext context, ParentYearScope scope) async {
     final picked = await showAppBottomSheet<ChildSchoolYear>(
@@ -216,12 +218,14 @@ class ParentYearChip extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         AppFilterChip(
-          label: 'Năm học ${scope.year.label}',
-          icon: AppIcons.calendar,
+          label: compact
+              ? scope.year.label.replaceAll('–', '-')
+              : 'Năm học ${scope.year.label}',
+          icon: compact ? null : AppIcons.calendar,
           selected: false,
           onSelected: () => _pick(context, scope),
         ),
-        if (scope.year.readOnly)
+        if (!compact && scope.year.readOnly)
           const AppStatusBadge(label: 'Chỉ xem', tone: AppStatusTone.gray),
       ],
     );
