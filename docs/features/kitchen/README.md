@@ -32,12 +32,12 @@ Nguồn chung: card `BE:docs/modules/nutrition.md` · flow `BE:docs/business/flo
 - BE (28/10): bếp không ghi nhận hàng — PHT nhập kho khô và ghi kiểm nhận hàng tươi trên Web (NUT-11, NUT-12, ADR-0009); thiếu nguyên liệu hoặc thiếu/thừa suất báo PHT qua Zalo/điện thoại, hệ thống không ghi (NUT-22).
 - 18/11: xoá màn K05 Nhận nguyên liệu, K06 Báo thiếu (`features/kitchen/ingredient_receipt`) và route `/kitchen/receipts`, `/kitchen/receipts/shortage` (user "làm tiếp cho xong luôn màn bếp").
 
-### Ảnh mẫu bữa — **1 ảnh mỗi điểm trường × ngày × bữa, nối BE (user 25/11)**
+### Ảnh mẫu theo bữa
 - BE: rule NUT-16 (bếp chụp ảnh mẫu mỗi bữa trên App, dùng chung toàn trường, phụ huynh xem trong thực đơn ngày — PAR-01; khung giờ đăng do HT cấu hình, ngoài khung thì chặn), NUT-17 (số bữa theo nhóm tuổi), NUT-21 (ghi sổ lưu mẫu thức ăn mỗi bữa) · PENDING P-26 (mẫu sổ) · ADR-0009
-- User 25/11 (đổi quyết định 17–18/11): ảnh theo **BE hiện có** — 1 ảnh mỗi điểm trường × ngày × bữa, chụp lại thì thay ảnh cũ (có hộp xác nhận "Chụp lại"); bỏ chọn nhóm tuổi. Bữa cần chụp = bữa trong thực đơn đã công bố hoặc sổ báo ăn hôm nay.
-- Màn "Ảnh mẫu bữa ăn" (`/kitchen/photos`, mở từ việc "Ảnh mẫu bữa ăn" trên Trang chủ bếp): tiến độ "N/M bữa đã có ảnh mẫu", mỗi bữa một thẻ (giờ đăng, trạng thái, ảnh, Chụp / Chụp lại). Trạng thái giờ đăng tính theo giờ điện thoại chỉ để hiển thị (user 25/11); BE chặn ngoài giờ, App hiện câu lỗi BE.
+- Bếp chọn **Chụp thêm** trong giờ đăng để lưu nhiều ảnh của cùng một bữa. Mỗi ảnh có giờ đăng riêng. Tiến độ trong ngày đếm số bữa có ảnh. Bữa cần chụp = bữa trong thực đơn đã công bố hoặc sổ báo ăn hôm nay.
+- Màn "Ảnh mẫu bữa ăn" (`/kitchen/photos`) đếm các bữa đã có ảnh trên BE. Khi BE trả 503/8010, app hiện thông báo kho tệp chưa được cấu hình và giữ ảnh để thử gửi lại trong giờ. Nếu BE đã nhận ảnh nhưng lần tải danh sách tiếp theo lỗi, nút Thử lại chỉ tải dữ liệu.
 - Hết giờ mà bữa chưa có ảnh: **chỉ báo đỏ**, không đăng bù (user chốt 18/11; BE chặn ngoài giờ — NUT-16). HT chưa đặt giờ đăng cho bữa: thẻ chìm "Chưa có giờ đăng", nhắc báo Hiệu trưởng đặt trong Cấu hình thời gian. Ngày nghỉ: "Hôm nay trường nghỉ".
-- Giờ đăng (chưa đặt / chưa tới / đang mở / đã hết) và số phút còn lại: BE chỉ trả giờ mở/đóng, App so giờ điện thoại chỉ để hiển thị (user 25/11).
+- Trang chủ bếp dùng giờ Việt Nam hoặc giờ Dev Mode và mốc mở ảnh của từng bữa để nhắc ghi mẫu. Ví dụ lúc 08:00, nếu bữa sáng đã gửi và bữa trưa chưa tới, ảnh báo “Đã gửi ảnh”, sổ báo “Chờ duyệt” hoặc “Đã duyệt” theo bản ghi. Bếp vẫn có thể chủ động ghi sổ sớm.
 - Phụ huynh xem ảnh bữa của điểm trường bé trong Thực đơn tuần — chờ BE API phụ huynh (đề xuất Thắng mục 4).
 - Nối BE (plan `docs/plans/active/2026-11-25-kitchen-api-integration.md`): `GET /nutrition/meal-photos?date`, `POST /nutrition/meal-photos?session=` multipart `file`, `GET /nutrition/meal-photos/{id}/content` (ảnh giữ trong bộ nhớ, không lưu ra máy), `GET /nutrition/meal-photo-windows`.
 - Camera (user duyệt `image_picker` 17/11): nút mở app camera của máy, camera sau, ảnh thu nhỏ cạnh dài 1600 px, JPEG chất lượng 80 (`data/image_picker_camera.dart`). Ảnh vừa chụp hiện ngay trong lưới ảnh của bữa; huỷ chụp thì không đăng; không mở được camera thì báo kiểm tra quyền camera; đăng lỗi thì giữ ảnh (ô viền đỏ "Chưa đăng") và có nút "Đăng lại ảnh" gửi lại đúng ảnh đó (CODING_GUIDE §7.1). Nguồn giả giữ ảnh trong bộ nhớ, mất khi đóng app.
@@ -45,13 +45,13 @@ Nguồn chung: card `BE:docs/modules/nutrition.md` · flow `BE:docs/business/flo
 - Ý cũ 13/10 (PROPOSED, chưa chốt): giáo viên chụp khay khi bếp giao tới lớp; BE NUT-16 chỉ ghi bếp chụp.
 - BE chưa trả tên điểm trường cho bếp ⇒ ẩn nhãn điểm trường ở phiên thật (đề xuất Thắng mục 2).
 
-### Sổ lưu mẫu thức ăn — **màn dữ liệu giả theo BE (18/11)**
-- BE: rule NUT-21 (bếp ghi lưu mẫu mỗi bữa, giữ ít nhất 24 giờ rồi ghi hủy; PHT duyệt cả lưu mẫu và hủy mẫu — quyền `FOOD_SAFETY_APPROVE`) · PENDING P-26 (mẫu sổ của trường) — App chỉ ghi các cột BE có.
-- Endpoint BE đã có, App chưa nối: `GET /nutrition/food-samples?from&to`, `POST` (ghi), `PUT /{id}` (sửa khi RECORDED và chưa ghi hủy — `FoodSample.isEditable`), `POST /{id}/dispose` (ghi hủy, không trước `disposableFrom` = lấy mẫu + 24 giờ). Mỗi món ghi khối lượng / thể tích, dụng cụ chứa, nhiệt độ bảo quản (Mẫu 5, tối đa 50 / 100 / 50 ký tự); giờ lấy mẫu bỏ trống ⇒ BE lấy lúc ghi.
-- Màn "Sổ lưu mẫu" (`/kitchen/samples`, mở từ việc "Sổ lưu mẫu" hoặc "Hủy mẫu" trên Trang chủ bếp; canvas "Sổ lưu mẫu (NUT-21)"): mỗi bữa một thẻ. Chưa ghi ⇒ ô nhập 3 trường cho từng món của thực đơn đã công bố (hiện hết, không thu gọn), dụng cụ chứa và nhiệt độ điền sẵn theo mẫu gần nhất, khối lượng để trống; "Lưu mẫu bữa …", giờ lấy mẫu = lúc bấm lưu. Đã ghi ⇒ nhãn như web "Chờ duyệt lưu mẫu" / "Đã duyệt lưu mẫu", "Lấy mẫu hh:mm · N món", ghi chú từng món; "Sửa lưu mẫu bữa …" khi chưa duyệt (giữ giờ lấy mẫu, có "Hủy sửa"). Bữa chưa tới ⇒ thẻ chìm "Chưa tới bữa". Thực đơn chưa công bố ⇒ báo chưa có món.
-- "Mẫu cần hủy": mẫu ngày trước chưa xong hủy. Đến hạn ⇒ "Đến hạn hủy" + "Ghi hủy mẫu" có hộp xác nhận (ghi rồi không sửa được) ⇒ "Chờ duyệt hủy mẫu"; chưa đủ 24 giờ ⇒ "Chưa tới giờ hủy", không có nút. PHT duyệt hủy xong thì mẫu rời danh sách. Nhãn mẫu, sổ lưu và hủy mẫu (Mẫu 4, Mẫu 5) PHT in trên Web.
-- Lưu lỗi ⇒ giữ chữ đã nhập, báo dưới nút, bấm lưu lại; lưu / hủy sửa xong form thu gọn và màn giữ thẻ bữa đó trong tầm nhìn.
-- Khoảng trống BE: không có cờ "bữa đã tới" và "đã đến hạn hủy" theo giờ máy chủ ⇒ nguồn dữ liệu trả, App không so giờ máy (lớp dữ liệu có thể suy từ giờ đăng ảnh và `disposableFrom` theo giờ máy chủ, hoặc BE thêm cờ).
+### Sổ lưu mẫu thức ăn
+
+- NUT-21 và P-26 đã chốt. Bếp ghi lưu mẫu mỗi bữa và ghi hủy từ mốc đủ 24 giờ. Người có quyền `FOOD_SAFETY_APPROVE` duyệt cả hai bước trên Web.
+- `/kitchen/samples` có các tab Bữa trưa, Bữa xế và Cần hủy. Tab Phụ sáng xuất hiện khi bữa có trong thực đơn công bố hoặc sổ hôm nay. Việc Hủy mẫu trên Trang chủ mở thẳng tab Cần hủy.
+- Danh sách gom theo bữa và mở một món mỗi lần. Dụng cụ chứa và nhiệt độ điền từ mẫu gần nhất. Thanh tiến độ đếm các món đã nhập đủ ba ô. Bản đã ghi có giờ lấy mẫu, giờ đủ 24 giờ và trạng thái duyệt. Nút sửa theo cờ `editable` và gửi đúng ID bản ghi. App dùng trạng thái Chưa ghi cho bữa có món chưa được lưu. BE lưu mẫu chưa quy định giờ mở theo bữa.
+- Dữ liệu lấy từ `GET /nutrition/kitchen/day` và `GET /nutrition/food-samples`. Khi tạo hoặc sửa mẫu, ba trường giới hạn 50 / 100 / 50 ký tự cho khối lượng, dụng cụ và nhiệt độ. Bỏ `sampledAt` để BE ghi giờ tạo và giữ giờ khi sửa. Lỗi lưu giữ nội dung đã nhập. Khi ghi thành công, app nhận bản cập nhật từ chính phản hồi ghi.
+- Tab Cần hủy liệt kê mẫu ngày trước chưa hoàn tất hủy trong phạm vi đang tải. App khóa nút trước `disposableFrom`, dùng giờ thiết bị hoặc giờ Dev Mode khi chạy local để hiển thị. BE quyết định khi nhận `POST /nutrition/food-samples/{id}/dispose`. Sau xác nhận, hiển thị giờ BE ghi và trạng thái chờ duyệt. Hệ thống hiển thị lỗi BE tại thẻ nếu gửi quá sớm hoặc biên bản đã ký.
 
 ### Dị ứng cần cho nấu
 - Quy tắc BE gồm HLT-06 (phụ huynh khai dị ứng khi nhập học), AUTH-05 và NUT-23. Mức nhẹ/nặng dùng để tham khảo trong hồ sơ.
