@@ -1,10 +1,13 @@
 import 'dart:convert';
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_appauth/flutter_appauth.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
+
 import 'browser_platform.dart';
+import 'mobile_auth_gateway.dart';
 import 'mobile_api.dart';
 import 'mobile_config.dart';
 import 'web_oidc_auth.dart';
@@ -19,6 +22,7 @@ class MobileSession extends ChangeNotifier implements MobileCredentials {
   MobileSession({
     FlutterAppAuth? auth,
     FlutterSecureStorage? storage,
+    MobileAuthGateway? gateway,
     WebOidcAuth? webAuth,
     bool? useWebAuth,
     http.Client? client,
@@ -29,19 +33,22 @@ class MobileSession extends ChangeNotifier implements MobileCredentials {
        _useWebAuth = useWebAuth ?? kIsWeb,
        _webAuth =
            webAuth ?? (kIsWeb ? WebOidcAuth(createBrowserPlatform()) : null),
-       _client = client ?? http.Client();
+       _client = client ?? http.Client(),
+       _gateway = gateway ?? HttpMobileAuthGateway(apiBaseUrl);
 
   final FlutterAppAuth _auth;
   final FlutterSecureStorage _storage;
   final bool _useWebAuth;
   final WebOidcAuth? _webAuth;
   final http.Client _client;
+  final MobileAuthGateway _gateway;
   final String apiBaseUrl;
   final String issuer;
   String? _access;
   String? _refresh;
   DateTime? _expires;
   Future<String>? _refreshing;
+  bool _gatewayMode = false;
   Map<String, dynamic>? account;
   int _generation = 0;
   @override
@@ -90,6 +97,8 @@ class MobileSession extends ChangeNotifier implements MobileCredentials {
       throw StateError('Phiên đăng nhập không đầy đủ.');
     }
     await _storage.write(key: 'auth.refresh', value: _refresh);
+    _gatewayMode = false;
+    await _storage.delete(key: 'auth.gateway.refresh');
     try {
       // App không buộc cập nhật ảnh chân dung khi đăng nhập (user chốt 13/11) ⇒ bỏ qua `profileUpdateRequired`
       account = await _accountRequest(_access!);
@@ -106,6 +115,38 @@ class MobileSession extends ChangeNotifier implements MobileCredentials {
     }
   }
 
+  /// Form Android gửi thông tin đăng nhập tới gateway BE; PWA giữ PKCE riêng.
+  Future<void> signInWithPassword(String identifier, String password) async {
+    if (_useWebAuth) throw StateError('PWA dùng đăng nhập PKCE.');
+    if (apiBaseUrl.isEmpty) {
+      throw StateError('Chưa cấu hình địa chỉ API cho App.');
+    }
+    loginNotice = null;
+    final generation = ++_generation;
+    final tokens = await _gateway.login(identifier, password);
+    if (generation != _generation) {
+      await _gateway.logout(tokens.refreshToken);
+      throw StateError('Phiên đăng nhập đã thay đổi.');
+    }
+    _gatewayMode = true;
+    _access = tokens.accessToken;
+    _refresh = tokens.refreshToken;
+    _expires = tokens.expiresAt;
+    await _storage.write(key: 'auth.gateway.refresh', value: _refresh);
+    await _storage.delete(key: 'auth.refresh');
+    try {
+      account = await _accountRequest(_access!);
+      expired = false;
+      notifyListeners();
+    } catch (error) {
+      await signOut();
+      rethrow;
+    }
+  }
+
+  Future<void> setupPassword(String changeToken, String password) =>
+      _gateway.setupPassword(changeToken, password);
+
   @override
   Future<String> accessToken({bool force = false}) async {
     if (!force &&
@@ -114,9 +155,36 @@ class MobileSession extends ChangeNotifier implements MobileCredentials {
         _expires!.isAfter(DateTime.now().add(const Duration(seconds: 30)))) {
       return _access!;
     }
-    _refresh ??= await _storage.read(key: 'auth.refresh');
+    _refresh ??= await _storage.read(
+      key: _gatewayMode ? 'auth.gateway.refresh' : 'auth.refresh',
+    );
     if (_refresh == null) throw StateError('Phiên đăng nhập đã hết hạn.');
-    return _refreshing ??= _renew().whenComplete(() => _refreshing = null);
+    return _refreshing ??= (_gatewayMode ? _renewGateway() : _renew())
+        .whenComplete(() => _refreshing = null);
+  }
+
+  Future<String> _renewGateway() async {
+    final generation = _generation;
+    final refresh = _refresh!;
+    GatewayTokens tokens;
+    try {
+      tokens = await _gateway.refresh(refresh);
+    } on GatewayAuthException catch (error) {
+      if (error.status == 401 && generation == _generation) {
+        expired = true;
+        await clear();
+      }
+      rethrow;
+    }
+    if (generation != _generation) {
+      await _gateway.logout(tokens.refreshToken);
+      throw StateError('Phiên đăng nhập đã thay đổi.');
+    }
+    _access = tokens.accessToken;
+    _refresh = tokens.refreshToken;
+    _expires = tokens.expiresAt;
+    await _storage.write(key: 'auth.gateway.refresh', value: _refresh);
+    return _access!;
   }
 
   Future<String> _renew() async {
@@ -176,7 +244,7 @@ class MobileSession extends ChangeNotifier implements MobileCredentials {
   }
 
   Future<void> restore() async {
-    if (apiBaseUrl.isEmpty || issuer.isEmpty) {
+    if (apiBaseUrl.isEmpty || (_useWebAuth && issuer.isEmpty)) {
       return;
     }
     if (_useWebAuth) {
@@ -210,7 +278,16 @@ class MobileSession extends ChangeNotifier implements MobileCredentials {
         return;
       }
     }
-    if (await _storage.read(key: 'auth.refresh') == null) return;
+    final gatewayRefresh = _useWebAuth
+        ? null
+        : await _storage.read(key: 'auth.gateway.refresh');
+    _gatewayMode = gatewayRefresh != null;
+    if (_gatewayMode) {
+      _refresh = gatewayRefresh;
+    } else if (issuer.isEmpty ||
+        await _storage.read(key: 'auth.refresh') == null) {
+      return;
+    }
     try {
       final token = await accessToken();
       account = await _accountRequest(token);
@@ -248,12 +325,27 @@ class MobileSession extends ChangeNotifier implements MobileCredentials {
     _expires = null;
     account = null;
     await _storage.delete(key: 'auth.refresh');
+    await _storage.delete(key: 'auth.gateway.refresh');
+    _gatewayMode = false;
     notifyListeners();
   }
 
   Future<void> signOut() async {
     expired = false;
     loginNotice = null;
+    if (_gatewayMode) {
+      final refresh =
+          _refresh ?? await _storage.read(key: 'auth.gateway.refresh');
+      if (refresh != null) {
+        try {
+          await _gateway.logout(refresh);
+        } catch (_) {
+          // Ngoại tuyến vẫn xóa phiên cục bộ trên máy dùng chung.
+        }
+      }
+      await clear();
+      return;
+    }
     final refresh = _refresh ?? await _storage.read(key: 'auth.refresh');
     if (refresh != null && issuer.isNotEmpty) {
       try {

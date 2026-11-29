@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_appauth/flutter_appauth.dart';
 
 import 'package:carenest_app/core/constants/colors.dart';
 import 'package:carenest_app/core/constants/sizes.dart';
@@ -13,8 +12,8 @@ import 'package:carenest_app/core/widgets/app_text_field.dart';
 import 'package:carenest_app/features/auth/data/activation_api.dart';
 import 'package:carenest_app/features/auth/presentation/widgets/school_contact.dart';
 
-/// Kích hoạt tài khoản phụ huynh bằng mã SMS (BE AUTH-18, ADR-0026): đặt mật khẩu rồi đăng nhập Keycloak
-/// với tên đăng nhập BE trả. Kiểm ở App chỉ hỗ trợ nhập; BE kiểm lại mã và mật khẩu.
+/// Kích hoạt tài khoản phụ huynh bằng mã SMS (BE AUTH-18, ADR-0026), rồi về form đăng nhập App.
+/// Kiểm ở App chỉ hỗ trợ nhập; BE kiểm lại mã và mật khẩu.
 class ActivationScreen extends StatefulWidget {
   const ActivationScreen({
     super.key,
@@ -27,7 +26,7 @@ class ActivationScreen extends StatefulWidget {
 
   final ActivationGateway api;
 
-  /// Mở trang Keycloak có sẵn tên đăng nhập BE trả.
+  /// Về form đăng nhập App với tên đăng nhập BE trả.
   final Future<void> Function(String username) signInAs;
 
   @override
@@ -118,7 +117,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
   }
 
   Future<void> _signIn(String username) async {
-    // Trang Keycloak đang mở ⇒ bỏ lượt bấm thêm (AppAuth Android từ chối 2 lượt cùng lúc)
+    // Chặn bấm trùng khi đang chuyển về form đăng nhập.
     if (_signingIn) return;
     setState(() {
       _signingIn = true;
@@ -126,13 +125,10 @@ class _ActivationScreenState extends State<ActivationScreen> {
     });
     try {
       await widget.signInAs(username);
-    } on FlutterAppAuthUserCancelledException {
-      // Người dùng tự đóng trang Keycloak ⇒ không báo lỗi
     } catch (_) {
       if (mounted) {
         setState(
-          () => _signInError =
-              'Chưa mở được trang đăng nhập. Kiểm tra mạng rồi bấm Đăng nhập.',
+          () => _signInError = 'Chưa mở được form đăng nhập. Vui lòng thử lại.',
         );
       }
     } finally {
@@ -196,7 +192,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
           const SizedBox(height: AppSpacing.space4),
           AppButton(
             label: 'Đăng nhập',
-            loadingLabel: 'Đang mở trang đăng nhập...',
+            loadingLabel: 'Đang mở đăng nhập...',
             isLoading: signingIn,
             expand: true,
             onPressed: () => _signIn(username),

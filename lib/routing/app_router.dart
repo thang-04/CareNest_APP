@@ -154,6 +154,8 @@ GoRouter buildAppRouter({
   MobileSession? session,
   MobileApi? api,
   Future<void> Function()? signIn,
+  Future<void> Function(String identifier, String password)? signInWithPassword,
+  Future<void> Function(String changeToken, String password)? setupPassword,
   Future<void> Function()? signOut,
   Future<void> Function(String username)? signInAs,
   LastModeStore? modeStore,
@@ -163,10 +165,10 @@ GoRouter buildAppRouter({
   final configured =
       session != null &&
       session.apiBaseUrl.isNotEmpty &&
-      session.issuer.isNotEmpty;
+      (signInWithPassword != null || session.issuer.isNotEmpty);
   if (session != null &&
       api != null &&
-      signIn != null &&
+      (signIn != null || signInWithPassword != null) &&
       signOut != null &&
       (!enablePreview || configured)) {
     return _buildLiveRouter(
@@ -174,8 +176,10 @@ GoRouter buildAppRouter({
       session: session,
       api: api,
       signIn: signIn,
+      signInWithPassword: signInWithPassword, // carenest:allow-secret — callback
+      setupPassword: setupPassword, // carenest:allow-secret — callback
       signOut: signOut,
-      signInAs: signInAs ?? (_) => signIn(),
+      signInAs: signInAs ?? (_) => signIn == null ? Future.value() : signIn(),
       modeStore:
           modeStore ??
           LastModeStore(const FlutterSecureStore(), env: Env.appEnv),
@@ -961,7 +965,11 @@ GoRouter _buildLiveRouter(
   GlobalKey<NavigatorState> rootKey, {
   required MobileSession session,
   required MobileApi api,
-  required Future<void> Function() signIn,
+  required Future<void> Function()? signIn,
+  required Future<void> Function(String identifier, String password)?
+  signInWithPassword,
+  required Future<void> Function(String changeToken, String password)?
+  setupPassword,
   required Future<void> Function() signOut,
   required Future<void> Function(String username) signInAs,
   required LastModeStore modeStore,
@@ -1002,6 +1010,9 @@ GoRouter _buildLiveRouter(
         path: RoutePaths.login,
         builder: (context, state) => LiveLoginScreen(
           signIn: signIn,
+          signInWithPassword: signInWithPassword, // carenest:allow-secret — callback
+          setupPassword: setupPassword, // carenest:allow-secret — callback
+          initialIdentifier: state.uri.queryParameters['identifier'],
           onActivate: () => context.push(RoutePaths.activate),
           notice:
               session.loginNotice ??

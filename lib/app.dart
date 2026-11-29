@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 
@@ -29,8 +30,12 @@ class _CareNestAppState extends State<CareNestApp> {
     session: _session,
     api: _api,
     signIn: _signIn,
+    signInWithPassword: kIsWeb ? null : _signInWithPassword,
+    setupPassword: kIsWeb ? null : _session.setupPassword,
     signOut: _signOut,
-    signInAs: (username) => _signIn(loginHint: username),
+    signInAs: kIsWeb
+        ? (username) => _signIn(loginHint: username)
+        : _returnToLogin,
   );
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
   final Set<PushIssue> _shownPushIssues = {};
@@ -52,8 +57,7 @@ class _CareNestAppState extends State<CareNestApp> {
   void _showPushIssue(PushIssue issue) {
     if (!_shownPushIssues.add(issue)) return;
     final message = switch (issue) {
-      PushIssue.unavailable =>
-        'Chưa bật được thông báo đẩy trên bản này. Thông báo trong App vẫn dùng được.',
+      PushIssue.unavailable => 'Chưa bật được thông báo đẩy trên bản này. Thông báo trong App vẫn dùng được.',
       PushIssue.permissionDenied =>
         'Bạn đang tắt quyền thông báo. Hãy bật lại trong Cài đặt điện thoại.',
       PushIssue.tokenUnavailable || PushIssue.registrationFailed =>
@@ -92,6 +96,19 @@ class _CareNestAppState extends State<CareNestApp> {
     } catch (_) {
       /* Không chặn đọc thông báo trong App. */
     }
+  }
+
+  Future<void> _signInWithPassword(String identifier, String password) async {
+    await _session.signInWithPassword(identifier, password);
+    try {
+      await _push.startSession();
+    } catch (_) {
+      /* Không chặn đọc thông báo trong App. */
+    }
+  }
+
+  Future<void> _returnToLogin(String username) async {
+    _router.go('/login?identifier=${Uri.encodeComponent(username)}');
   }
 
   Future<void> _signOut() async {
