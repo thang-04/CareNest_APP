@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'mobile_config.dart';
+import 'mobile_dev_clock.dart';
 import 'mobile_session.dart';
 
 class ApiFailure implements Exception {
@@ -14,9 +15,14 @@ class ApiFailure implements Exception {
 }
 
 class MobileApi {
-  MobileApi(this.session, {this.baseUrl = MobileConfig.apiBaseUrl});
+  MobileApi(
+    this.session, {
+    this.baseUrl = MobileConfig.apiBaseUrl,
+    this.devClock,
+  });
   final MobileCredentials session;
   final String baseUrl;
+  final MobileDevClock? devClock;
 
   Future<Object?> json(String method, String path, {Object? body}) async {
     final bytes = await _request(method, path, body: body);
@@ -74,6 +80,10 @@ class MobileApi {
   }) async {
     final owner = session.userId;
     final generation = session.generation;
+    final uri = Uri.parse('$baseUrl$path');
+    final simulated = auth && MobileDevClock.supports(uri)
+        ? devClock?.requestTime
+        : null;
     if (auth && owner == null) {
       throw ApiFailure(401, 'Bạn cần đăng nhập.');
     }
@@ -86,10 +96,10 @@ class MobileApi {
       }
       final client = HttpClient();
       try {
-        final request = await client.openUrl(
-          method,
-          Uri.parse('$baseUrl$path'),
-        );
+        final request = await client.openUrl(method, uri);
+        if (simulated != null) {
+          request.headers.set(MobileDevClock.headerName, simulated);
+        }
         if (token != null) {
           request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
         }

@@ -272,6 +272,14 @@ void main() {
       location: RoutePaths.withChild(RoutePaths.parentHealthBook, '5'),
     );
     expect(
+      api.calls.any(
+        (path) => path.startsWith('GET /children/5/daily-health/parent?'),
+      ),
+      isTrue,
+    );
+    await tester.tap(find.text('Kỳ cân đo'));
+    await tester.pumpAndSettle();
+    expect(
       api.calls,
       contains('GET /children/5/health/published?schoolYearId=3'),
     );
@@ -394,8 +402,8 @@ void main() {
       api: api,
       location: '${RoutePaths.parentNotifications}/7',
     );
-    expect(find.text('Xem sổ sức khỏe'), findsOneWidget);
-    await tester.tap(find.text('Xem sổ sức khỏe'));
+    expect(find.text('Xem sức khỏe'), findsOneWidget);
+    await tester.tap(find.text('Xem sức khỏe'));
     await tester.pumpAndSettle();
     expect(
       api.calls,

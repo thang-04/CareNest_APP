@@ -1,5 +1,6 @@
 import 'package:carenest_app/core/constants/sizes.dart';
 import 'package:carenest_app/core/integration/load_failure.dart';
+import 'package:carenest_app/core/integration/mobile_dev_clock.dart';
 import 'package:carenest_app/core/widgets/app_skeleton.dart';
 import 'package:carenest_app/core/widgets/app_state_view.dart';
 import 'package:carenest_app/features/parent/evaluation/domain/evaluation.dart';
@@ -26,10 +27,12 @@ class ParentSources {
     this.healthBook,
     this.menu,
     this.schoolYears,
+    this.devClock,
   });
 
   /// Phiên thật: màn chưa có API ở BE hiện "Sắp có", không hiện dữ liệu giả (user 25/11, Q1).
   final bool live;
+  final MobileDevClock? devClock;
   final ParentHomeSource? home;
   final LeaveNoticeSource? leave;
   final MyChildSource? myChild;
@@ -46,7 +49,7 @@ class ParentSources {
   /// Ngày mở lịch tháng (Điểm danh, Thực đơn): phiên thật = hôm nay; Xem thử = ngày của dữ liệu giả.
   DateTime get today {
     if (!live) return FakeParentHomeSource.today;
-    final now = DateTime.now();
+    final now = devClock?.businessNow() ?? DateTime.now();
     return DateTime(now.year, now.month, now.day);
   }
 }

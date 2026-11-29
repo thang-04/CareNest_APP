@@ -5,7 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'package:carenest_app/core/theme/app_theme.dart';
 import 'package:carenest_app/routing/app_router.dart';
 import 'package:carenest_app/core/integration/mobile_api.dart';
+import 'package:carenest_app/core/integration/mobile_config.dart';
+import 'package:carenest_app/core/integration/mobile_dev_clock.dart';
 import 'package:carenest_app/core/integration/mobile_session.dart';
+import 'package:carenest_app/core/widgets/mobile_dev_clock_control.dart';
 import 'package:carenest_app/features/shared/notifications/data/push_coordinator.dart';
 
 class CareNestApp extends StatefulWidget {
@@ -18,7 +21,10 @@ class CareNestApp extends StatefulWidget {
 class _CareNestAppState extends State<CareNestApp> {
   // Giữ một router suốt vòng đời app, không tạo lại mỗi lần build
   late final MobileSession _session = MobileSession();
-  late final MobileApi _api = MobileApi(_session);
+  final _devClock = MobileDevClock();
+  late final MobileApi _api = MobileApi(_session, devClock: _devClock);
+  late final _devControlUpdates = Listenable.merge([_session, _devClock]);
+  bool _devClockDialogOpen = false;
   late final GoRouter _router = buildAppRouter(
     session: _session,
     api: _api,
@@ -71,7 +77,6 @@ class _CareNestAppState extends State<CareNestApp> {
     await _push.initialize();
     await _session.restore();
     if (_session.signedIn) {
-      _router.go('/live/notifications');
       try {
         await _push.startSession();
       } catch (_) {
@@ -82,7 +87,6 @@ class _CareNestAppState extends State<CareNestApp> {
 
   Future<void> _signIn({String? loginHint}) async {
     await _session.signIn(loginHint: loginHint);
-    _router.go('/live/notifications');
     try {
       await _push.startSession();
     } catch (_) {
@@ -94,6 +98,7 @@ class _CareNestAppState extends State<CareNestApp> {
     final removed = await _push.stopSession();
     await _session.signOut();
     _router.go('/login');
+    _devClock.reset();
     if (!removed && mounted) {
       _messengerKey.currentState?.showSnackBar(
         const SnackBar(
@@ -105,11 +110,23 @@ class _CareNestAppState extends State<CareNestApp> {
     }
   }
 
+  Future<void> _openDevClock() async {
+    final overlay = _router.routerDelegate.navigatorKey.currentState?.overlay;
+    if (overlay == null || _devClockDialogOpen) return;
+    setState(() => _devClockDialogOpen = true);
+    try {
+      await showMobileDevClock(overlay.context, _devClock);
+    } finally {
+      if (mounted) setState(() => _devClockDialogOpen = false);
+    }
+  }
+
   @override
   void dispose() {
     _push.dispose();
     _session.dispose();
     _router.dispose();
+    _devClock.dispose();
     super.dispose();
   }
 
@@ -125,6 +142,33 @@ class _CareNestAppState extends State<CareNestApp> {
       supportedLocales: const [Locale('vi')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: _router,
+      builder: MobileDevClock.supports(Uri.parse(MobileConfig.apiBaseUrl))
+          ? (context, child) => ListenableBuilder(
+              listenable: _devControlUpdates,
+              child: child,
+              builder: (context, child) => Stack(
+                fit: StackFit.expand,
+                children: [
+                  ?child,
+                  if (_session.signedIn && !_devClockDialogOpen)
+                    SafeArea(
+                      child: Align(
+                        alignment: Alignment.bottomRight,
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 12, bottom: 78),
+                          child: FilledButton.tonal(
+                            onPressed: _openDevClock,
+                            child: Text(
+                              _devClock.active ? 'DEV · Giả lập' : 'DEV',
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            )
+          : null,
     );
   }
 }

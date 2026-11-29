@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:carenest_app/core/integration/mobile_api.dart';
+import 'package:carenest_app/core/integration/mobile_dev_clock.dart';
 import 'package:carenest_app/core/integration/mobile_session.dart';
 
 class _Credentials implements MobileCredentials {
@@ -72,6 +73,31 @@ void main() {
     expect(body, contains(latin1.decode([1, 2, 3])));
     expect(data, {'photoUploaded': true});
   });
+
+  test(
+    'simulated Vietnamese time is sent only on authenticated local requests',
+    () async {
+      var realNow = DateTime.utc(2026, 11, 28, 13);
+      final clock = MobileDevClock(realNow: () => realNow);
+      addTearDown(clock.dispose);
+      api = MobileApi(credentials, baseUrl: api.baseUrl, devClock: clock);
+      final received = <String?>[];
+      server.listen((request) async {
+        received.add(request.headers.value(MobileDevClock.headerName));
+        request.response.write(jsonEncode({'data': null}));
+        await request.response.close();
+      });
+
+      clock.simulate(DateTime(2026, 11, 30), hour: 8, minute: 15);
+      realNow = realNow.add(const Duration(minutes: 1));
+      await api.json('GET', '/children/5/attendance/today');
+      await api.publicJson('GET', '/public');
+      clock.reset();
+      await api.json('GET', '/children/5/attendance/today');
+
+      expect(received, ['2026-11-30T01:16:00.000Z', null, null]);
+    },
+  );
 
   test('multipart_401_refreshesOnceAndResendsFile', () async {
     final bodies = <int>[];

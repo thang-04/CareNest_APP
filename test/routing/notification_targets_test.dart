@@ -20,7 +20,12 @@ void main() {
     for (final MapEntry(key: type, value: path) in cases.entries) {
       final target = parentNotificationTarget(type, '5');
       expect(target, isNotNull, reason: type);
-      expect(target!.path, RoutePaths.withChild(path, '5'), reason: type);
+      final uri = Uri.parse(target!.path);
+      expect(uri.path, path, reason: type);
+      expect(uri.queryParameters, {
+        'child': '5',
+        if (path == RoutePaths.parentHealthBook) 'tab': 'rounds',
+      }, reason: type);
       expect(target.label, isNotEmpty, reason: type);
     }
   });
