@@ -88,20 +88,36 @@ class _EvaluationDayTabState extends State<EvaluationDayTab> {
             title: 'Chưa có đánh giá ngày $dayLabel',
             message: 'Đánh giá sẽ hiện ở đây sau khi cô lưu.',
           ),
-          DayStatus.evaluated => _DayDetail(day: day),
+          DayStatus.evaluated => _DayDetail(key: ValueKey(day.date), day: day),
         },
       ],
     );
   }
 }
 
-class _DayDetail extends StatelessWidget {
-  const _DayDetail({required this.day});
+enum _LearningGoalGroup { notMet, met }
+
+class _DayDetail extends StatefulWidget {
+  const _DayDetail({super.key, required this.day});
 
   final DayEvaluation day;
 
   @override
+  State<_DayDetail> createState() => _DayDetailState();
+}
+
+class _DayDetailState extends State<_DayDetail> {
+  _LearningGoalGroup? _openGroup;
+
+  void _toggleGroup(_LearningGoalGroup group) {
+    setState(() {
+      _openGroup = _openGroup == group ? null : group;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final day = widget.day;
     final textTheme = Theme.of(context).textTheme;
     final emotion = day.emotion;
     final nap = day.nap;
@@ -186,22 +202,24 @@ class _DayDetail extends StatelessWidget {
                     ),
                   ),
                 ],
-                if (notMet.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.space4),
+                if (day.goals.isNotEmpty)
+                  const SizedBox(height: AppSpacing.space2),
+                if (notMet.isNotEmpty)
                   GoalGroup(
                     met: false,
                     goals: notMet,
                     describe: (goal) => goal.activity,
+                    expanded: _openGroup == _LearningGoalGroup.notMet,
+                    onToggle: () => _toggleGroup(_LearningGoalGroup.notMet),
                   ),
-                ],
-                if (met.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.space4),
+                if (met.isNotEmpty)
                   GoalGroup(
                     met: true,
                     goals: met,
                     describe: (goal) => goal.activity,
+                    expanded: _openGroup == _LearningGoalGroup.met,
+                    onToggle: () => _toggleGroup(_LearningGoalGroup.met),
                   ),
-                ],
               ],
             ),
           ),

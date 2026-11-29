@@ -777,7 +777,9 @@ List<GoRoute> _teacherRoutes(TeacherSources teacher) {
       builder: (context, state) => gated(
         (classId, classes) => ActivityScheduleScreen(
           initialDay: teacher.live
-              ? DateTime.now()
+              ? (teacher.schedule is LiveActivityScheduleSource
+                    ? (teacher.schedule as LiveActivityScheduleSource).today
+                    : DateTime.now())
               : FakeParentHomeSource.today,
           classId: classId,
           source: teacher.schedule ?? const FakeActivityScheduleSource(),

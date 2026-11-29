@@ -1,3 +1,4 @@
+import 'package:carenest_app/core/integration/api_dates.dart';
 import 'package:flutter/material.dart';
 
 import 'package:carenest_app/core/constants/app_icons.dart';
@@ -5,7 +6,7 @@ import 'package:carenest_app/core/constants/colors.dart';
 import 'package:carenest_app/core/constants/sizes.dart';
 import 'package:carenest_app/core/utils/date_labels.dart';
 import 'package:carenest_app/core/widgets/app_card.dart';
-import 'package:carenest_app/core/widgets/app_day_strip.dart';
+import 'package:carenest_app/core/widgets/activity_week_filter.dart';
 import 'package:carenest_app/core/widgets/app_list_row.dart';
 import 'package:carenest_app/core/widgets/app_skeleton.dart';
 import 'package:carenest_app/core/widgets/app_state_view.dart';
@@ -31,10 +32,18 @@ class ActivityScheduleScreen extends StatefulWidget {
 }
 
 class _ActivityScheduleScreenState extends State<ActivityScheduleScreen> {
-  late final Future<WeekSchedule> _week = widget.source.loadWeek(
-    widget.classId,
-  );
-  late DateTime _selected = widget.initialDay;
+  late DateTime _selected = mondayOf(
+    widget.initialDay,
+  ).add(Duration(days: widget.initialDay.weekday.clamp(1, 5) - 1));
+  Future<WeekSchedule> _load() =>
+      widget.source.loadWeek(widget.classId, weekOf: mondayOf(_selected));
+  late Future<WeekSchedule> _week = _load();
+  void _open(DateTime day) => setState(() {
+    final changed = mondayOf(day) != mondayOf(_selected);
+    _selected = day;
+    _expandedEntryKey = null;
+    if (changed) _week = _load();
+  });
   String? _expandedEntryKey;
 
   void _toggleEntry(DateTime day, int index) {
@@ -48,99 +57,62 @@ class _ActivityScheduleScreenState extends State<ActivityScheduleScreen> {
     return FutureBuilder<WeekSchedule>(
       future: _week,
       builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return Scaffold(
-            appBar: AppBar(title: const Text('Hoạt động dạy học')),
-            body: const AppErrorState(
-              title: 'Chưa tải được hoạt động',
-              message: 'Kiểm tra kết nối mạng rồi thử lại.',
-            ),
-          );
-        }
         final week = snapshot.data;
-        final weekEnd = week?.weekStart.add(const Duration(days: 4));
-        final selected = week == null
-            ? _selected
-            : _selected.isBefore(week.weekStart)
-            ? week.weekStart
-            : _selected.isAfter(weekEnd!)
-            ? weekEnd
-            : _selected;
+        final selected = _selected;
         return Scaffold(
           appBar: AppBar(title: const Text('Hoạt động dạy học')),
-          body: week == null
-              ? const Padding(
-                  padding: EdgeInsets.all(AppSpacing.pagePadding),
-                  child: AppSkeletonList(rows: 5),
+          body: ListView(
+            padding: const EdgeInsets.all(AppSpacing.pagePadding),
+            children: [
+              ActivityWeekFilter(
+                selected: selected,
+                onChanged: _open,
+                label: week?.theme ?? 'Hoạt động tuần',
+              ),
+              const SizedBox(height: AppSpacing.space4),
+              if (snapshot.connectionState == ConnectionState.waiting)
+                const AppSkeletonList(rows: 5)
+              else if (snapshot.hasError)
+                AppErrorState(
+                  title: 'Chưa tải được hoạt động',
+                  message: 'Kiểm tra kết nối mạng rồi thử lại.',
+                  onRetry: () => setState(() => _week = _load()),
                 )
-              : ListView(
-                  padding: const EdgeInsets.all(AppSpacing.pagePadding),
-                  children: [
-                    AppDayStrip(
-                      days: [
-                        for (var i = 0; i < 5; i++)
-                          week.weekStart.add(Duration(days: i)),
-                      ],
-                      selected: selected,
-                      onChanged: (value) => setState(() {
-                        _selected = value;
-                        _expandedEntryKey = null;
-                      }),
-                    ),
-                    const SizedBox(height: AppSpacing.space3),
-                    AppCard(
-                      dense: true,
-                      child: Row(
-                        children: [
-                          const Icon(
-                            AppIcons.review,
-                            size: AppSizes.iconTile,
-                            color: AppColors.primary,
-                          ),
-                          const SizedBox(width: AppSpacing.space3),
-                          Expanded(
-                            child: Text(
-                              '${week.theme} · ${week.weekStart.day}–${DateLabels.dayMonth(weekEnd!)}',
-                              style: textTheme.titleSmall,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.space4),
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        DateUtils.isSameDay(selected, widget.initialDay)
-                            ? 'Hoạt động dạy học hôm nay'
-                            : 'Hoạt động ngày ${DateLabels.dayMonth(selected)}',
-                        style: textTheme.titleMedium,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.space3),
-                    if (week.days[selected.weekday] case final entries?)
-                      AppCard(
-                        flush: true,
-                        child: AppDividedColumn(
-                          children: [
-                            for (final (index, entry) in entries.indexed)
-                              _ActivityEntry(
-                                entry: entry,
-                                expanded:
-                                    _expandedEntryKey ==
-                                    '${selected.toIso8601String()}-$index',
-                                onTap: () => _toggleEntry(selected, index),
-                              ),
-                          ],
-                        ),
-                      )
-                    else
-                      const AppEmptyState(
-                        title: 'Chưa có lịch',
-                        message: 'Ngày này chưa có hoạt động.',
-                      ),
-                  ],
+              else if (week != null) ...[
+                Semantics(
+                  header: true,
+                  child: Text(
+                    DateUtils.isSameDay(selected, widget.initialDay)
+                        ? 'Hoạt động dạy học hôm nay'
+                        : 'Hoạt động ngày ${DateLabels.dayMonth(selected)}',
+                    style: textTheme.titleMedium,
+                  ),
                 ),
+                const SizedBox(height: AppSpacing.space3),
+                if (week.days[selected.weekday] case final entries?)
+                  AppCard(
+                    flush: true,
+                    child: AppDividedColumn(
+                      children: [
+                        for (final (index, entry) in entries.indexed)
+                          _ActivityEntry(
+                            entry: entry,
+                            expanded:
+                                _expandedEntryKey ==
+                                '${selected.toIso8601String()}-$index',
+                            onTap: () => _toggleEntry(selected, index),
+                          ),
+                      ],
+                    ),
+                  )
+                else
+                  const AppEmptyState(
+                    title: 'Chưa có lịch',
+                    message: 'Ngày này chưa có hoạt động.',
+                  ),
+              ],
+            ],
+          ),
         );
       },
     );

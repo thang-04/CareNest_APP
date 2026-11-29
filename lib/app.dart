@@ -142,33 +142,38 @@ class _CareNestAppState extends State<CareNestApp> {
       supportedLocales: const [Locale('vi')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: _router,
-      builder: MobileDevClock.supports(Uri.parse(MobileConfig.apiBaseUrl))
-          ? (context, child) => ListenableBuilder(
-              listenable: _devControlUpdates,
-              child: child,
-              builder: (context, child) => Stack(
-                fit: StackFit.expand,
-                children: [
-                  ?child,
-                  if (_session.signedIn && !_devClockDialogOpen)
-                    SafeArea(
-                      child: Align(
-                        alignment: Alignment.bottomRight,
-                        child: Padding(
-                          padding: const EdgeInsets.only(right: 12, bottom: 78),
-                          child: FilledButton.tonal(
-                            onPressed: _openDevClock,
-                            child: Text(
-                              _devClock.active ? 'DEV · Giả lập' : 'DEV',
-                            ),
-                          ),
-                        ),
+      builder: (context, child) {
+        final content = ColoredBox(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          child: SafeArea(top: false, left: false, right: false, child: child!),
+        );
+        if (!MobileDevClock.supports(Uri.parse(MobileConfig.apiBaseUrl))) {
+          return content;
+        }
+        return ListenableBuilder(
+          listenable: _devControlUpdates,
+          child: content,
+          builder: (context, child) => Stack(
+            fit: StackFit.expand,
+            children: [
+              ?child,
+              if (_session.signedIn && !_devClockDialogOpen)
+                SafeArea(
+                  child: Align(
+                    alignment: Alignment.bottomRight,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 12, bottom: 78),
+                      child: FilledButton.tonal(
+                        onPressed: _openDevClock,
+                        child: Text(_devClock.active ? 'DEV · Giả lập' : 'DEV'),
                       ),
                     ),
-                ],
-              ),
-            )
-          : null,
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

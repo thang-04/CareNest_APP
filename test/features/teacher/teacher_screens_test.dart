@@ -327,6 +327,12 @@ void main() {
     await tester.tap(find.text('T3'));
     await tester.pumpAndSettle();
     expect(find.text('Hoạt động học: Âm nhạc'), findsOneWidget);
+    await tester.tap(find.byTooltip('Tuần sau'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chưa có lịch'), findsOneWidget);
+    await tester.tap(find.byTooltip('Tuần trước'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hoạt động học: Tạo hình'), findsOneWidget);
   });
 
   for (final (name, screen, scaffold) in <(String, Widget, bool)>[

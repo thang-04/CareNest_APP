@@ -10,9 +10,10 @@ class LiveActivityScheduleSource implements ActivityScheduleSource {
   final MobileApi _api;
   final DateTime Function() _clock;
 
+  DateTime get today => _api.devClock?.businessNow() ?? _clock();
   @override
-  Future<WeekSchedule> loadWeek(String classId) async {
-    final now = _clock();
+  Future<WeekSchedule> loadWeek(String classId, {DateTime? weekOf}) async {
+    final now = weekOf ?? today;
     final monday = DateTime(
       now.year,
       now.month,

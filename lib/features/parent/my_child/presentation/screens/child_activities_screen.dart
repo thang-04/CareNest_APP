@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 
 import 'package:carenest_app/core/constants/app_icons.dart';
-import 'package:carenest_app/core/constants/colors.dart';
+
 import 'package:carenest_app/core/constants/sizes.dart';
 import 'package:carenest_app/core/integration/api_dates.dart';
 import 'package:carenest_app/core/integration/load_failure.dart';
 import 'package:carenest_app/core/utils/date_labels.dart';
 import 'package:carenest_app/core/widgets/app_card.dart';
-import 'package:carenest_app/core/widgets/app_day_strip.dart';
+import 'package:carenest_app/core/widgets/activity_week_filter.dart';
 import 'package:carenest_app/core/widgets/app_skeleton.dart';
 import 'package:carenest_app/core/widgets/app_state_view.dart';
-import 'package:carenest_app/core/widgets/app_timeline.dart';
+import 'package:carenest_app/core/widgets/app_list_row.dart';
 import 'package:carenest_app/features/parent/my_child/data/fake_my_child_source.dart';
 import 'package:carenest_app/features/parent/my_child/domain/my_child.dart';
 
@@ -34,6 +34,7 @@ class ChildActivitiesScreen extends StatefulWidget {
 }
 
 class _ChildActivitiesScreenState extends State<ChildActivitiesScreen> {
+  int? _expanded;
   late DateTime? _date = widget.initialDay;
   late Future<ActivityDay> _day = _load();
 
@@ -43,6 +44,7 @@ class _ChildActivitiesScreenState extends State<ChildActivitiesScreen> {
     if (oldWidget.childId != widget.childId ||
         oldWidget.source != widget.source ||
         oldWidget.initialDay != widget.initialDay) {
+      _expanded = null;
       _date = widget.initialDay;
       _day = _load();
     }
@@ -52,12 +54,10 @@ class _ChildActivitiesScreenState extends State<ChildActivitiesScreen> {
       widget.source.loadActivities(widget.childId, date: _date);
 
   void _open(DateTime date) => setState(() {
+    _expanded = null;
     _date = date;
     _day = _load();
   });
-
-  DateTime _offset(DateTime date, int days) =>
-      DateTime(date.year, date.month, date.day + days);
 
   String? _activityDescription(ActivityGroup group) {
     final prefix = '${group.label.trim().toLowerCase()}:';
@@ -71,14 +71,6 @@ class _ChildActivitiesScreenState extends State<ChildActivitiesScreen> {
         .where((item) => item.isNotEmpty)
         .toSet();
     return lines.isEmpty ? null : lines.join('\n');
-  }
-
-  String _weekLabel(DateTime monday) {
-    final friday = _offset(monday, 4);
-    final start = monday.month == friday.month
-        ? '${monday.day}'
-        : DateLabels.dayMonth(monday);
-    return 'Hoạt động tuần · $start–${DateLabels.dayMonth(friday)}';
   }
 
   @override
@@ -96,47 +88,7 @@ class _ChildActivitiesScreenState extends State<ChildActivitiesScreen> {
             padding: const EdgeInsets.all(AppSpacing.pagePadding),
             children: [
               if (monday != null) ...[
-                AppCard(
-                  dense: true,
-                  child: Row(
-                    children: [
-                      IconButton(
-                        tooltip: 'Tuần trước',
-                        onPressed: () => _open(_offset(monday, -7)),
-                        icon: const Icon(AppIcons.back),
-                      ),
-                      Expanded(
-                        child: Row(
-                          children: [
-                            const Icon(
-                              AppIcons.review,
-                              size: AppSizes.iconTile,
-                              color: AppColors.primary,
-                            ),
-                            const SizedBox(width: AppSpacing.space2),
-                            Expanded(
-                              child: Text(
-                                _weekLabel(monday),
-                                style: textTheme.titleSmall,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Tuần sau',
-                        onPressed: () => _open(_offset(monday, 7)),
-                        icon: const Icon(AppIcons.chevronRight),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.space3),
-                AppDayStrip(
-                  days: [for (var i = 0; i < 5; i++) _offset(monday, i)],
-                  selected: selected!,
-                  onChanged: _open,
-                ),
+                ActivityWeekFilter(selected: selected!, onChanged: _open),
                 const SizedBox(height: AppSpacing.space4),
               ],
               if (snapshot.connectionState == ConnectionState.waiting)
@@ -166,14 +118,44 @@ class _ChildActivitiesScreenState extends State<ChildActivitiesScreen> {
                         'Hoạt động hiện khi giáo án ngày của lớp đã được duyệt.',
                   )
                 else
-                  AppTimeline(
-                    entries: [
-                      for (final group in day.groups)
-                        AppTimelineEntry(
-                          title: group.label,
-                          subtitle: _activityDescription(group),
-                        ),
-                    ],
+                  AppCard(
+                    flush: true,
+                    child: AppDividedColumn(
+                      children: [
+                        for (final (index, group) in day.groups.indexed)
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              AppListRow(
+                                title: group.label,
+                                trailing: Icon(
+                                  _expanded == index
+                                      ? Icons.expand_less
+                                      : Icons.expand_more,
+                                ),
+                                onTap: () => setState(
+                                  () => _expanded = _expanded == index
+                                      ? null
+                                      : index,
+                                ),
+                              ),
+                              if (_expanded == index)
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    0,
+                                    16,
+                                    16,
+                                  ),
+                                  child: Text(
+                                    _activityDescription(group) ??
+                                        'Chưa có chi tiết.',
+                                  ),
+                                ),
+                            ],
+                          ),
+                      ],
+                    ),
                   ),
               ],
             ],

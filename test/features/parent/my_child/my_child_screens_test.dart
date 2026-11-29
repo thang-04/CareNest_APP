@@ -220,6 +220,8 @@ void main() {
   ) async {
     await pumpScreen(tester, const ChildActivitiesScreen(childId: 'child-1'));
     expect(find.text('Hoạt động học'), findsOneWidget);
+    await tester.tap(find.text('Hoạt động học'));
+    await tester.pumpAndSettle();
     expect(find.text('Tạo hình: Tô màu chiếc lá mùa thu'), findsOneWidget);
     expect(find.byType(Image), findsNothing);
   });
@@ -254,6 +256,9 @@ void main() {
     );
     expect(find.text('Hoạt động dạy học'), findsOneWidget);
     expect(find.text('Trò chuyện'), findsOneWidget);
+    expect(find.text('Nghề của bố mẹ'), findsNothing);
+    await tester.tap(find.text('Trò chuyện'));
+    await tester.pumpAndSettle();
     expect(find.text('Nghề của bố mẹ'), findsOneWidget);
     expect(find.textContaining('Trò chuyện:'), findsNothing);
     expect(find.text('Đánh giá trong ngày'), findsNothing);

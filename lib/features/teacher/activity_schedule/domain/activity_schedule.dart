@@ -42,5 +42,5 @@ class WeekSchedule {
 }
 
 abstract interface class ActivityScheduleSource {
-  Future<WeekSchedule> loadWeek(String classId);
+  Future<WeekSchedule> loadWeek(String classId, {DateTime? weekOf});
 }

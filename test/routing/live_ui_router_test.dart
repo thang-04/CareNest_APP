@@ -131,6 +131,9 @@ void main() {
       api: api,
       location: RoutePaths.withChild(RoutePaths.parentActivities, '5'),
     );
+    expect(find.text('Bật xa'), findsNothing);
+    await tester.tap(find.text('Hoạt động học'));
+    await tester.pumpAndSettle();
     expect(find.text('Bật xa'), findsOneWidget);
   });
 

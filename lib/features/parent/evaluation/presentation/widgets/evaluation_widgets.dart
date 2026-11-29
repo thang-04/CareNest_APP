@@ -203,7 +203,7 @@ class ResultMark extends StatelessWidget {
   }
 }
 
-/// Nhóm MT cùng kết quả: trạng thái ghi một lần ở đầu nhóm, hiện đủ MT (user 18/11: không thu gọn).
+/// Nhóm MT cùng kết quả, có thể thu gọn khi tiêu đề được gắn thao tác.
 class GoalGroup extends StatelessWidget {
   const GoalGroup({
     super.key,
@@ -211,6 +211,8 @@ class GoalGroup extends StatelessWidget {
     required this.goals,
     this.describe,
     this.compact = false,
+    this.expanded = true,
+    this.onToggle,
   });
 
   final bool met;
@@ -222,6 +224,9 @@ class GoalGroup extends StatelessWidget {
   /// Trong khối lĩnh vực: tiêu đề nhóm nhỏ hơn.
   final bool compact;
 
+  final bool expanded;
+  final VoidCallback? onToggle;
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
@@ -229,55 +234,79 @@ class GoalGroup extends StatelessWidget {
       context,
     ).tone(met ? AppStatusTone.green : AppStatusTone.red);
     final label = met ? 'Đạt' : 'Chưa đạt';
+    final header = Row(
+      children: [
+        Icon(
+          met ? AppIcons.check : AppIcons.minus,
+          size: AppSizes.iconInline,
+          color: tone.foreground,
+        ),
+        const SizedBox(width: AppSpacing.space2),
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              text: label,
+              style: compact ? textTheme.labelMedium : textTheme.titleSmall,
+              children: [
+                TextSpan(
+                  text: ' (${goals.length})',
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (onToggle != null) ...[
+          const SizedBox(width: AppSpacing.space2),
+          RotatedBox(
+            quarterTurns: expanded ? 2 : 0,
+            child: const Icon(AppIcons.chevronDown, size: AppSizes.iconInline),
+          ),
+        ],
+      ],
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Semantics(
           container: true,
-          header: true,
+          header: onToggle == null,
+          button: onToggle != null,
+          expanded: onToggle == null ? null : expanded,
           label: '$label, ${goals.length} mục tiêu',
           excludeSemantics: true,
-          child: Row(
-            children: [
-              Icon(
-                met ? AppIcons.check : AppIcons.minus,
-                size: AppSizes.iconInline,
-                color: tone.foreground,
-              ),
-              const SizedBox(width: AppSpacing.space2),
-              Expanded(
-                child: Text.rich(
-                  TextSpan(
-                    text: label,
-                    style: compact
-                        ? textTheme.labelMedium
-                        : textTheme.titleSmall,
-                    children: [
-                      TextSpan(
-                        text: ' (${goals.length})',
-                        style: textTheme.bodyMedium?.copyWith(
-                          color: AppColors.textMuted,
-                        ),
+          onTap: onToggle,
+          child: onToggle == null
+              ? header
+              : Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    onTap: onToggle,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minHeight: AppSizes.minimumTapTarget,
                       ),
-                    ],
+                      child: header,
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
         ),
-        for (final goal in goals) ...[
-          const SizedBox(height: AppSpacing.space2),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(width: AppSizes.iconInline + AppSpacing.space2),
-              Expanded(
-                child: _GoalText(goal: goal, describe: describe),
-              ),
-            ],
-          ),
-        ],
+        if (expanded)
+          for (final goal in goals) ...[
+            const SizedBox(height: AppSpacing.space2),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(width: AppSizes.iconInline + AppSpacing.space2),
+                Expanded(
+                  child: _GoalText(goal: goal, describe: describe),
+                ),
+              ],
+            ),
+          ],
       ],
     );
   }
