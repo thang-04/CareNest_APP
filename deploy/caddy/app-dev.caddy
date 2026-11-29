@@ -1,0 +1,13 @@
+app-dev.carenest.edu.vn {
+    encode gzip
+    header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    header X-Content-Type-Options nosniff
+
+    handle /api/* {
+        reverse_proxy 127.0.0.1:18311
+    }
+
+    handle {
+        reverse_proxy 127.0.0.1:18302
+    }
+}
