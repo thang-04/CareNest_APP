@@ -73,3 +73,12 @@ Làn L:            ghi đủ vào Progress log của plan; chat chỉ tóm tắt
 - `node scripts/verify.mjs` → `VERIFY PASS full | format ok | design ok | analyze ok | tests 449 fail 0 skip 0`.
 - `CARENEST_SEED_PASSWORD=<seed local> node scripts/check-parent-api.mjs --sources` → tất cả PASS (Đánh giá, Khen thưởng tải từ 01/10; Khen thưởng có 2 tháng).
 - Chưa kiểm: như mục trên; tháng hè với BE thật (chỉ unit test).
+
+## 2026-11-29 — PWA dev cho iPhone
+
+- Worktree `CareNest_APP-pwa-dev` từ `origin/dev` `83bc330`; Flutter 3.47.6 / Dart 3.13.5. Checkout APP gốc và `preview/` giữ nguyên.
+- Test mới được chạy đỏ trước sửa: PKCE/callback, HTTP chung, callback phục hồi phiên và từ chối vai trò. Test web + native liên quan đều xanh.
+- `node scripts/verify.mjs` với PATH Flutter 3.47.6 → `VERIFY PASS full | format ok | design ok | analyze ok | tests 662 fail 0 skip 0`. Lần đầu với Flutter mặc định Dart 3.11.5 thất bại ở pubspec SDK `^3.12.0`; không phải lỗi source.
+- `flutter pub get --enforce-lockfile`, `flutter build web --release` với API/auth dev và `flutter build apk --debug` đều exit 0. `docker compose -f compose.dev.yaml config --quiet`, `bash -n deploy/remote-deploy.sh`, YAML parse và `node scripts/check-ai-layer.mjs` (0 lỗi, 4 cảnh báo có sẵn) đạt.
+- Chrome headless trên localhost tải trang Đăng nhập và logo CareNest; manifest, favicon và icon PWA trả 200. Đây là kiểm browser desktop, chưa phải Safari iPhone.
+- Chưa kiểm: Keycloak client trên realm dev đang chạy, đăng nhập 3 vai trò qua PWA thật, refresh sau khi đóng/mở iPhone, chụp ảnh bữa ăn Safari, DNS và deploy domain. `app-dev.carenest.edu.vn` NXDOMAIN; GitHub environment `dev` của repo APP chưa có secret VPS.

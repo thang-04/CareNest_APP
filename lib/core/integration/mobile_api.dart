@@ -1,6 +1,6 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
+import 'package:http/http.dart' as http;
 import 'mobile_config.dart';
 import 'mobile_dev_clock.dart';
 import 'mobile_session.dart';
@@ -19,10 +19,12 @@ class MobileApi {
     this.session, {
     this.baseUrl = MobileConfig.apiBaseUrl,
     this.devClock,
-  });
+    http.Client? client,
+  }) : _client = client ?? http.Client();
   final MobileCredentials session;
   final String baseUrl;
   final MobileDevClock? devClock;
+  final http.Client _client;
 
   Future<Object?> json(String method, String path, {Object? body}) async {
     final bytes = await _request(method, path, body: body);
@@ -59,11 +61,7 @@ class MobileApi {
       method,
       path,
       form: (
-        type: ContentType(
-          'multipart',
-          'form-data',
-          parameters: {'boundary': boundary},
-        ),
+        type: 'multipart/form-data; boundary=$boundary',
         bytes: Uint8List.fromList([...head, ...bytes, ...tail]),
       ),
     );
@@ -76,7 +74,7 @@ class MobileApi {
     String path, {
     Object? body,
     bool auth = true,
-    ({ContentType type, Uint8List bytes})? form,
+    ({String type, Uint8List bytes})? form,
   }) async {
     final owner = session.userId;
     final generation = session.generation;
@@ -94,54 +92,43 @@ class MobileApi {
       if (session.userId != owner || session.generation != generation) {
         throw ApiFailure(401, 'Phiên đăng nhập đã thay đổi.');
       }
-      final client = HttpClient();
-      try {
-        final request = await client.openUrl(method, uri);
-        if (simulated != null) {
-          request.headers.set(MobileDevClock.headerName, simulated);
-        }
-        if (token != null) {
-          request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
-        }
-        if (body != null) {
-          request.headers.contentType = ContentType.json;
-          request.write(jsonEncode(body));
-        } else if (form != null) {
-          request.headers.contentType = form.type;
-          request.contentLength = form.bytes.length;
-          request.add(form.bytes);
-        }
-        final response = await request.close().timeout(
-          const Duration(seconds: 15),
-        );
-        final bytes = await response.fold<BytesBuilder>(
-          BytesBuilder(),
-          (builder, chunk) => builder..add(chunk),
-        );
-        if (auth &&
-            (session.userId != owner || session.generation != generation)) {
-          throw ApiFailure(401, 'Phiên đăng nhập đã thay đổi.');
-        }
-        if (auth && response.statusCode == 401 && attempt == 0) continue;
-        if (response.statusCode >= 400) {
-          Map<String, dynamic> error = {};
-          try {
-            error =
-                jsonDecode(utf8.decode(bytes.toBytes()))
-                    as Map<String, dynamic>;
-          } catch (_) {
-            /* Lỗi không phải JSON. */
-          }
-          throw ApiFailure(
-            response.statusCode,
-            error['desc'] as String? ?? 'Không thể tải dữ liệu.',
-            error['errorCode'],
-          );
-        }
-        return bytes.toBytes();
-      } finally {
-        client.close();
+      final request = http.Request(method, uri);
+      if (simulated != null) {
+        request.headers[MobileDevClock.headerName] = simulated;
       }
+      if (token != null) request.headers['Authorization'] = 'Bearer $token';
+      if (body != null) {
+        request.headers['Content-Type'] = 'application/json';
+        request.body = jsonEncode(body);
+      } else if (form != null) {
+        request.headers['Content-Type'] = form.type;
+        request.bodyBytes = form.bytes;
+      }
+      final response = await _client
+          .send(request)
+          .timeout(const Duration(seconds: 15));
+      final bytes = await response.stream.toBytes().timeout(
+        const Duration(seconds: 15),
+      );
+      if (auth &&
+          (session.userId != owner || session.generation != generation)) {
+        throw ApiFailure(401, 'Phiên đăng nhập đã thay đổi.');
+      }
+      if (auth && response.statusCode == 401 && attempt == 0) continue;
+      if (response.statusCode >= 400) {
+        Map<String, dynamic> error = {};
+        try {
+          error = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
+        } catch (_) {
+          /* Lỗi không phải JSON. */
+        }
+        throw ApiFailure(
+          response.statusCode,
+          error['desc'] as String? ?? 'Không thể tải dữ liệu.',
+          error['errorCode'],
+        );
+      }
+      return bytes;
     }
     throw ApiFailure(401, 'Phiên đăng nhập đã hết hạn.');
   }
