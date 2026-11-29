@@ -176,7 +176,8 @@ GoRouter buildAppRouter({
       session: session,
       api: api,
       signIn: signIn,
-      signInWithPassword: signInWithPassword, // carenest:allow-secret — callback
+      signInWithPassword:
+          signInWithPassword, // carenest:allow-secret — callback
       setupPassword: setupPassword, // carenest:allow-secret — callback
       signOut: signOut,
       signInAs: signInAs ?? (_) => signIn == null ? Future.value() : signIn(),
@@ -1010,7 +1011,8 @@ GoRouter _buildLiveRouter(
         path: RoutePaths.login,
         builder: (context, state) => LiveLoginScreen(
           signIn: signIn,
-          signInWithPassword: signInWithPassword, // carenest:allow-secret — callback
+          signInWithPassword:
+              signInWithPassword, // carenest:allow-secret — callback
           setupPassword: setupPassword, // carenest:allow-secret — callback
           initialIdentifier: state.uri.queryParameters['identifier'],
           onActivate: () => context.push(RoutePaths.activate),
