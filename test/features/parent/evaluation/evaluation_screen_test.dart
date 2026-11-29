@@ -134,9 +134,44 @@ void main() {
     );
     expect(find.bySemanticsLabel('Chưa đạt, 1 mục tiêu'), findsOneWidget);
     expect(find.bySemanticsLabel('Đạt, 3 mục tiêu'), findsOneWidget);
-    expect(find.text('Kể lại được 1–2 câu trong chuyện'), findsOneWidget);
-    expect(find.text('Hoạt động góc · Góc xây dựng'), findsOneWidget);
+    expect(find.text('Kể lại được 1–2 câu trong chuyện'), findsNothing);
+    expect(find.text('Hoạt động góc · Góc xây dựng'), findsNothing);
     expect(find.text('Cô Trần Thu Hà · 16:20'), findsOneWidget);
+  });
+
+  testWidgets('Học tập: mở từng nhóm mục tiêu và cuộn tới lời cô nhắn', (
+    tester,
+  ) async {
+    await _pumpEvaluation(tester, textScale: 2);
+    final notMet = find.bySemanticsLabel('Chưa đạt, 1 mục tiêu');
+    final met = find.bySemanticsLabel('Đạt, 3 mục tiêu');
+    final notMetGoal = find.text('Kể lại được 1–2 câu trong chuyện');
+    final metActivity = find.text('Hoạt động góc · Góc xây dựng');
+
+    await _tapVisible(tester, notMet);
+    expect(notMetGoal, findsOneWidget);
+    expect(metActivity, findsNothing);
+
+    await _tapVisible(tester, met);
+    expect(metActivity, findsOneWidget);
+    expect(notMetGoal, findsNothing);
+
+    final comment = find.text('Cô Trần Thu Hà · 16:20').hitTestable();
+    await tester.dragUntilVisible(
+      comment,
+      find.byType(ListView),
+      const Offset(0, -220),
+    );
+    expect(comment, findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await _tapVisible(tester, met);
+    expect(metActivity, findsNothing);
+
+    await _tapVisible(tester, met);
+    await _tapVisible(tester, find.bySemanticsLabel('Thứ Tư, 26/05/2027'));
+    await _tapVisible(tester, find.bySemanticsLabel('Thứ Sáu, 28/05/2027'));
+    expect(metActivity, findsNothing);
   });
 
   testWidgets('Mục Ngày: ngày vắng, tuần trước và ngày cô chưa lưu', (
