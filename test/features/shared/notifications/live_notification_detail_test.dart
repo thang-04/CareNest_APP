@@ -24,10 +24,14 @@ class DetailApi extends MobileApi {
   DetailApi() : super(FakeCredentials());
   final calls = <String>[];
   bool forbidden = false;
+  bool rejectMarkRead = false;
   @override
   Future<Object?> json(String method, String path, {Object? body}) async {
     calls.add('$method $path');
     if (forbidden) throw ApiFailure(403, 'forbidden');
+    if (rejectMarkRead && path == '/me/notifications/77/read') {
+      throw ApiFailure(403, 'Invalid CORS request');
+    }
     if (path == '/me/notifications') {
       return {
         'unreadCount': 1,
@@ -130,6 +134,24 @@ void main() {
     ]);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
+  });
+
+  testWidgets('Vẫn đọc được toàn văn và thử lại khi lưu đã đọc bị từ chối', (
+    tester,
+  ) async {
+    usePhoneSize(tester);
+    final api = DetailApi()..rejectMarkRead = true;
+    await pumpDetail(tester, api);
+    expect(find.text('Bản đầy đủ'), findsOneWidget);
+    expect(find.text('Chưa lưu được trạng thái đã đọc.'), findsOneWidget);
+    api.rejectMarkRead = false;
+    await tester.tap(find.text('Thử lại'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chưa lưu được trạng thái đã đọc.'), findsNothing);
+    expect(
+      api.calls.where((c) => c == 'POST /me/notifications/77/read'),
+      hasLength(2),
+    );
   });
 
   testWidgets('403 hiển thị an toàn và không gọi nội dung tin trường', (

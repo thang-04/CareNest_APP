@@ -93,9 +93,10 @@ class AppNotification {
 abstract interface class NotificationSource {
   Future<List<AppNotification>> load(AppRole role);
 
-  /// Toàn văn theo ID và ghi nhận đã đọc; null khi không có hoặc không thuộc tài khoản (403/404).
+  /// Toàn văn theo ID; null khi không có hoặc không thuộc tài khoản (403/404).
   Future<AppNotification?> loadDetail(AppRole role, String id);
 
+  Future<void> markRead(String id);
   Future<void> markAllRead();
 
   /// Tải tệp qua API có xác thực rồi lưu về máy.

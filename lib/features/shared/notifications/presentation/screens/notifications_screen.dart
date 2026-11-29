@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:carenest_app/core/constants/app_icons.dart';
@@ -29,7 +31,7 @@ class NotificationsScreen extends StatefulWidget {
   final AppRole role;
 
   /// Mở chi tiết theo ID; dữ liệu chi tiết tải lại theo ID.
-  final ValueChanged<String> onOpen;
+  final FutureOr<void> Function(String) onOpen;
   final NotificationSource source;
 
   /// Mốc chia nhóm Hôm nay / Hôm qua; mặc định ngày trên máy.
@@ -79,15 +81,19 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
-  // Mở chi tiết thì BE ghi nhận đã đọc; trên màn đổi ngay, không chờ tải lại
-  void _open(AppNotification item) {
-    setState(
-      () => _items = [
-        for (final other in _items!)
-          other.id == item.id ? other.markRead() : other,
-      ],
-    );
-    widget.onOpen(item.id);
+  Future<void> _open(AppNotification item) async {
+    await widget.onOpen(item.id);
+    if (!mounted) return;
+    if (widget.source is FakeNotificationSource) {
+      setState(
+        () => _items = [
+          for (final other in _items!)
+            other.id == item.id ? other.markRead() : other,
+        ],
+      );
+    } else {
+      await _load();
+    }
   }
 
   @override
@@ -146,7 +152,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               const SizedBox(height: AppSpacing.space3),
               const AppBanner(
                 kind: AppBannerKind.danger,
-                message: 'Chưa đánh dấu được. Kiểm tra kết nối rồi thử lại.',
+                message:
+                    'Chưa lưu được trạng thái đã đọc. Bấm “Đánh dấu đã đọc” để thử lại.',
               ),
             ],
             const SizedBox(height: AppSpacing.space4),
