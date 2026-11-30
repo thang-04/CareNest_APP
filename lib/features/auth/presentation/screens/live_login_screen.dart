@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:carenest_app/core/config/app_info.dart';
 import 'package:carenest_app/core/constants/colors.dart';
 import 'package:carenest_app/core/constants/sizes.dart';
@@ -16,6 +17,7 @@ class LiveLoginScreen extends StatefulWidget {
     this.signInWithPassword,
     this.setupPassword,
     this.initialIdentifier,
+    this.recoveryUri,
     this.onPreview,
     this.onActivate,
     this.notice,
@@ -26,6 +28,7 @@ class LiveLoginScreen extends StatefulWidget {
   final Future<void> Function(String changeToken, String password)?
   setupPassword;
   final String? initialIdentifier;
+  final Uri? recoveryUri;
   final VoidCallback? onPreview;
 
   /// Phụ huynh nhận mã kích hoạt qua SMS (AUTH-18, ADR-0026).
@@ -126,6 +129,24 @@ class _LiveLoginScreenState extends State<LiveLoginScreen> {
       if (mounted) setState(() => error = e);
     } finally {
       if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _openRecovery() async {
+    try {
+      if (await launchUrl(
+        widget.recoveryUri!,
+        mode: LaunchMode.externalApplication,
+      )) {
+        return;
+      }
+    } catch (_) {
+      // Some platforms throw when no browser is available.
+    }
+    if (mounted) {
+      setState(
+        () => error = 'Không mở được trang quên mật khẩu. Vui lòng thử lại.',
+      );
     }
   }
 
@@ -299,6 +320,11 @@ class _LiveLoginScreenState extends State<LiveLoginScreen> {
           expand: true,
           onPressed: submit,
         ),
+        if (_changeToken == null && widget.recoveryUri != null)
+          AppLinkButton(
+            label: 'Quên mật khẩu?',
+            onPressed: busy ? null : _openRecovery,
+          ),
         if (widget.onActivate != null)
           AppLinkButton(
             label: 'Kích hoạt tài khoản mới',

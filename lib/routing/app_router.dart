@@ -1,6 +1,8 @@
 import 'package:carenest_app/core/config/env.dart';
 import 'package:carenest_app/core/constants/app_icons.dart';
 import 'package:carenest_app/core/integration/mobile_api.dart';
+import 'package:carenest_app/core/integration/mobile_config.dart';
+import 'package:carenest_app/core/integration/web_oidc_auth.dart';
 import 'package:carenest_app/core/integration/mobile_session.dart';
 import 'package:carenest_app/core/layouts/app_shell.dart';
 import 'package:carenest_app/core/storage/last_mode_store.dart';
@@ -1015,6 +1017,17 @@ GoRouter _buildLiveRouter(
               signInWithPassword, // carenest:allow-secret — callback
           setupPassword: setupPassword, // carenest:allow-secret — callback
           initialIdentifier: state.uri.queryParameters['identifier'],
+          recoveryUri: signInWithPassword == null || session.issuer.isEmpty
+              ? null
+              : Uri.parse(
+                  '${session.issuer}/login-actions/reset-credentials',
+                ).replace(
+                  queryParameters: {
+                    'client_id': kIsWeb
+                        ? WebOidcAuth.clientId
+                        : MobileConfig.clientId,
+                  },
+                ),
           onActivate: () => context.push(RoutePaths.activate),
           notice:
               session.loginNotice ??

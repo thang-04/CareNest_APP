@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// Đồng hồ nghiệp vụ cho bản debug kết nối backend local.
+/// Đồng hồ nghiệp vụ cho bản debug local và PWA trên môi trường dev.
 class MobileDevClock extends ChangeNotifier {
   MobileDevClock({DateTime Function()? realNow})
     : _realNow = realNow ?? DateTime.now;
@@ -12,8 +12,18 @@ class MobileDevClock extends ChangeNotifier {
   Duration? _offset;
 
   static bool supports(Uri uri) =>
-      kDebugMode &&
-      const {'localhost', '127.0.0.1', '::1', '10.0.2.2'}.contains(uri.host);
+      (kDebugMode &&
+          const {
+            'localhost',
+            '127.0.0.1',
+            '::1',
+            '10.0.2.2',
+          }.contains(uri.host)) ||
+      (kIsWeb &&
+          const String.fromEnvironment('APP_ENV') == 'development' &&
+          uri.scheme == 'https' &&
+          uri.host == 'app-dev.carenest.edu.vn' &&
+          uri.port == 443);
 
   bool get active => _offset != null;
   DateTime get _effective => _realNow().toUtc().add(_offset ?? Duration.zero);
