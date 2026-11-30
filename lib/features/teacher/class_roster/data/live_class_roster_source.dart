@@ -1,3 +1,4 @@
+import 'package:carenest_app/core/integration/api_dates.dart';
 import 'package:carenest_app/core/integration/mobile_api.dart';
 import 'package:carenest_app/features/teacher/class_roster/data/live_teacher_classes.dart';
 import 'package:carenest_app/features/teacher/class_roster/domain/class_roster.dart';
@@ -21,21 +22,66 @@ class LiveClassRosterSource implements ClassRosterSource {
   @override
   Future<ClassRoster> loadRoster(String classId) async {
     final yearId = _schoolYearId();
-    // BE xếp trẻ vào lớp theo năm: lớp năm khác cần `schoolYear` mới ra danh sách
+    final classes = loadTeacherClasses(_api, schoolYearId: yearId);
+    if (yearId != null) {
+      final info = (await classes).where((c) => c.id == classId).firstOrNull;
+      if (info != null && info.historicalReadOnly) {
+        if (info.lastReadableDate case final day?) {
+          return _loadHistoricalRoster(info, day);
+        }
+      }
+    }
     final yearQuery = yearId == null ? '' : '&schoolYear=$yearId';
     final results = await Future.wait<Object?>([
       _api.json('GET', '/children?classId=$classId&size=100$yearQuery'),
-      loadTeacherClasses(_api, schoolYearId: yearId),
+      classes,
     ]);
     final page = results[0] as Map? ?? const {};
-    final classes = results[1]! as List<TeacherClass>;
-    final name = classes.where((c) => c.id == classId).firstOrNull?.name;
+    final options = results[1]! as List<TeacherClass>;
+    final name = options.where((c) => c.id == classId).firstOrNull?.name;
     final items = (page['items'] as List? ?? const []).whereType<Map>();
     return ClassRoster(
       classId: classId,
       className: name ?? items.firstOrNull?['className']?.toString() ?? '',
       campusName: '',
       kids: [for (final child in items) _kid(child)],
+    );
+  }
+
+  // /children chỉ trả hồ sơ hiện tại. Sổ điểm danh kiểm quyền theo đúng ngày được phân công.
+  Future<ClassRoster> _loadHistoricalRoster(
+    TeacherClass info,
+    DateTime day,
+  ) async {
+    final sheet =
+        await _api.json(
+              'GET',
+              '/classes/${info.id}/attendance?date=${apiDate(day)}',
+            )
+            as Map? ??
+        const {};
+    final rows = (sheet['children'] as List? ?? const []).whereType<Map>();
+    return ClassRoster(
+      classId: info.id,
+      className: sheet['className']?.toString() ?? info.name,
+      campusName: '',
+      kids: [
+        for (final row in rows)
+          if (row['child'] case final Map child)
+            RosterKid(
+              id: '${child['id']}',
+              fullName: child['fullName']?.toString() ?? '',
+              dateOfBirth: DateTime.tryParse('${child['dateOfBirth']}'),
+              ageLabel: _age(child['dateOfBirth'], at: day),
+              guardianLine: '',
+              status: child['historyStatus'] == 'LEFT_SCHOOL'
+                  ? RosterKidStatus.left
+                  : RosterKidStatus.active,
+              tag: child['hasAllergy'] == true
+                  ? const RosterTag(RosterTagKind.allergy, 'Có dị ứng')
+                  : null,
+            ),
+      ],
     );
   }
 
@@ -60,11 +106,11 @@ class LiveClassRosterSource implements ClassRosterSource {
     );
   }
 
-  String _age(Object? dateOfBirth) {
+  String _age(Object? dateOfBirth, {DateTime? at}) {
     if (dateOfBirth is! String) return '';
     final born = DateTime.tryParse(dateOfBirth);
     if (born == null) return '';
-    final now = _clock();
+    final now = at ?? _clock();
     var years = now.year - born.year;
     if (now.month < born.month ||
         (now.month == born.month && now.day < born.day)) {

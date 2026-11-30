@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 abstract final class AppIcons {
   static const back = Icons.chevron_left_rounded;
   static const chevronRight = Icons.chevron_right_rounded;
+  static const chevronUp = Icons.keyboard_arrow_up_rounded;
   static const chevronDown = Icons.keyboard_arrow_down_rounded;
   static const check = Icons.check_rounded;
   static const circle = Icons.circle_outlined;

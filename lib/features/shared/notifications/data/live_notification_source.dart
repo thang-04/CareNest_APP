@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'package:carenest_app/core/integration/mobile_api.dart';
@@ -5,18 +6,50 @@ import 'package:carenest_app/features/shared/account/domain/account_profile.dart
 import 'package:carenest_app/features/shared/notifications/domain/app_notification.dart';
 
 /// Thông báo của tài khoản đang đăng nhập (`/me/notifications`, tin trường `/me/announcements`).
-class LiveNotificationSource implements NotificationSource {
-  const LiveNotificationSource(this.api);
+class LiveNotificationSource extends ChangeNotifier
+    implements NotificationSource, ValueListenable<int?> {
+  LiveNotificationSource(this.api);
 
   final MobileApi api;
+  int _countRevision = 0;
+  (int?, int)? _countOwner;
+  int? _unreadCount;
+
+  (int?, int) get _owner => (api.session.userId, api.session.generation);
+  @override
+  int? get value => _owner == _countOwner ? _unreadCount : null;
+
+  void _publishCount(int count, (int?, int) owner, int revision) {
+    if (owner != _owner || revision != _countRevision) return;
+    final changed = value != count;
+    _countOwner = owner;
+    _unreadCount = count;
+    if (changed) notifyListeners();
+  }
+
+  Future<int> refreshUnreadCount() async {
+    final owner = _owner;
+    final revision = ++_countRevision;
+    final feed = await api.json('GET', '/me/notifications?limit=1') as Map;
+    final count = (feed['unreadCount'] as num).toInt();
+    _publishCount(count, owner, revision);
+    return value ?? count;
+  }
 
   @override
-  Future<List<AppNotification>> load(AppRole role) async {
-    final feed = await api.json('GET', '/me/notifications') as Map;
-    return [
+  Future<NotificationFeed> load(AppRole role) async {
+    final owner = _owner;
+    final revision = ++_countRevision;
+    final feed = await api.json('GET', '/me/notifications?limit=100') as Map;
+    final items = [
       for (final item in feed['items'] as List? ?? const [])
         _fromJson(item as Map),
     ];
+    final count =
+        (feed['unreadCount'] as num?)?.toInt() ??
+        items.where((item) => item.unread).length;
+    _publishCount(count, owner, revision);
+    return NotificationFeed(items: items, unreadCount: count);
   }
 
   @override
@@ -42,11 +75,25 @@ class LiveNotificationSource implements NotificationSource {
   }
 
   @override
-  Future<void> markRead(String id) =>
-      api.json('POST', '/me/notifications/$id/read');
+  Future<void> markRead(String id) async {
+    await api.json('POST', '/me/notifications/$id/read');
+    if (hasListeners) {
+      try {
+        await refreshUnreadCount();
+      } catch (_) {
+        // Đã lưu trạng thái đọc. Lần làm mới danh sách sẽ tải lại số đếm.
+      }
+    }
+  }
 
   @override
-  Future<void> markAllRead() => api.json('POST', '/me/notifications/read-all');
+  Future<int> markAllRead() async {
+    final owner = _owner;
+    final result = await api.json('POST', '/me/notifications/read-all') as Map?;
+    final count = (result?['unreadCount'] as num?)?.toInt() ?? 0;
+    if (owner == _owner) _publishCount(count, owner, ++_countRevision);
+    return count;
+  }
 
   @override
   Future<void> saveAttachment(NotificationAttachment file) async {

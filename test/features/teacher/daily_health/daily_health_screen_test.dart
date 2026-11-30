@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:carenest_app/core/theme/app_theme.dart';
+import 'package:carenest_app/core/widgets/app_card.dart';
 import 'package:carenest_app/core/widgets/app_filter_chip.dart';
+import 'package:carenest_app/core/widgets/app_text_field.dart';
 import 'package:carenest_app/features/parent/parent_home/data/fake_parent_home_source.dart';
 import 'package:carenest_app/features/teacher/daily_health/data/fake_daily_health_source.dart';
 import 'package:carenest_app/features/teacher/daily_health/domain/daily_health.dart';
@@ -44,7 +46,7 @@ FakeDailyHealthSource fakeSource({
 );
 
 Future<void> openKid(WidgetTester tester, String name) async {
-  final finder = find.text(name);
+  final finder = find.text(name).hitTestable();
   await tester.scrollUntilVisible(
     finder,
     150,
@@ -183,19 +185,30 @@ void main() {
     },
   );
 
-  testWidgets('trẻ đã có lần ghi: màn nhập hiện lịch sử và người ghi', (
+  testWidgets('Lịch sử rộng bằng ô nhập và thân nhiệt nằm dưới giờ ghi', (
     tester,
   ) async {
     await pumpDailyHealth(tester, fakeSource());
     await openKid(tester, 'Lê Hoàng Nam');
+    final field = tester.getRect(find.byType(AppTextField).first);
+    final recorder = find.text('Người ghi: Cô Lan');
     await tester.scrollUntilVisible(
-      find.text('Người ghi: Cô Lan'),
+      recorder,
       200,
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Lịch sử trong ngày'), findsOneWidget);
     expect(find.textContaining('Xử trí: Theo dõi tại lớp'), findsOneWidget);
-    expect(find.text('Người ghi: Cô Lan'), findsOneWidget);
+    expect(recorder, findsOneWidget);
+
+    final card = find.ancestor(of: recorder, matching: find.byType(AppCard));
+    final cardRect = tester.getRect(card);
+    final time = tester.getRect(find.text('07:50'));
+    final temperature = tester.getRect(find.text('37,8 °C'));
+    expect(cardRect.left, field.left);
+    expect(cardRect.right, field.right);
+    expect(temperature.left, time.left);
+    expect(temperature.top, greaterThan(time.bottom));
   });
 
   testWidgets(
@@ -268,6 +281,12 @@ void main() {
 
   testWidgets('Chữ lớn 2.0 không tràn layout', (tester) async {
     await pumpDailyHealth(tester, fakeSource(), textScale: 2);
+    await openKid(tester, 'Lê Hoàng Nam');
+    await tester.scrollUntilVisible(
+      find.text('Người ghi: Cô Lan'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(tester.takeException(), isNull);
   });
 }

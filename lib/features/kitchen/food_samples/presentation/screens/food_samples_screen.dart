@@ -455,7 +455,11 @@ class _FoodSamplesScreenState extends State<FoodSamplesScreen>
     final editing = session?.samples
         .where((sample) => sample.id == editingId && sample.editable)
         .firstOrNull;
-    final dishes = editing?.dishes ?? session?.dishes ?? const <SampleDish>[];
+    final dishes = [
+      for (final dish in session?.dishes ?? const <SampleDish>[])
+        editing?.dishes.where((saved) => saved.id == dish.id).firstOrNull ??
+            dish,
+    ];
     final key = (_selected, editing?.id);
     final form =
         session != null &&
@@ -516,6 +520,13 @@ class _FoodSamplesScreenState extends State<FoodSamplesScreen>
                   ),
                   const SizedBox(height: AppSpacing.space3),
                 ],
+                if (form != null && !session!.mealCountConfirmed)
+                  const Text('Chờ hiệu phó chốt suất ăn của bữa này.')
+                else if (form != null &&
+                    form.values.any((dish) => !dish.complete))
+                  const Text(
+                    'Nhập đủ khối lượng hoặc thể tích, nhiệt độ và dụng cụ chứa cho tất cả món.',
+                  ),
                 if (_selected == _disposalTab)
                   ..._disposalCards(day)
                 else if (session != null && form != null)
@@ -565,7 +576,12 @@ class _FoodSamplesScreenState extends State<FoodSamplesScreen>
                 expand: true,
                 isLoading: _saving,
                 loadingLabel: 'Đang lưu…',
-                onPressed: _busy ? null : () => _save(key, form),
+                onPressed:
+                    _busy ||
+                        !session!.mealCountConfirmed ||
+                        form.values.any((dish) => !dish.complete)
+                    ? null
+                    : () => _save(key, form),
               ),
               if (editing != null && !keyboard)
                 AppButton(

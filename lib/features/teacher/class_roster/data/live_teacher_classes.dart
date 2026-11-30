@@ -12,6 +12,7 @@ class TeacherClass {
     this.teaches = false,
     this.canRecord = false,
     this.historicalReadOnly = false,
+    this.lastReadableDate,
   });
 
   final String id;
@@ -24,6 +25,7 @@ class TeacherClass {
   /// BE: `teaches` và năm học đang hoạt động.
   final bool canRecord;
   final bool historicalReadOnly;
+  final DateTime? lastReadableDate;
 }
 
 /// Lớp của giáo viên đăng nhập; lớp được phân công (`teaches`) xếp trước. Router dùng để lấy `classId`.
@@ -44,6 +46,7 @@ Future<List<TeacherClass>> loadTeacherClasses(
         teaches: item['teaches'] == true,
         canRecord: item['canRecord'] == true,
         historicalReadOnly: item['historicalReadOnly'] == true,
+        lastReadableDate: DateTime.tryParse('${item['lastReadableDate']}'),
       ),
   ];
   // sort ổn định: giữ thứ tự BE trong mỗi nhóm

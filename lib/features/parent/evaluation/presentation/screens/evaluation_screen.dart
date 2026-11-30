@@ -18,7 +18,8 @@ import 'package:carenest_app/features/parent/evaluation/presentation/widgets/par
 import 'package:carenest_app/features/parent/evaluation/presentation/widgets/evaluation_year_end_tab.dart';
 import 'package:carenest_app/features/parent/parent_home/domain/parent_today.dart';
 
-enum EvaluationTab { day, week, theme, semester, yearEnd }
+export 'package:carenest_app/features/parent/evaluation/domain/evaluation.dart'
+    show EvaluationTab;
 
 /// Phụ huynh · Đánh giá (user 18/11, canvas "Đánh giá của bé"): mở từ ô "Đánh giá" ở Trang chủ;
 /// 5 mục Ngày | Tuần | Chủ đề | Học kỳ | Cuối năm. Dữ liệu giả, chưa nối BE.

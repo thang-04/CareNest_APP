@@ -178,6 +178,7 @@ class _MealSamplePhotosScreenState extends State<MealSamplePhotosScreen>
   }
 
   Future<void> _takePhoto(SampleMeal meal) async {
+    if (meal.atPhotoLimit) return;
     final captureDate = _shownDate;
     if (_posting.contains(meal.id)) return;
     if (!mounted) return;
@@ -234,7 +235,11 @@ class _MealSamplePhotosScreenState extends State<MealSamplePhotosScreen>
         _posting.remove(meal.id);
         if (date != _shownDate) return;
         _errors[meal.id] = _uploadMessage(error);
-        _unsent[meal.id] = bytes;
+        if (error is ApiFailure && error.errorCode.toString() == '6199') {
+          _day = _track(_source.loadToday());
+        } else {
+          _unsent[meal.id] = bytes;
+        }
       });
     }
   }

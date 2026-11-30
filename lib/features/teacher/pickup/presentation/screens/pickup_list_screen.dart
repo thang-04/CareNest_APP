@@ -68,7 +68,7 @@ class PickupListScreen extends StatefulWidget {
 
 class _PickupListScreenState extends State<PickupListScreen> {
   late final PickupSource _source = widget.source ?? FakePickupSource.shared;
-  late final DateTime _today = _dayOf(
+  late DateTime _today = _dayOf(
     widget.today ??
         (_source is FakePickupSource ? FakePickupSource.today : DateTime.now()),
   );
@@ -100,6 +100,7 @@ class _PickupListScreenState extends State<PickupListScreen> {
   Future<void> _load({bool silent = false}) async {
     if (widget.classId.isEmpty) return;
     final seq = ++_seq;
+    final requestedToday = _isToday;
     if (!silent) {
       setState(() {
         _board = null;
@@ -109,10 +110,12 @@ class _PickupListScreenState extends State<PickupListScreen> {
     try {
       final board = await _source.loadBoard(
         widget.classId,
-        date: _isToday ? null : _date,
+        date: requestedToday ? null : _date,
       );
       if (mounted && seq == _seq) {
         setState(() {
+          _today = _dayOf(board.today);
+          if (requestedToday) _date = _dayOf(board.date);
           _board = board;
           _error = null;
         });

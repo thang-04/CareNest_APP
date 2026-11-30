@@ -294,6 +294,7 @@ class _DailyHealthEntryScreenState extends State<DailyHealthEntryScreen> {
       );
     }
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final entry in entries)
           Padding(
@@ -432,6 +433,14 @@ class _HistoryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final muted = textTheme.bodyMedium?.copyWith(color: AppColors.textMuted);
+    final recordedAt = entry.recordedAt;
+    final temperature = entry.temperature;
+    final badge = AppStatusBadge(
+      label: entry.observation.label,
+      tone: entry.observation == HealthObservation.noted
+          ? AppStatusTone.orange
+          : AppStatusTone.green,
+    );
     final referral = entry.referral;
     final lines = [
       if (entry.symptoms.isNotEmpty)
@@ -443,30 +452,19 @@ class _HistoryCard extends StatelessWidget {
       if (entry.note?.isNotEmpty ?? false) 'Ghi chú: ${entry.note}',
     ];
     return AppCard(
-      dense: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: AppSpacing.space2,
-            runSpacing: AppSpacing.space2,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (entry.recordedAt case final at?)
-                Text(DateLabels.time24(at), style: textTheme.titleSmall),
-              Text(
-                entry.temperature == null
-                    ? 'Chưa đo thân nhiệt'
-                    : '${entry.temperature!.toStringAsFixed(1).replaceAll('.', ',')} °C',
-                style: textTheme.bodyMedium,
-              ),
-              AppStatusBadge(
-                label: entry.observation.label,
-                tone: entry.observation == HealthObservation.noted
-                    ? AppStatusTone.orange
-                    : AppStatusTone.green,
-              ),
-            ],
+          if (recordedAt != null)
+            AppCardHeader(title: DateLabels.time24(recordedAt), trailing: badge)
+          else
+            badge,
+          const SizedBox(height: AppSpacing.space2),
+          Text(
+            temperature == null
+                ? 'Chưa đo thân nhiệt'
+                : '${temperature.toStringAsFixed(1).replaceAll('.', ',')} °C',
+            style: temperature == null ? muted : textTheme.titleLarge,
           ),
           for (final line in lines) ...[
             const SizedBox(height: AppSpacing.space1),

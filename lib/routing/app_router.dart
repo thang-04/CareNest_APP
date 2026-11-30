@@ -292,6 +292,9 @@ List<RouteBase> _staffAndParentRoutes(
       RoutePaths.parentToday: (context, state) => ParentHomeScreen(
         source: parent.home,
         devClock: parent.devClock,
+        unreadNotifications: notifications is LiveNotificationSource
+            ? notifications
+            : null,
         live: parent.live,
         onSwitchToTeacher: _homeSwitch(context, account, AppMode.teacher),
       ),
@@ -335,6 +338,7 @@ List<RouteBase> _staffAndParentRoutes(
         classId: classId,
         classes: classes,
         source: teacher.attendance,
+        clockChanges: parent.devClock,
         // Sức khỏe đầu ngày (HLT-07) mở bằng nút riêng, cùng ngày đang xem
         onOpenHealth: (_, date) => context.push<void>(
           '${RoutePaths.teacherDailyHealth}?date=${apiDate(date)}',
@@ -380,6 +384,10 @@ List<RouteBase> _staffAndParentRoutes(
       ),
       RoutePaths.kitchenMenu: (context, state) => KitchenMenuScreen(
         source: kitchen.menu ?? const FakeKitchenMenuSource(),
+        photoChanges: switch (kitchen.photos) {
+          LiveKitchenPhotoSource source => source,
+          _ => null,
+        },
       ),
     },
     account: account,
@@ -978,6 +986,7 @@ GoRouter _buildLiveRouter(
   required LastModeStore modeStore,
 }) {
   final modes = LiveModeController(session, modeStore);
+  final notifications = LiveNotificationSource(api);
   AppMode? readMode() => modes.mode;
 
   String notificationsPath(AppMode mode) => switch (mode) {
@@ -1070,11 +1079,15 @@ GoRouter _buildLiveRouter(
               ? () => modes.switchTo(target)
               : null,
         ),
-        notifications: LiveNotificationSource(api),
+        notifications: notifications,
         parent: ParentSources(
           live: true,
           devClock: api.devClock,
-          home: LiveParentHomeSource(api, session),
+          home: LiveParentHomeSource(
+            api,
+            session,
+            notifications: notifications,
+          ),
           leave: LiveLeaveNoticeSource(api),
           myChild: LiveMyChildSource(api, clock: api.devClock?.businessNow),
           evaluation: LiveEvaluationSource(

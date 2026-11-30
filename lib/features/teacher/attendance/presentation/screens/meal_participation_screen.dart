@@ -21,6 +21,7 @@ class MealParticipationScreen extends StatefulWidget {
     required this.kids,
     required this.mealSessions,
     this.sessionsFor,
+    this.savesAttendance = false,
   });
 
   final List<KidAttendance> kids;
@@ -28,6 +29,7 @@ class MealParticipationScreen extends StatefulWidget {
 
   /// Bữa của từng trẻ (nghỉ một buổi ⇒ chỉ bữa buổi còn học); null ⇒ [mealSessions].
   final List<MealSession> Function(KidAttendance kid)? sessionsFor;
+  final bool savesAttendance;
 
   @override
   State<MealParticipationScreen> createState() =>
@@ -181,7 +183,9 @@ class _MealParticipationScreenState extends State<MealParticipationScreen> {
           : AppBottomDock(
               children: [
                 AppButton(
-                  label: 'Xong · $_eatingCount trẻ có ăn',
+                  label: widget.savesAttendance
+                      ? 'Lưu điểm danh và suất ăn'
+                      : 'Xong · $_eatingCount trẻ có ăn',
                   icon: AppIcons.check,
                   expand: true,
                   onPressed: _finish,

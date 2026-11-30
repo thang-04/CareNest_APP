@@ -154,7 +154,13 @@ class FakeNotificationSource implements NotificationSource {
   };
 
   @override
-  Future<List<AppNotification>> load(AppRole role) async => byRole[role]!;
+  Future<NotificationFeed> load(AppRole role) async {
+    final items = byRole[role]!;
+    return NotificationFeed(
+      items: items,
+      unreadCount: items.where((item) => item.unread).length,
+    );
+  }
 
   @override
   Future<AppNotification?> loadDetail(AppRole role, String id) async =>
@@ -165,7 +171,7 @@ class FakeNotificationSource implements NotificationSource {
 
   // Bản dữ liệu giả không có BE: đánh dấu đã đọc chỉ đổi trên màn
   @override
-  Future<void> markAllRead() async {}
+  Future<int> markAllRead() async => 0;
 
   @override
   Future<void> saveAttachment(NotificationAttachment file) async {}

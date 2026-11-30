@@ -80,6 +80,9 @@ class LiveFoodSampleSource implements FoodSampleSource {
               session: session,
               label: kitchenSessionLabels[session] ?? '',
               dishes: menu[session] ?? const [],
+              mealCountConfirmed: data.confirmedCounts.any(
+                (count) => count['session'] == session,
+              ),
               sample: today[session]?.first,
               otherSamples: today[session]?.skip(1).toList() ?? const [],
             ),
@@ -105,14 +108,10 @@ class LiveFoodSampleSource implements FoodSampleSource {
     final previous = sampleId == null
         ? null
         : _samples.firstWhere((sample) => sample.id == sampleId);
-    final menu = _menuOf(data);
     final body = {
       'date': apiDate(previous?.date ?? data.date),
       'session': session,
-      'dishIds': [
-        for (final dish in previous?.dishes ?? menu[session] ?? const [])
-          dish.id,
-      ],
+      'dishIds': [for (final dish in dishes) dish.dishId],
       if (previous != null) 'note': previous.note,
       'dishDetails': [
         for (final note in dishes)

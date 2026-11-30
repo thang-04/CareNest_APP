@@ -171,7 +171,7 @@ class FakePickupSource implements PickupSource {
         : guardiansOf(
             request.childId,
           ).firstWhere((g) => g.position == request.guardianPosition);
-    final parts = request.handoverTime!.split(':');
+    final parts = (request.handoverTime ?? '16:30').split(':');
     _rows[request.childId] = PickupRow(
       childId: row.childId,
       fullName: row.fullName,

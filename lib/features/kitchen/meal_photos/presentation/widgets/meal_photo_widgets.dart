@@ -133,7 +133,8 @@ class MealPhotoCard extends StatelessWidget {
     final muted =
         status == MealPhotoStatus.upcoming ||
         status == MealPhotoStatus.noWindow;
-    final canCapture = meal.window == PhotoWindow.open && unsent == null;
+    final canCapture =
+        meal.window == PhotoWindow.open && unsent == null && !meal.atPhotoLimit;
     final (badge, tone, icon) = MealPhotosStatus.badge(meal);
     final noteStyle = textTheme.bodyMedium?.copyWith(
       color: status == MealPhotoStatus.missed || muted
@@ -176,10 +177,12 @@ class MealPhotoCard extends StatelessWidget {
             ),
           ),
         ],
+        if (meal.atPhotoLimit) const Text('Đã đủ 5 ảnh của bữa này.'),
         if (meal.photos.isNotEmpty || unsent != null) ...[
           const SizedBox(height: AppSpacing.space3),
-          _PhotoGrid(
-            meal: meal,
+          MealPhotoGrid(
+            mealName: MealPhotosStatus.inSentence(meal),
+            photos: meal.photos,
             onDelete: posting ? null : onDelete,
             unsent: unsent,
             loadPhoto: loadPhoto,
@@ -209,7 +212,9 @@ class MealPhotoCard extends StatelessWidget {
             ),
           ),
         ],
-        if (unsent != null && meal.window == PhotoWindow.open) ...[
+        if (unsent != null &&
+            meal.window == PhotoWindow.open &&
+            !meal.atPhotoLimit) ...[
           const SizedBox(height: AppSpacing.space3),
           AppButton(
             label: 'Đăng lại ảnh',
@@ -406,16 +411,19 @@ class _AddPhotoTile extends StatelessWidget {
 }
 
 /// Lưới ảnh 2 cột 4:3 kèm giờ đăng; ảnh vừa chụp mà đăng lỗi có viền đỏ "Chưa đăng".
-class _PhotoGrid extends StatelessWidget {
-  const _PhotoGrid({
-    required this.meal,
-    required this.onDelete,
+class MealPhotoGrid extends StatelessWidget {
+  const MealPhotoGrid({
+    super.key,
+    required this.mealName,
+    required this.photos,
+    this.onDelete,
     this.unsent,
     this.addTile,
     this.loadPhoto,
   });
 
-  final SampleMeal meal;
+  final String mealName;
+  final List<SamplePhoto> photos;
   final ValueChanged<SamplePhoto?>? onDelete;
   final Future<Uint8List> Function(String photoId)? loadPhoto;
   final Uint8List? unsent;
@@ -429,9 +437,8 @@ class _PhotoGrid extends StatelessWidget {
         // Giải mã ảnh ở cỡ ô, không giữ ảnh 1600 px trong bộ nhớ
         final cacheWidth = (width * MediaQuery.devicePixelRatioOf(context))
             .round();
-        final mealName = MealPhotosStatus.inSentence(meal);
         final tiles = [
-          for (final (i, photo) in meal.photos.indexed)
+          for (final (i, photo) in photos.indexed)
             _PhotoTile(
               photo: photo,
               onDelete: onDelete,
@@ -549,28 +556,29 @@ class _PhotoTile extends StatelessWidget {
             ),
           ),
         ),
-        Positioned(
-          top: 0,
-          right: 0,
-          child: IconButton(
-            tooltip: 'Xóa $semanticLabel',
-            onPressed: onDelete == null ? null : () => onDelete!(photo),
-            icon: DecoratedBox(
-              decoration: const BoxDecoration(
-                color: AppColors.surface,
-                shape: BoxShape.circle,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.space1),
-                child: Icon(
-                  AppIcons.close,
-                  size: AppSizes.iconInline,
-                  color: AppColors.dangerText,
+        if (onDelete case final delete?)
+          Positioned(
+            top: 0,
+            right: 0,
+            child: IconButton(
+              tooltip: 'Xóa $semanticLabel',
+              onPressed: () => delete(photo),
+              icon: DecoratedBox(
+                decoration: const BoxDecoration(
+                  color: AppColors.surface,
+                  shape: BoxShape.circle,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.space1),
+                  child: Icon(
+                    AppIcons.close,
+                    size: AppSizes.iconInline,
+                    color: AppColors.dangerText,
+                  ),
                 ),
               ),
             ),
           ),
-        ),
       ],
     );
   }

@@ -39,6 +39,10 @@ class LiveAttendanceSource implements AttendanceSource {
       baseLocked: day['baseLocked'] == true,
       reopened: day['unlock'] != null,
       now: day['now'] as String?,
+      serverTime: DateTime.tryParse(day['serverTime']?.toString() ?? ''),
+      unlockUntil: DateTime.tryParse(
+        day['unlock']?['validUntil']?.toString() ?? '',
+      ),
       afternoonStart: data['afternoonStart'] as String?,
       latestAfternoonArrival: data['latestAfternoonArrival'] as String?,
     );
@@ -103,10 +107,8 @@ class LiveAttendanceSource implements AttendanceSource {
 
   // BE xem map rỗng là dùng mặc định. Gửi false rõ ràng cho lựa chọn không ăn.
   static Map<String, bool> _mealPayload(KidAttendance kid) => {
-    if (kid.meals.isEmpty)
-      for (final session in MealSession.values) session.code: false
-    else
-      for (final entry in kid.meals.entries) entry.key.code: entry.value,
+    for (final session in MealSession.values)
+      session.code: kid.meals[session] == true,
   };
 
   @override

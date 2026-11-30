@@ -4,11 +4,29 @@ import 'package:carenest_app/features/parent/evaluation/domain/evaluation.dart';
 import 'package:carenest_app/features/teacher/daily_review/data/live_daily_review_source.dart';
 import 'package:carenest_app/features/teacher/daily_review/data/live_kid_evaluation_source.dart';
 import 'package:carenest_app/features/teacher/daily_review/domain/daily_review.dart';
+import 'package:carenest_app/features/teacher/school_year/domain/school_year.dart';
+import 'package:carenest_app/features/teacher/school_year/presentation/selected_school_year.dart';
 
 import '../../../helpers/live_fakes.dart';
 
 void main() {
   final session = FakeLiveSession(['TEACHER']);
+  const currentDevelopmentPath =
+      'GET /assessment/children/5/development?start=2026-09-01&end=2026-12-02';
+  const schoolYears = [
+    {
+      'id': 2,
+      'status': 'CLOSED',
+      'startDate': '2025-09-05',
+      'endDate': '2026-05-29',
+    },
+    {
+      'id': 1,
+      'status': 'ACTIVE',
+      'startDate': '2026-09-01',
+      'endDate': '2027-05-31',
+    },
+  ];
 
   test('loadDay_mapsRowsAbsentAndCriteria', () async {
     final api = ScriptedApi(session, {
@@ -112,7 +130,8 @@ void main() {
 
   test('kidEvaluation_groupsDaysByWeekAndMapsYearEnd', () async {
     final api = ScriptedApi(session, {
-      'GET /assessment/children/5/development': (_) => {
+      'GET /school-years': (_) => schoolYears,
+      currentDevelopmentPath: (_) => {
         'days': [
           {
             'date': '2026-11-24',
@@ -141,7 +160,10 @@ void main() {
         ],
       },
     });
-    final book = await LiveKidEvaluationSource(api).load('5');
+    final book = await LiveKidEvaluationSource(
+      api,
+      clock: () => DateTime(2026, 12, 2, 8),
+    ).load('5');
     expect(book.weeks.single.from, DateTime(2026, 11, 23));
     final day = book.weeks.single.days.single;
     expect(day.meals[MealSession.lunch], EatingLevel.finished);
@@ -151,9 +173,48 @@ void main() {
     expect(book.yearEnd?.programCompleted, isTrue);
   });
 
+  test('kidEvaluation_dayTabOnlyRequestsYearAndChildDevelopment', () async {
+    final api = ScriptedApi(session, {
+      'GET /school-years': (_) => schoolYears,
+      currentDevelopmentPath: (_) => {
+        'cls': {'id': 3},
+        'yearEnd': [
+          {'id': 1, 'status': 'CONFIRMED'},
+        ],
+      },
+    });
+    await LiveKidEvaluationSource(
+      api,
+      clock: () => DateTime(2026, 12, 2),
+    ).loadTab('5', EvaluationTab.day);
+    expect(api.calls, ['GET /school-years', currentDevelopmentPath]);
+  });
+
+  test('kidEvaluation_usesSelectedClosedYearDates', () async {
+    addTearDown(SelectedSchoolYear.reset);
+    SelectedSchoolYear.notifier.value = const SchoolYear(
+      id: '2',
+      label: '2025–2026',
+      status: SchoolYearStatus.closed,
+      className: 'Mầm 3A',
+    );
+    const path =
+        'GET /assessment/children/5/development?start=2025-09-05&end=2026-05-29';
+    final api = ScriptedApi(session, {
+      'GET /school-years': (_) => schoolYears,
+      path: (_) => <String, Object?>{},
+    });
+    await LiveKidEvaluationSource(
+      api,
+      clock: () => DateTime(2026, 12, 2),
+    ).load('5');
+    expect(api.calls, ['GET /school-years', path]);
+  });
+
   test('kidEvaluation_mapsWeeklyThemeSemesterYearSheetConfirmedOnly', () async {
     final api = ScriptedApi(session, {
-      'GET /assessment/children/5/development': (_) => {
+      'GET /school-years': (_) => schoolYears,
+      currentDevelopmentPath: (_) => {
         'cls': {'id': 12},
         'days': <Object>[],
         'yearEnd': [
@@ -274,7 +335,10 @@ void main() {
         ],
       },
     });
-    final book = await LiveKidEvaluationSource(api).load('5');
+    final book = await LiveKidEvaluationSource(
+      api,
+      clock: () => DateTime(2026, 12, 2),
+    ).load('5');
     expect(book.weeklyComments.single.paragraphs, ['Ổn', 'Tốt']);
     expect(book.weeklyComments.single.teacherName, 'Cô Hoa');
     final theme = book.themes.single;

@@ -121,3 +121,8 @@ Plan gồm cả phần BE. Đặt ở repo App vì chưa được phép sửa re
 - App: `node scripts/verify.mjs` → `VERIFY PASS full | format ok | design ok | analyze ok | tests 676 fail 0 skip 0`
 - Khác plan: làm liền 2 phase theo yêu cầu user; test BE đặt trong `ParentMenuIntegrationTest` (đã có test thực đơn lớp); thêm `parseDays` trong `live_weekly_menu_source.dart` để dùng chung; không cần sửa `fake_weekly_menu_source.dart`.
 - Tiếp: kiểm trên điện thoại; mã Jira; chép phần BE sang plan BE.
+
+### 2026-11-30 — Khôi phục API ảnh ở BE local
+- App đã có phần đọc nhiều ảnh. BE local thiếu `meals[].photos` và endpoint tải nên màn hiện “Chưa có ảnh bữa ăn”.
+- BE bổ sung danh sách ảnh theo ngày, bữa và điểm trường, đồng thời kiểm tra phân công lớp khi tải ảnh.
+- `ParentMenuIntegrationTest` 14/14, kiểm cả bữa có ảnh nhưng chưa có món, ảnh cơ sở khác và tuần chưa công bố. Test App liên quan 34/34. Verify toàn App dừng ở lỗi định dạng có sẵn ngoài phần thực đơn.

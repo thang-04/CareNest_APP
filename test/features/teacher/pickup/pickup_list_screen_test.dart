@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:carenest_app/core/constants/app_icons.dart';
 import 'package:carenest_app/core/theme/app_theme.dart';
 import 'package:carenest_app/core/widgets/app_button.dart';
 import 'package:carenest_app/features/teacher/pickup/data/fake_pickup_source.dart';
@@ -64,6 +65,53 @@ void main() {
     final calls = find.widgetWithText(AppButton, 'Gọi');
     expect(calls, findsWidgets);
     expect(tester.widget<AppButton>(calls.first).onPressed, isNotNull);
+  });
+
+  testWidgets('Chạm ảnh giữ chỗ mở xác nhận qua điện thoại của phụ huynh', (
+    tester,
+  ) async {
+    final source = FakePickupSource();
+    var done = false;
+    await pump(
+      tester,
+      PickupVerifyScreen(
+        childId: 'k-05',
+        source: source,
+        onDone: () => done = true,
+      ),
+    );
+    final guardian = FakePickupSource.guardiansOf('k-05').single;
+    await tester.tap(find.byIcon(AppIcons.person).last);
+    await tester.pumpAndSettle();
+    expect(find.text('Ghi kết quả gọi phụ huynh'), findsOneWidget);
+    expect(find.widgetWithText(AppButton, 'Gọi phụ huynh'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text(
+          '${guardian.relationship.label} – ${guardian.fullName}',
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(source.requests, isEmpty);
+    final confirm = find.widgetWithText(AppButton, 'Trả trẻ');
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(source.requests, isEmpty);
+    expect(find.text('Ghi nội dung cuộc gọi với phụ huynh.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'Mẹ xác nhận bố đón bé.');
+    await tester.tap(confirm);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(done, isTrue);
+    expect(
+      source.requests.single.verification,
+      PickupVerification.phoneConfirmed,
+    );
+    expect(source.requests.single.note, 'Mẹ xác nhận bố đón bé.');
+    expect(source.requests.single.handoverTime, isNull);
   });
 
   testWidgets('Trả trẻ gọi onVerify với bé đang chờ đón', (tester) async {

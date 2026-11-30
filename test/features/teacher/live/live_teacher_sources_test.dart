@@ -1,15 +1,20 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:carenest_app/core/integration/mobile_api.dart';
+import 'package:carenest_app/core/theme/app_theme.dart';
 import 'package:carenest_app/features/teacher/attendance/data/live_attendance_source.dart';
 import 'package:carenest_app/features/teacher/attendance/domain/attendance.dart';
 import 'package:carenest_app/features/shared/school_menu/data/live_teacher_menu_source.dart';
 import 'package:carenest_app/features/teacher/activity_schedule/data/live_activity_schedule_source.dart';
+import 'package:carenest_app/features/teacher/activity_schedule/presentation/screens/activity_schedule_screen.dart';
 import 'package:carenest_app/features/teacher/class_roster/data/live_class_roster_source.dart';
 import 'package:carenest_app/features/teacher/class_roster/data/live_teacher_classes.dart';
 import 'package:carenest_app/features/teacher/class_roster/domain/class_roster.dart';
 import 'package:carenest_app/features/teacher/daily_health/data/live_daily_health_source.dart';
 import 'package:carenest_app/features/teacher/daily_health/domain/daily_health.dart';
+import 'package:carenest_app/features/teacher/school_year/domain/school_year.dart';
+import 'package:carenest_app/features/teacher/school_year/presentation/selected_school_year.dart';
 import 'package:carenest_app/features/teacher/teacher_home/data/live_teacher_home_source.dart';
 import 'package:carenest_app/features/teacher/teacher_home/domain/teacher_today.dart';
 
@@ -128,6 +133,79 @@ void main() {
     expect(roster.className, 'Nhà trẻ 2');
   });
 
+  test('Danh sách lớp cũ đọc sổ tại ngày cuối có quyền xem', () async {
+    final api = ScriptedApi(session, {
+      'GET /attendance/classes?schoolYearId=2': (_) => [
+        {
+          'id': 25,
+          'name': 'Lớp cũ',
+          'historicalReadOnly': true,
+          'lastReadableDate': '2026-05-15',
+        },
+      ],
+      'GET /classes/25/attendance?date=2026-05-15': (_) => {
+        'children': [
+          {
+            'child': {
+              'id': 42,
+              'fullName': 'Bé thử',
+              'dateOfBirth': '2020-06-01',
+            },
+          },
+        ],
+      },
+    });
+    final roster = await LiveClassRosterSource(
+      api,
+      schoolYearId: () => '2',
+    ).loadRoster('25');
+    expect(roster.kids.single.fullName, 'Bé thử');
+    expect(roster.kids.single.ageLabel, '5 tuổi');
+    expect(api.calls, [
+      'GET /attendance/classes?schoolYearId=2',
+      'GET /classes/25/attendance?date=2026-05-15',
+    ]);
+  });
+
+  testWidgets('Lịch năm cũ mở ở tuần cuối trong phân công', (tester) async {
+    addTearDown(SelectedSchoolYear.reset);
+    SelectedSchoolYear.notifier.value = const SchoolYear(
+      id: '2',
+      label: '2025–2026',
+      status: SchoolYearStatus.closed,
+      className: 'Lớp cũ',
+    );
+    final api = ScriptedApi(session, {
+      'GET /attendance/classes?schoolYearId=2': (_) => [
+        {'id': 25, 'lastReadableDate': '2026-05-15'},
+      ],
+      'GET /classes/25/teaching-activities?weekStart=2026-05-11': (_) => {
+        'weekStart': '2026-05-11',
+        'days': [
+          {
+            'date': '2026-05-15',
+            'activities': [
+              {'label': 'Hoạt động cũ', 'topic': 'Vẽ tranh'},
+            ],
+          },
+        ],
+      },
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildLightTheme(),
+        home: ActivityScheduleScreen(
+          initialDay: DateTime(2026, 11, 30),
+          classId: '25',
+          source: LiveActivityScheduleSource(api),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Hoạt động cũ'), findsOneWidget);
+    expect(find.text('Hoạt động ngày 15/05'), findsOneWidget);
+  });
+
   group('attendance', () {
     test('loadSheet_mapsRowsAndDay', () async {
       final result = await LiveAttendanceSource(
@@ -219,7 +297,7 @@ void main() {
           {
             'childId': 101,
             'status': 'PRESENT',
-            'meals': {'LUNCH': true},
+            'meals': {'MORNING': false, 'LUNCH': true, 'AFTERNOON': false},
           },
           {'childId': 103, 'status': 'UNEXCUSED'},
         ],

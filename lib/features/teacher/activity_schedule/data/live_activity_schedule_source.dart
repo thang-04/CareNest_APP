@@ -1,6 +1,7 @@
 import 'package:carenest_app/core/integration/api_dates.dart';
 import 'package:carenest_app/core/integration/mobile_api.dart';
 import 'package:carenest_app/features/teacher/activity_schedule/domain/activity_schedule.dart';
+import 'package:carenest_app/features/teacher/class_roster/data/live_teacher_classes.dart';
 
 /// Hoạt động dạy học lấy từ kế hoạch ngày đã ban hành; ứng dụng chỉ xem.
 class LiveActivityScheduleSource implements ActivityScheduleSource {
@@ -11,6 +12,15 @@ class LiveActivityScheduleSource implements ActivityScheduleSource {
   final DateTime Function() _clock;
 
   DateTime get today => _api.devClock?.businessNow() ?? _clock();
+
+  Future<DateTime?> lastReadableDate(
+    String classId,
+    String schoolYearId,
+  ) async {
+    final classes = await loadTeacherClasses(_api, schoolYearId: schoolYearId);
+    return classes.where((c) => c.id == classId).firstOrNull?.lastReadableDate;
+  }
+
   @override
   Future<WeekSchedule> loadWeek(String classId, {DateTime? weekOf}) async {
     final now = weekOf ?? today;

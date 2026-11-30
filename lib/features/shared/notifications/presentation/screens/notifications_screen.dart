@@ -43,6 +43,8 @@ class NotificationsScreen extends StatefulWidget {
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
   List<AppNotification>? _items;
+  int _unreadCount = 0;
+  int _loadRevision = 0;
   Object? _error;
   bool _unreadOnly = false;
   bool _marking = false;
@@ -55,12 +57,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Future<void> _load() async {
+    final revision = ++_loadRevision;
     setState(() => _error = null);
     try {
-      final items = await widget.source.load(widget.role);
-      if (mounted) setState(() => _items = items);
+      final feed = await widget.source.load(widget.role);
+      if (!mounted || revision != _loadRevision) return;
+      setState(() {
+        _items = feed.items;
+        _unreadCount = feed.unreadCount;
+      });
     } catch (error) {
-      if (mounted) setState(() => _error = error);
+      if (mounted && revision == _loadRevision) setState(() => _error = error);
     }
   }
 
@@ -70,9 +77,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       _markFailed = false;
     });
     try {
-      await widget.source.markAllRead();
+      final count = await widget.source.markAllRead();
       if (mounted) {
-        setState(() => _items = [for (final item in _items!) item.markRead()]);
+        _loadRevision++;
+        setState(() {
+          _items = [
+            for (final item in _items ?? const <AppNotification>[])
+              item.markRead(),
+          ];
+          _unreadCount = count;
+        });
+        if (count > 0) await _load();
       }
     } catch (_) {
       if (mounted) setState(() => _markFailed = true);
@@ -85,12 +100,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     await widget.onOpen(item.id);
     if (!mounted) return;
     if (widget.source is FakeNotificationSource) {
-      setState(
-        () => _items = [
+      setState(() {
+        _items = [
           for (final other in _items!)
             other.id == item.id ? other.markRead() : other,
-        ],
-      );
+        ];
+        _unreadCount = _items!.where((item) => item.unread).length;
+      });
     } else {
       await _load();
     }
@@ -100,7 +116,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final items = _items;
-    final unread = items?.where((item) => item.unread).length ?? 0;
+    final unread = _unreadCount;
     final visible = items == null
         ? const <AppNotification>[]
         : _unreadOnly
@@ -165,7 +181,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               )
             else if (items == null)
               const AppSkeletonList(rows: 4)
-            else if (visible.isEmpty)
+            else if (visible.isEmpty && (!_unreadOnly || unread == 0))
               AppEmptyState(
                 icon: AppIcons.bell,
                 title: _unreadOnly
@@ -184,6 +200,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 _NotificationCard(item: item, onTap: () => _open(item)),
                 const SizedBox(height: AppSpacing.space3),
               ],
+            if (_error == null &&
+                _unreadOnly &&
+                items != null &&
+                visible.length < unread)
+              const Text(
+                'Một số thông báo chưa đọc nằm ngoài 100 tin mới nhất.',
+              ),
           ],
         ),
       ),

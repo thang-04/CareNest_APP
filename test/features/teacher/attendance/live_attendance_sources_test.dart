@@ -106,6 +106,12 @@ void main() {
             ),
             meals: const {MealSession.afternoon: true},
           ),
+          const KidAttendance(
+            childId: '9',
+            fullName: 'C',
+            status: AttendanceStatus.present,
+            meals: {MealSession.lunch: true, MealSession.afternoon: false},
+          ),
         ]);
         expect(body, {
           'date': '2026-11-25',
@@ -118,7 +124,12 @@ void main() {
             {
               'childId': 8,
               'status': 'EXCUSED',
-              'meals': {'AFTERNOON': true},
+              'meals': {'MORNING': false, 'LUNCH': false, 'AFTERNOON': true},
+            },
+            {
+              'childId': 9,
+              'status': 'PRESENT',
+              'meals': {'MORNING': false, 'LUNCH': true, 'AFTERNOON': false},
             },
           ],
         });
@@ -155,7 +166,7 @@ void main() {
         expect(body, {
           'date': '2026-11-25',
           'participates': true,
-          'meals': {'LUNCH': true},
+          'meals': {'MORNING': false, 'LUNCH': true, 'AFTERNOON': false},
         });
       },
     );

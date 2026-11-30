@@ -7,6 +7,29 @@ import 'package:carenest_app/features/kitchen/food_samples/domain/food_samples.d
 import '../../../helpers/live_fakes.dart';
 
 const _today = '2026-11-25';
+const notes = [
+  DishNoteInput(
+    dishId: 2,
+    weight: '100 g',
+    container: 'Hộp',
+    temperature: '4 °C',
+  ),
+  DishNoteInput(
+    dishId: 3,
+    weight: '150 g',
+    container: 'Hộp',
+    temperature: '4 °C',
+  ),
+];
+final expectedDetails = [
+  for (final note in notes)
+    {
+      'dishId': note.dishId,
+      'weight': note.weight,
+      'container': note.container,
+      'temperature': note.temperature,
+    },
+];
 
 Map<String, Object?> _sample(
   int id, {
@@ -69,7 +92,12 @@ void main() {
 
   ScriptedApi api(List<Map<String, Object?>> samples) => ScriptedApi(session, {
     'GET /nutrition/kitchen/day': (_) => _kitchenDay(),
-    'GET /meal-counts': (_) => {'today': _today, 'counts': <Object>[]},
+    'GET /meal-counts': (_) => {
+      'today': _today,
+      'counts': [
+        {'session': 'LUNCH', 'status': 'CONFIRMED'},
+      ],
+    },
     'GET /nutrition/food-samples?from=2026-10-26&to=2026-11-25': (_) => samples,
   });
 
@@ -86,6 +114,7 @@ void main() {
 
     expect(day.date, DateTime(2026, 11, 25));
     final lunch = day.sessions.single;
+    expect(lunch.mealCountConfirmed, isTrue);
     expect(lunch.label, 'Bữa trưa');
     expect(lunch.dishes.map((d) => d.name), ['Cháo thịt', 'Cơm, cá kho']);
     expect(lunch.dishes.first.blockLabel, 'Nhà trẻ');
@@ -110,31 +139,14 @@ void main() {
     };
     final source = LiveFoodSampleSource(scripted);
     await source.loadToday();
-    final saved = await source.saveSample(
-      session: 'LUNCH',
-      dishes: const [
-        DishNoteInput(
-          dishId: 3,
-          weight: '150 g',
-          container: 'Hộp inox',
-          temperature: '',
-        ),
-      ],
-    );
+    final saved = await source.saveSample(session: 'LUNCH', dishes: notes);
     expect(saved.sessions.single.sample?.id, 10);
     await expectLater(source.loadToday(), throwsStateError);
     expect(sent, {
       'date': _today,
       'session': 'LUNCH',
       'dishIds': [2, 3],
-      'dishDetails': [
-        {
-          'dishId': 3,
-          'weight': '150 g',
-          'container': 'Hộp inox',
-          'temperature': '',
-        },
-      ],
+      'dishDetails': expectedDetails,
     });
   });
 
@@ -147,15 +159,15 @@ void main() {
     };
     final day = await LiveFoodSampleSource(
       scripted,
-    ).saveSample(session: 'LUNCH', sampleId: 9, dishes: const []);
+    ).saveSample(session: 'LUNCH', sampleId: 9, dishes: notes);
     expect(scripted.calls, contains('PUT /nutrition/food-samples/9'));
     expect(day.sessions.single.samples.map((sample) => sample.id), [9, 8]);
     expect(sent, {
       'date': _today,
       'session': 'LUNCH',
-      'dishIds': [3],
+      'dishIds': [2, 3],
       'note': 'Ghi chú đã lưu',
-      'dishDetails': <Object>[],
+      'dishDetails': expectedDetails,
     });
   });
 
