@@ -5,6 +5,7 @@ import 'package:carenest_app/features/parent/school_year/presentation/parent_sel
 import 'package:carenest_app/core/integration/mobile_api.dart';
 import 'package:carenest_app/core/storage/last_mode_store.dart';
 import 'package:carenest_app/core/widgets/app_coming_soon.dart';
+import 'package:carenest_app/core/widgets/app_hero_header.dart';
 import 'package:carenest_app/features/auth/presentation/screens/activation_screen.dart';
 import 'package:carenest_app/features/parent/leave_notice/presentation/screens/leave_notice_list_screen.dart';
 import 'package:carenest_app/features/parent/parent_home/data/fake_parent_home_source.dart';
@@ -62,6 +63,40 @@ void main() {
       ];
     },
   });
+
+  testWidgets(
+    'Chuông và tab dùng tổng chưa đọc của BE và cùng giảm khi đánh dấu',
+    (tester) async {
+      final session = FakeLiveSession(['PARENT'], childIds: [5]);
+      final api = parentApi(session);
+      api.routes['GET /me/notifications?limit=1'] = (_) => {'unreadCount': 8};
+      api.routes['GET /me/notifications?limit=100'] = (_) => {
+        'unreadCount': 8,
+        'items': [
+          {'id': 77, 'title': 'Tin mẫu', 'readAt': null},
+        ],
+      };
+      api.routes['POST /me/notifications/read-all'] = (_) => {'unreadCount': 0};
+      await pumpLiveApp(
+        tester,
+        session,
+        api: api,
+        location: RoutePaths.parentToday,
+      );
+      expect(tester.widget<AppHeroBell>(find.byType(AppHeroBell)).unread, 8);
+
+      await tester.tap(find.byType(AppHeroBell));
+      await tester.pumpAndSettle();
+      expect(find.text('Chưa đọc (8)'), findsOneWidget);
+      await tester.tap(find.text('Đánh dấu đã đọc'));
+      await tester.pumpAndSettle();
+      expect(find.text('Chưa đọc (0)'), findsOneWidget);
+
+      await tester.tap(find.text('Trang chủ').last);
+      await tester.pumpAndSettle();
+      expect(tester.widget<AppHeroBell>(find.byType(AppHeroBell)).unread, 0);
+    },
+  );
 
   /// Điểm danh tháng hiện tại của bé 5: khoảng từ ngày 1 tới hôm nay (giờ máy).
   void addAttendance(ScriptedApi api) {
@@ -315,7 +350,10 @@ void main() {
       'GET /nutrition/meal-photos?date=2026-11-25': (_) => <Object>[],
       'GET /nutrition/food-samples?from=2026-10-26&to=2026-11-25': (_) =>
           <Object>[],
-      'GET /me/notifications': (_) => {'unreadCount': 0, 'items': <Object>[]},
+      'GET /me/notifications?limit=100': (_) => {
+        'unreadCount': 0,
+        'items': <Object>[],
+      },
     });
     await pumpLiveApp(
       tester,

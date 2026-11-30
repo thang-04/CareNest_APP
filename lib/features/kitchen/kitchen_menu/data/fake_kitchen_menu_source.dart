@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:carenest_app/features/kitchen/kitchen_menu/domain/kitchen_menu.dart';
 import 'package:carenest_app/features/parent/parent_home/data/fake_parent_home_source.dart';
 
@@ -32,6 +34,10 @@ class FakeKitchenMenuSource implements KitchenMenuSource {
       ),
     ],
   );
+
+  @override
+  Future<Uint8List> loadPhoto(String photoId) =>
+      Future.error(StateError('Ảnh giả không có tệp'));
 
   @override
   Future<KitchenMenuDay> loadDay([DateTime? date]) async {

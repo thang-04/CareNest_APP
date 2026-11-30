@@ -97,6 +97,38 @@ Future<void> tap(WidgetTester tester, Finder target) async {
 }
 
 void main() {
+  testWidgets('Đủ thông tin vẫn chờ hiệu phó chốt bữa', (tester) async {
+    final day = DateTime(2026, 11, 30);
+    await pumpSamples(
+      tester,
+      source: _DaySource(
+        FoodSampleDay(
+          date: day,
+          campusLabel: '',
+          toDispose: const [],
+          sessions: const [
+            SampleSession(
+              session: 'LUNCH',
+              label: 'Bữa trưa',
+              dishes: [SampleDish(id: 2, name: 'Cháo')],
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(find.text('Chờ hiệu phó chốt suất ăn của bữa này.'), findsOneWidget);
+    await tap(tester, dish(2));
+    for (final entry in ['100 g', '4 °C', 'Hộp inox'].asMap().entries) {
+      await tester.enterText(field(entry.key), entry.value);
+    }
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<AppButton>(find.widgetWithText(AppButton, 'Lưu mẫu bữa trưa'))
+          .onPressed,
+      isNull,
+    );
+  });
   testWidgets('Lọc ngày chỉ xem mẫu của ngày chọn và quay về hôm nay', (
     tester,
   ) async {
@@ -154,6 +186,13 @@ void main() {
     await tap(tester, dish(21));
     await tester.enterText(field(0), '150 g');
     await tester.pumpAndSettle();
+    final save = find.widgetWithText(AppButton, 'Lưu mẫu bữa trưa');
+    expect(tester.widget<AppButton>(save).onPressed, isNull);
+    for (final id in [22, 23]) {
+      await tap(tester, dish(id));
+      await tester.enterText(field(0), '150 g');
+      await tester.pumpAndSettle();
+    }
     await tap(tester, find.text('Lưu mẫu bữa trưa'));
     expect(find.textContaining('Chưa lưu được mẫu'), findsOneWidget);
     expect(tester.widget<TextField>(field(0)).controller!.text, '150 g');
@@ -210,7 +249,7 @@ void main() {
             SampleSession(
               session: 'LUNCH',
               label: 'Bữa trưa',
-              dishes: const [],
+              dishes: const [SampleDish(id: 2, name: 'Món 2')],
               sample: sample(1),
               otherSamples: [sample(2)],
             ),

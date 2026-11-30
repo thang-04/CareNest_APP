@@ -54,6 +54,7 @@ class _TeacherRewardsScreenState extends State<TeacherRewardsScreen> {
 
   TeacherRewards? _data;
   TicketBoard? _board;
+  TicketSummary? _summary;
   Object? _error;
   int _seq = 0;
 
@@ -70,11 +71,15 @@ class _TeacherRewardsScreenState extends State<TeacherRewardsScreen> {
       _error = null;
       _board = null;
       _data = null;
+      _summary = null;
     });
     try {
-      if (_top == _Top.proposals || _sub == _Sub.all) {
+      if (_top == _Top.proposals) {
         final data = await _source.load(_classId);
         if (mounted && seq == _seq) setState(() => _data = data);
+      } else if (_sub == _Sub.all) {
+        final summary = await _source.loadSummary(_classId);
+        if (mounted && seq == _seq) setState(() => _summary = summary);
       } else {
         final board = await _source.loadBoard(
           _classId,
@@ -323,35 +328,31 @@ class _TeacherRewardsScreenState extends State<TeacherRewardsScreen> {
   }
 
   List<Widget> _allTickets() {
-    final data = _data;
-    if (data == null) return const [AppSkeletonList(rows: 5)];
-    final weekly = data.children.fold(0, (sum, c) => sum + c.weeklyTickets);
-    final monthly = data.children.fold(0, (sum, c) => sum + c.monthlyTickets);
+    final summary = _summary;
+    if (summary == null) return const [AppSkeletonList(rows: 5)];
     return [
       AppStatRow(
         tiles: [
           AppStatTile(
-            value: '$weekly',
+            value: '${summary.weekly}',
             label: 'Phiếu tuần',
             tone: AppStatusTone.blue,
           ),
           AppStatTile(
-            value: '$monthly',
+            value: '${summary.monthly}',
             label: 'Phiếu tháng',
             tone: AppStatusTone.green,
           ),
         ],
       ),
       const SizedBox(height: AppSpacing.space3),
-      for (final child in data.children) ...[
+      for (final child in summary.rows) ...[
         AppCard(
           flush: true,
           child: AppListRow(
             leading: AppAvatar(childId: child.childId, name: child.fullName),
             title: child.fullName,
-            subtitle: Text(
-              '${child.weeklyTickets} tuần · ${child.monthlyTickets} tháng',
-            ),
+            subtitle: Text('${child.weekly} tuần · ${child.monthly} tháng'),
           ),
         ),
         const SizedBox(height: AppSpacing.space2),

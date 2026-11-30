@@ -48,6 +48,8 @@ class SampleMeal {
   /// Số phút còn lại khi đang mở giờ, theo giờ máy chủ
   final int? minutesLeft;
   final List<SamplePhoto> photos;
+  static const maxPhotos = 5;
+  bool get atPhotoLimit => photos.length >= maxPhotos;
 
   /// "10:30–11:30"
   String get windowLabel => '${opensAt ?? ''}–${closesAt ?? ''}';

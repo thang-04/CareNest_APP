@@ -12,6 +12,7 @@ import 'package:carenest_app/core/widgets/app_skeleton.dart';
 import 'package:carenest_app/core/widgets/app_state_view.dart';
 import 'package:carenest_app/features/kitchen/kitchen_menu/data/fake_kitchen_menu_source.dart';
 import 'package:carenest_app/features/kitchen/kitchen_menu/domain/kitchen_menu.dart';
+import 'package:carenest_app/features/kitchen/meal_photos/presentation/widgets/meal_photo_widgets.dart';
 
 /// Bếp · tab Thực đơn (phương án B, user 25/11): thực đơn đã công bố của ngày đang chọn, món theo
 /// bữa × khối (NUT-08, NUT-13). Chỉ xem; đổi ngày trong tuần bằng dải ngày.
@@ -19,9 +20,11 @@ class KitchenMenuScreen extends StatefulWidget {
   const KitchenMenuScreen({
     super.key,
     this.source = const FakeKitchenMenuSource(),
+    this.photoChanges,
   });
 
   final KitchenMenuSource source;
+  final Listenable? photoChanges;
 
   @override
   State<KitchenMenuScreen> createState() => _KitchenMenuScreenState();
@@ -31,6 +34,36 @@ class _KitchenMenuScreenState extends State<KitchenMenuScreen> {
   /// null ⇒ hôm nay theo máy chủ (lần mở đầu)
   DateTime? _date;
   late Future<KitchenMenuDay> _day = widget.source.loadDay();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.photoChanges?.addListener(_reload);
+  }
+
+  @override
+  void didUpdateWidget(KitchenMenuScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.photoChanges != widget.photoChanges) {
+      oldWidget.photoChanges?.removeListener(_reload);
+      widget.photoChanges?.addListener(_reload);
+    }
+    if (oldWidget.source != widget.source) _reload();
+  }
+
+  @override
+  void dispose() {
+    widget.photoChanges?.removeListener(_reload);
+    super.dispose();
+  }
+
+  Future<void> _reload() async {
+    final future = widget.source.loadDay(_date);
+    setState(() {
+      _day = future;
+    });
+    await future.then<void>((_) {}, onError: (Object _) {});
+  }
 
   void _open(DateTime date) => setState(() {
     _date = date;
@@ -52,49 +85,57 @@ class _KitchenMenuScreenState extends State<KitchenMenuScreen> {
               for (var i = 0; i < 5; i++)
                 DateTime(monday.year, monday.month, monday.day + i),
           ];
-          return ListView(
-            padding: const EdgeInsets.all(AppSpacing.pagePadding),
-            children: [
-              Semantics(
-                header: true,
-                child: Text('Thực đơn', style: textTheme.headlineSmall),
-              ),
-              const SizedBox(height: AppSpacing.space4),
-              if (monday != null) ...[
-                AppCard(
-                  dense: true,
-                  child: Row(
-                    children: [
-                      IconButton(
-                        tooltip: 'Tuần trước',
-                        icon: const Icon(AppIcons.back),
-                        onPressed: () => _open(
-                          DateTime(monday.year, monday.month, monday.day - 7),
-                        ),
-                      ),
-                      Expanded(
-                        child: Text(
-                          'Tuần ${DateLabels.dayMonth(monday)} – ${DateLabels.date(days.last)}',
-                          textAlign: TextAlign.center,
-                          style: textTheme.titleSmall,
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Tuần sau',
-                        icon: const Icon(AppIcons.chevronRight),
-                        onPressed: () => _open(
-                          DateTime(monday.year, monday.month, monday.day + 7),
-                        ),
-                      ),
-                    ],
-                  ),
+          return RefreshIndicator(
+            onRefresh: _reload,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(AppSpacing.pagePadding),
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text('Thực đơn', style: textTheme.headlineSmall),
                 ),
-                const SizedBox(height: AppSpacing.space3),
-                AppDayStrip(days: days, selected: selected!, onChanged: _open),
                 const SizedBox(height: AppSpacing.space4),
+                if (monday != null) ...[
+                  AppCard(
+                    dense: true,
+                    child: Row(
+                      children: [
+                        IconButton(
+                          tooltip: 'Tuần trước',
+                          icon: const Icon(AppIcons.back),
+                          onPressed: () => _open(
+                            DateTime(monday.year, monday.month, monday.day - 7),
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            'Tuần ${DateLabels.dayMonth(monday)} – ${DateLabels.date(days.last)}',
+                            textAlign: TextAlign.center,
+                            style: textTheme.titleSmall,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Tuần sau',
+                          icon: const Icon(AppIcons.chevronRight),
+                          onPressed: () => _open(
+                            DateTime(monday.year, monday.month, monday.day + 7),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.space3),
+                  AppDayStrip(
+                    days: days,
+                    selected: selected!,
+                    onChanged: _open,
+                  ),
+                  const SizedBox(height: AppSpacing.space4),
+                ],
+                ..._content(context, snapshot),
               ],
-              ..._content(context, snapshot),
-            ],
+            ),
           );
         },
       ),
@@ -110,9 +151,7 @@ class _KitchenMenuScreenState extends State<KitchenMenuScreen> {
         AppErrorState(
           title: 'Chưa tải được thực đơn',
           message: loadFailureMessage(snapshot.error),
-          onRetry: () => setState(() {
-            _day = widget.source.loadDay(_date);
-          }),
+          onRetry: _reload,
         ),
       ];
     }
@@ -252,11 +291,25 @@ class _KitchenMenuScreenState extends State<KitchenMenuScreen> {
                       ],
                     ),
               ],
+              if (session.photos.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.space3),
+                MealPhotoGrid(
+                  mealName: session.label.toLowerCase(),
+                  photos: session.photos,
+                  loadPhoto: widget.source.loadPhoto,
+                ),
+              ],
             ],
           ),
         ),
         const SizedBox(height: AppSpacing.space3),
       ],
+      if (day.photoLoadFailed)
+        AppErrorState(
+          title: 'Chưa tải được ảnh bữa ăn',
+          message: 'Kéo xuống để tải lại ảnh.',
+          onRetry: _reload,
+        ),
       Text(
         'Chỉ xem. Số trẻ dị ứng theo khai báo, không theo điểm danh; món không có cảnh báo chưa chắc an toàn.',
         style: textTheme.bodySmall?.copyWith(color: AppColors.textMuted),

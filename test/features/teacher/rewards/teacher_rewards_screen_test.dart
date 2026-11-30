@@ -133,6 +133,7 @@ void main() {
     expect(find.text('Phiếu tuần'), findsOneWidget);
     expect(find.text('Phiếu tháng'), findsOneWidget);
     expect(find.text('Nguyễn Minh Anh'), findsOneWidget);
+    expect(find.text('4 tuần · 1 tháng'), findsOneWidget);
 
     await tester.tap(find.text('Tuần'));
     await tester.pumpAndSettle();
@@ -190,6 +191,10 @@ void main() {
 }
 
 class _FailingSource extends FakeTeacherRewardSource {
+  @override
+  Future<TicketSummary> loadSummary(String classId, {DateTime? month}) =>
+      Future.error(Exception('mạng'));
+
   @override
   Future<TeacherRewards> load(String classId) =>
       Future.error(Exception('mạng'));

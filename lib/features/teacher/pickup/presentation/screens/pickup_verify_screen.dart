@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:carenest_app/core/widgets/app_avatar.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:carenest_app/core/constants/app_icons.dart';
 import 'package:carenest_app/core/constants/colors.dart';
 import 'package:carenest_app/core/constants/sizes.dart';
+import 'package:carenest_app/core/integration/load_failure.dart';
 import 'package:carenest_app/core/layouts/app_bottom_dock.dart';
 import 'package:carenest_app/core/utils/date_labels.dart';
 import 'package:carenest_app/core/widgets/app_banner.dart';
@@ -18,6 +20,14 @@ import 'package:carenest_app/core/widgets/app_text_field.dart';
 import 'package:carenest_app/features/teacher/pickup/data/fake_pickup_source.dart';
 import 'package:carenest_app/features/teacher/pickup/domain/pickup.dart';
 
+Future<bool> _openDialer(String phone) async {
+  try {
+    return await launchUrl(Uri(scheme: 'tel', path: phone));
+  } on PlatformException {
+    return false;
+  }
+}
+
 /// Trả trẻ một bé — mockup T06, field theo BE `PickupChildResponse` / `PickupRequest` (PCK-02):
 /// GV so người đón với ảnh phụ huynh trên hồ sơ. Khớp ⇒ "Trả trẻ" (PHOTO_MATCH). Không khớp hoặc
 /// chưa có ảnh ⇒ gọi phụ huynh rồi ghi nội dung cuộc gọi: trả (PHONE_CONFIRMED) hoặc không trả
@@ -28,7 +38,6 @@ class PickupVerifyScreen extends StatefulWidget {
     required this.childId,
     required this.onDone,
     this.source,
-    this.now,
     this.callMode = false,
   });
 
@@ -37,9 +46,6 @@ class PickupVerifyScreen extends StatefulWidget {
   final String childId;
   final VoidCallback onDone;
   final PickupSource? source;
-
-  /// Đồng hồ cho test; mặc định giờ máy (BE vẫn kiểm tra giờ trả không sau hiện tại).
-  final DateTime Function()? now;
 
   @override
   State<PickupVerifyScreen> createState() => _PickupVerifyScreenState();
@@ -53,9 +59,6 @@ class _PickupVerifyScreenState extends State<PickupVerifyScreen> {
   String? _saveError;
   String? _callError;
   int? _selectedGuardianPosition;
-
-  /// Giờ trả GV chọn; null = giờ hiện tại (PCK-04: bắt buộc, không sau giờ hiện tại).
-  TimeOfDay? _pickedTime;
 
   @override
   void initState() {
@@ -93,30 +96,6 @@ class _PickupVerifyScreenState extends State<PickupVerifyScreen> {
         .trim();
   }
 
-  DateTime _now() => (widget.now ?? DateTime.now)();
-
-  String _handoverTime() {
-    final now = _now();
-    final picked = _pickedTime;
-    if (picked == null) return DateLabels.time24(now);
-    return DateLabels.time24(
-      DateTime(now.year, now.month, now.day, picked.hour, picked.minute),
-    );
-  }
-
-  Future<void> _chooseTime() async {
-    final now = _now();
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: _pickedTime ?? TimeOfDay.fromDateTime(now),
-      helpText: 'Giờ trả trẻ',
-    );
-    if (picked == null || !mounted) return;
-    // Không cho giờ sau hiện tại (BE kiểm tra lại)
-    final late = picked.hour * 60 + picked.minute > now.hour * 60 + now.minute;
-    setState(() => _pickedTime = late ? TimeOfDay.fromDateTime(now) : picked);
-  }
-
   Future<void> _submit(PickupRequest request) async {
     if (_saving) return;
     setState(() {
@@ -127,20 +106,19 @@ class _PickupVerifyScreenState extends State<PickupVerifyScreen> {
       await _source.record(request);
       if (!mounted) return;
       widget.onDone();
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _saveError = 'Chưa ghi nhận được. Kiểm tra mạng rồi thử lại.';
+        _saveError = loadFailureMessage(error);
       });
     }
   }
 
   /// Mở trình quay số của máy; không gọi được (máy tính bảng không SIM…) ⇒ báo và hiện số để gọi tay.
   Future<void> _call(PickupGuardian guardian) async {
-    final uri = Uri(scheme: 'tel', path: guardian.phone);
     setState(() => _callError = null);
-    final opened = await canLaunchUrl(uri) && await launchUrl(uri);
+    final opened = await _openDialer(guardian.phone);
     if (!opened && mounted) {
       setState(
         () => _callError =
@@ -154,23 +132,21 @@ class _PickupVerifyScreenState extends State<PickupVerifyScreen> {
       childId: widget.childId,
       verification: PickupVerification.photoMatch,
       guardianPosition: guardian.position,
-      handoverTime: _handoverTime(),
     ),
   );
 
-  Future<void> _recordCall() async {
+  Future<void> _recordCall([PickupGuardian? guardian]) async {
     final result = await showAppBottomSheet<(PickupVerification, String)>(
       context: context,
       title: 'Ghi kết quả gọi phụ huynh',
-      builder: (_) => const _CallOutcomeForm(),
+      builder: (_) => _CallOutcomeForm(guardian: guardian),
     );
-    if (result == null) return;
+    if (result == null || !mounted) return;
     final (verification, note) = result;
     await _submit(
       PickupRequest(
         childId: widget.childId,
         verification: verification,
-        handoverTime: verification.handedOver ? _handoverTime() : null,
         note: note,
       ),
     );
@@ -183,23 +159,28 @@ class _PickupVerifyScreenState extends State<PickupVerifyScreen> {
     final selectedGuardian = child?.guardians
         .where((guardian) => guardian.position == _selectedGuardianPosition)
         .firstOrNull;
+    final photoMatch = !widget.callMode && selectedGuardian?.photoUrl != null;
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.callMode ? 'Gọi phụ huynh' : 'Trả trẻ'),
       ),
       bottomNavigationBar:
-          !widget.callMode &&
-              child?.row.status == PickupStatus.waiting &&
+          child?.row.status == PickupStatus.waiting &&
               child!.guardians.isNotEmpty
           ? AppBottomDock(
               children: [
+                if (_saveError case final error?)
+                  AppBanner(kind: AppBannerKind.danger, message: error),
                 AppButton(
-                  label: 'Trả trẻ',
-                  icon: AppIcons.walk,
+                  label: photoMatch ? 'Trả trẻ' : 'Xác nhận qua điện thoại',
+                  icon: photoMatch ? AppIcons.walk : AppIcons.call,
                   expand: true,
-                  onPressed: !_saving && selectedGuardian?.photoUrl != null
+                  isLoading: _saving,
+                  onPressed: _saving
+                      ? null
+                      : photoMatch
                       ? () => _handOver(selectedGuardian!)
-                      : null,
+                      : _recordCall,
                 ),
               ],
             )
@@ -208,7 +189,7 @@ class _PickupVerifyScreenState extends State<PickupVerifyScreen> {
           ? Center(
               child: AppErrorState(
                 title: 'Chưa tải được thông tin bé',
-                message: 'Kiểm tra kết nối mạng rồi thử lại.',
+                message: loadFailureMessage(_error),
                 onRetry: _load,
               ),
             )
@@ -268,13 +249,11 @@ class _PickupVerifyScreenState extends State<PickupVerifyScreen> {
                   ),
                 ],
                 const SizedBox(height: AppSpacing.space3),
-                AppCard(
+                const AppCard(
                   flush: true,
                   child: AppListRow(
-                    leading: const Icon(AppIcons.clock),
-                    title: 'Giờ trả: ${_handoverTime()}',
-                    showChevron: true,
-                    onTap: _saving ? null : _chooseTime,
+                    leading: Icon(AppIcons.clock),
+                    title: 'Giờ trả được ghi khi xác nhận',
                   ),
                 ),
                 const SizedBox(height: AppSpacing.space4),
@@ -285,31 +264,38 @@ class _PickupVerifyScreenState extends State<PickupVerifyScreen> {
                     kind: AppBannerKind.warning,
                     message:
                         'Hồ sơ bé chưa có phụ huynh. Liên hệ BGH trước khi trả trẻ.',
+                  )
+                else if (!child.guardians.any((g) => g.photoUrl != null)) ...[
+                  const AppBanner(
+                    icon: AppIcons.call,
+                    message:
+                        'Chưa có ảnh đối chiếu. Gọi phụ huynh xác nhận người đón rồi ghi kết quả.',
                   ),
+                  const SizedBox(height: AppSpacing.space3),
+                ],
                 for (final guardian in child.guardians) ...[
                   _GuardianCard(
                     guardian: guardian,
                     source: _source,
                     enabled: !_saving,
                     selected: guardian.position == _selectedGuardianPosition,
-                    onSelect: () => setState(
-                      () => _selectedGuardianPosition = guardian.position,
-                    ),
+                    onTap: widget.callMode || guardian.photoUrl == null
+                        ? () => _recordCall(guardian)
+                        : () => setState(
+                            () => _selectedGuardianPosition = guardian.position,
+                          ),
                     onCall: () => _call(guardian),
                   ),
                   const SizedBox(height: AppSpacing.space3),
                 ],
-                AppButton(
-                  label: 'Ghi kết quả gọi',
-                  icon: AppIcons.call,
-                  variant: AppButtonVariant.secondary,
-                  expand: true,
-                  onPressed: _saving ? null : _recordCall,
-                ),
-                if (_saveError != null) ...[
-                  const SizedBox(height: AppSpacing.space3),
-                  AppBanner(kind: AppBannerKind.danger, message: _saveError!),
-                ],
+                if (photoMatch)
+                  AppButton(
+                    label: 'Ghi kết quả gọi',
+                    icon: AppIcons.call,
+                    variant: AppButtonVariant.secondary,
+                    expand: true,
+                    onPressed: _saving ? null : _recordCall,
+                  ),
                 if (_callError != null) ...[
                   const SizedBox(height: AppSpacing.space3),
                   AppBanner(kind: AppBannerKind.warning, message: _callError!),
@@ -379,7 +365,7 @@ class _GuardianCard extends StatelessWidget {
     required this.source,
     required this.enabled,
     required this.selected,
-    required this.onSelect,
+    required this.onTap,
     required this.onCall,
   });
 
@@ -387,7 +373,7 @@ class _GuardianCard extends StatelessWidget {
   final PickupSource source;
   final bool enabled;
   final bool selected;
-  final VoidCallback onSelect;
+  final VoidCallback onTap;
   final VoidCallback onCall;
 
   @override
@@ -401,7 +387,7 @@ class _GuardianCard extends StatelessWidget {
           '${guardian.relationship.label} ${guardian.fullName}${selected ? ', đã chọn' : ''}',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: enabled ? onSelect : null,
+        onTap: enabled ? onTap : null,
         child: AppCard(
           borderColor: selected ? AppColors.primary : null,
           child: Column(
@@ -467,7 +453,9 @@ class _GuardianCard extends StatelessWidget {
 
 /// Sheet ghi kết quả cuộc gọi: ghi chú bắt buộc ở cả hai lựa chọn (BE `PickupRequest`).
 class _CallOutcomeForm extends StatefulWidget {
-  const _CallOutcomeForm();
+  const _CallOutcomeForm({this.guardian});
+
+  final PickupGuardian? guardian;
 
   @override
   State<_CallOutcomeForm> createState() => _CallOutcomeFormState();
@@ -476,6 +464,7 @@ class _CallOutcomeForm extends StatefulWidget {
 class _CallOutcomeFormState extends State<_CallOutcomeForm> {
   final _note = TextEditingController();
   String? _error;
+  bool _dialFailed = false;
 
   @override
   void dispose() {
@@ -492,11 +481,40 @@ class _CallOutcomeFormState extends State<_CallOutcomeForm> {
     Navigator.of(context).pop((verification, note));
   }
 
+  Future<void> _call(String phone) async {
+    final opened = await _openDialer(phone);
+    if (mounted) setState(() => _dialFailed = !opened);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (widget.guardian case final guardian?) ...[
+          Text(
+            '${guardian.relationship.label} – ${guardian.fullName}',
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          if (guardian.phone.isNotEmpty) ...[
+            Text(guardian.phone),
+            const SizedBox(height: AppSpacing.space2),
+            AppButton(
+              label: 'Gọi phụ huynh',
+              icon: AppIcons.call,
+              variant: AppButtonVariant.secondary,
+              onPressed: () => _call(guardian.phone),
+            ),
+            if (_dialFailed) ...[
+              const SizedBox(height: AppSpacing.space2),
+              const AppBanner(
+                kind: AppBannerKind.warning,
+                message: 'Không mở được trình gọi. Hãy gọi số hiển thị ở trên.',
+              ),
+            ],
+          ],
+          const SizedBox(height: AppSpacing.space3),
+        ],
         AppTextField(
           label: 'Nội dung cuộc gọi',
           hint: 'Mẹ xác nhận nhờ cô Hoa (hàng xóm) đón',

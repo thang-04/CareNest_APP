@@ -1,14 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:carenest_app/core/theme/app_theme.dart';
 import 'package:carenest_app/features/parent/parent_home/data/fake_parent_home_source.dart';
 import 'package:carenest_app/features/shared/account/domain/account_profile.dart';
 import 'package:carenest_app/features/shared/app_mode/app_mode.dart';
+import 'package:carenest_app/features/teacher/attendance/data/live_attendance_source.dart';
+import 'package:carenest_app/features/teacher/attendance/presentation/screens/attendance_screen.dart';
 import 'package:carenest_app/features/teacher/school_year/presentation/selected_school_year.dart';
 import 'package:carenest_app/features/teacher/teacher_home/data/fake_teacher_home_source.dart';
+import 'package:carenest_app/features/teacher/teacher_home/data/live_teacher_home_source.dart';
 import 'package:carenest_app/features/teacher/teacher_home/presentation/screens/teacher_home_screen.dart';
+import 'package:carenest_app/routing/route_paths.dart';
 
+import '../../../helpers/live_fakes.dart';
 import '../../../helpers/pump_app.dart';
 
 Future<void> pumpTeacherHome(
@@ -31,6 +37,74 @@ Future<void> pumpTeacherHome(
 }
 
 void main() {
+  testWidgets('Trang chủ làm mới số điểm danh khi quay về sau khi lưu', (
+    tester,
+  ) async {
+    usePhoneSize(tester);
+    final today = DateTime(2026, 12, 2);
+    Object? record;
+    final api = ScriptedApi(FakeLiveSession(['TEACHER']), {
+      'GET /accounts/me': (_) => {'fullName': 'Cô giáo'},
+      'GET /attendance/classes': (_) => [
+        {'id': 12, 'name': 'Mầm 3A', 'teaches': true},
+      ],
+      'GET /classes/12/attendance': (_) => {
+        'className': 'Mầm 3A',
+        'canRecord': true,
+        'day': {'date': '2026-12-02', 'today': '2026-12-02', 'cutoff': '08:30'},
+        'children': [
+          {
+            'child': {'id': 5, 'fullName': 'Bé thử'},
+            'record': record,
+          },
+        ],
+      },
+      'PUT /classes/12/attendance': (body) {
+        record = ((body as Map)['entries'] as List).single;
+        return null;
+      },
+    });
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, state) => Scaffold(
+            body: TeacherHomeScreen(source: LiveTeacherHomeSource(api)),
+          ),
+        ),
+        GoRoute(
+          path: RoutePaths.teacherAttendance,
+          builder: (context, state) => AttendanceScreen(
+            classId: '12',
+            today: today,
+            source: LiveAttendanceSource(api),
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MaterialApp.router(theme: buildLightTheme(), routerConfig: router),
+    );
+    await tester.pumpAndSettle();
+    final initial = find.bySemanticsLabel('Điểm danh: 0/1');
+    expect(initial, findsOneWidget);
+
+    await tester.tap(initial);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Có mặt tất cả'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lưu và sang Sức khỏe đầu ngày'));
+    await tester.pumpAndSettle();
+    expect(api.calls, contains('PUT /classes/12/attendance'));
+
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Điểm danh: 1/1'), findsOneWidget);
+    expect(find.text('1/1 trẻ · trước 08:30'), findsOneWidget);
+    expect(initial, findsNothing);
+  });
+
   testWidgets(
     'Trang chủ như phụ huynh (AUTH-03): lời chào, thẻ lớp, dải ô, hạn điểm danh',
     (tester) async {
@@ -120,6 +194,7 @@ void main() {
     expect(find.text('Chỉ xem'), findsOneWidget);
     expect(find.text('Cần làm'), findsNothing);
     expect(find.text('Xem lại'), findsOneWidget);
+    expect(find.bySemanticsLabel('Lịch hoạt động'), findsOneWidget);
   });
 
   testWidgets('GV kiêm phụ huynh ⇒ nút Phụ huynh chuyển chế độ (AUTH-21)', (

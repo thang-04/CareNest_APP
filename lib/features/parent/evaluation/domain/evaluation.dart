@@ -314,3 +314,9 @@ class EvaluationBook {
 abstract interface class EvaluationSource {
   Future<EvaluationBook> load(String childId, {ChildSchoolYear? year});
 }
+
+enum EvaluationTab { day, week, theme, semester, yearEnd }
+
+abstract interface class TabbedEvaluationSource implements EvaluationSource {
+  Future<EvaluationBook> loadTab(String childId, EvaluationTab tab);
+}

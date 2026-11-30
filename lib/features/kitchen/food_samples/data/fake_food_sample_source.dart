@@ -158,6 +158,7 @@ class FakeFoodSampleSource implements FoodSampleSource {
             label: _labels[session]!,
             dishes: dishes,
             sample: _todaySamples[session],
+            mealCountConfirmed: true,
             upcoming: _upcoming.contains(session),
           ),
       ],

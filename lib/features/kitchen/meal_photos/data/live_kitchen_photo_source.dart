@@ -1,6 +1,8 @@
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show ChangeNotifier;
+
 import 'package:carenest_app/core/integration/api_dates.dart';
 import 'package:carenest_app/core/integration/mobile_api.dart';
 import 'package:carenest_app/core/integration/mobile_dev_clock.dart';
@@ -10,7 +12,8 @@ import 'package:carenest_app/features/kitchen/shared/kitchen_day_api.dart';
 /// Ảnh mẫu từ BE (NUT-16): ảnh theo điểm trường × ngày × bữa (`GET /nutrition/meal-photos?date`),
 /// chụp thêm theo bữa (`POST` multipart `file` + `session`), giờ đăng `GET /nutrition/meal-photo-windows`.
 /// Bữa cần chụp = bữa có trong thực đơn đã công bố hoặc sổ báo ăn hôm nay.
-class LiveKitchenPhotoSource implements KitchenPhotoSource {
+class LiveKitchenPhotoSource extends ChangeNotifier
+    implements KitchenPhotoSource {
   LiveKitchenPhotoSource(this._api, {this.clock});
 
   final MobileApi _api;
@@ -129,6 +132,7 @@ class LiveKitchenPhotoSource implements KitchenPhotoSource {
       filename: 'meal-$mealId.jpg',
       contentType: 'image/jpeg',
     );
+    notifyListeners();
     try {
       return await loadToday();
     } catch (error) {
@@ -148,6 +152,7 @@ class LiveKitchenPhotoSource implements KitchenPhotoSource {
       // Ảnh có thể đã được xóa trước khi thiết bị nhận phản hồi.
       if (e.status != 404 || e.errorCode != 6068) rethrow;
     }
+    notifyListeners();
   }
 
   SampleMeal _meal(

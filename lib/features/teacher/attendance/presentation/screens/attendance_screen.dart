@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:carenest_app/core/constants/app_icons.dart';
@@ -33,6 +35,7 @@ class AttendanceScreen extends StatefulWidget {
     this.classes = const [],
     this.today,
     this.source,
+    this.clockChanges,
     this.onSaved,
     this.onOpenHealth,
     this.onOpenSummary,
@@ -46,6 +49,7 @@ class AttendanceScreen extends StatefulWidget {
   /// Hôm nay theo giờ trường (mặc định ngày máy).
   final DateTime? today;
   final AttendanceSource? source;
+  final Listenable? clockChanges;
 
   /// Gọi sau khi lưu thành công.
   final VoidCallback? onSaved;
@@ -60,7 +64,9 @@ class AttendanceScreen extends StatefulWidget {
   State<AttendanceScreen> createState() => _AttendanceScreenState();
 }
 
-class _AttendanceScreenState extends State<AttendanceScreen> {
+class _AttendanceScreenState extends State<AttendanceScreen>
+    with WidgetsBindingObserver {
+  Timer? _boundaryTimer;
   late final AttendanceSource _source = widget.source ?? FakeAttendanceSource();
   late final DateTime _initialToday = _dateOnly(widget.today ?? DateTime.now());
   DateTime get _today => _sheet?.today ?? _initialToday;
@@ -76,6 +82,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   bool _actionFailed = false;
   _SaveState _saveState = _SaveState.idle;
   int _loadSeq = 0;
+  int _mealCountsSeq = 0;
 
   static DateTime _dateOnly(DateTime value) =>
       DateTime(value.year, value.month, value.day);
@@ -83,7 +90,31 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    widget.clockChanges?.addListener(_refreshClock);
     _load();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    widget.clockChanges?.removeListener(_refreshClock);
+    _boundaryTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _isToday) _refreshClock();
+  }
+
+  void _refreshClock() {
+    _boundaryTimer?.cancel();
+    if (_saveState == _SaveState.saving) {
+      _boundaryTimer = Timer(const Duration(seconds: 1), _refreshClock);
+      return;
+    }
+    _load(preserveDraft: true);
   }
 
   bool get _isToday => _date == _today;
@@ -99,6 +130,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       (_sheet?.editable ?? false) && !_classReadOnly && _isToday;
 
   Future<void> _load({bool preserveDraft = false}) async {
+    _boundaryTimer?.cancel();
     final seq = ++_loadSeq;
     final requestedDate = _date;
     final draft = preserveDraft
@@ -123,7 +155,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         _kids = [
           for (final kid in sheet.kids)
             if (draft[kid.childId] case final edited?
-                when sheet.date == requestedDate)
+                when sheet.date == requestedDate && sheet.editable)
               kid.copyWith(status: edited.status, meals: edited.meals)
             else
               kid,
@@ -131,6 +163,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         _saved = {for (final kid in sheet.kids) kid.childId: kid};
         _loading = false;
       });
+      final delay = sheet.nextAttendanceChange;
+      if (delay != null && !_classReadOnly) {
+        _boundaryTimer = Timer(delay, _refreshClock);
+      }
       _loadMealCounts(sheet.date);
     } catch (error) {
       if (!mounted || seq != _loadSeq) return;
@@ -144,13 +180,14 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   /// Thẻ phụ: lỗi hoặc BE chưa có API thì ẩn, không chặn điểm danh.
   Future<void> _loadMealCounts(DateTime date) async {
     final seq = _loadSeq;
+    final countsSeq = ++_mealCountsSeq;
     List<ClassMealCount>? counts;
     try {
       counts = await _source.loadMealCounts(widget.classId, date);
     } catch (_) {
       counts = null;
     }
-    if (!mounted || seq != _loadSeq) return;
+    if (!mounted || seq != _loadSeq || countsSeq != _mealCountsSeq) return;
     setState(() => _mealCounts = counts);
   }
 
@@ -270,12 +307,13 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         kid,
   ];
 
-  Future<void> _save() async {
+  Future<void> _save({bool openHealth = true}) async {
     final sheet = _sheet;
     if (sheet == null || _saveState == _SaveState.saving) return;
+    final entries = _dirtyKids;
+    if (entries.isEmpty && !openHealth) return;
     setState(() => _saveState = _SaveState.saving);
     try {
-      final entries = _dirtyKids;
       if (entries.isNotEmpty) {
         await _source.save(widget.classId, sheet.date, entries);
       }
@@ -286,7 +324,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       });
       _loadMealCounts(sheet.date);
       widget.onSaved?.call();
-      widget.onOpenHealth?.call(widget.classId, sheet.date);
+      if (openHealth) widget.onOpenHealth?.call(widget.classId, sheet.date);
     } catch (error) {
       // Giữ nguyên lựa chọn để gửi lại (component.md: nhập hàng loạt)
       if (!mounted) return;
@@ -304,14 +342,13 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           kids: _kids,
           mealSessions: _sheet?.mealSessions ?? MealSession.values,
           sessionsFor: _sessionsFor,
+          savesAttendance: true,
         ),
       ),
     );
-    if (!mounted || updated == null) return;
-    setState(() {
-      _kids = updated;
-      if (_saveState != _SaveState.saving) _saveState = _SaveState.idle;
-    });
+    if (!mounted || updated == null || _loading || !_editable) return;
+    setState(() => _kids = updated);
+    await _save(openHealth: false);
   }
 
   Future<void> _runAction(
@@ -705,7 +742,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         if (_saveState == _SaveState.saved) ...[
           const AppBanner(
             kind: AppBannerKind.success,
-            message: 'Đã lưu điểm danh cả lớp.',
+            message: 'Đã lưu điểm danh và suất ăn.',
           ),
           const SizedBox(height: AppSpacing.space3),
         ],

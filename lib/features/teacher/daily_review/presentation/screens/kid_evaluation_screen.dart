@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:carenest_app/core/constants/app_icons.dart';
 import 'package:carenest_app/core/constants/colors.dart';
 import 'package:carenest_app/core/constants/sizes.dart';
+import 'package:carenest_app/core/integration/load_failure.dart';
 import 'package:carenest_app/core/widgets/app_avatar.dart';
 import 'package:carenest_app/core/widgets/app_bottom_sheet.dart';
 import 'package:carenest_app/core/widgets/app_search_field.dart';
@@ -11,7 +12,6 @@ import 'package:carenest_app/core/widgets/app_skeleton.dart';
 import 'package:carenest_app/core/widgets/app_state_view.dart';
 import 'package:carenest_app/features/parent/evaluation/data/fake_evaluation_source.dart';
 import 'package:carenest_app/features/parent/evaluation/domain/evaluation.dart';
-import 'package:carenest_app/features/parent/evaluation/presentation/screens/evaluation_screen.dart';
 import 'package:carenest_app/features/parent/evaluation/presentation/widgets/evaluation_day_tab.dart';
 import 'package:carenest_app/features/parent/evaluation/presentation/widgets/evaluation_semester_tab.dart';
 import 'package:carenest_app/features/parent/evaluation/presentation/widgets/evaluation_themes_tab.dart';
@@ -24,7 +24,6 @@ import 'package:carenest_app/features/teacher/class_roster/domain/class_roster.d
 /// GV · Đánh giá một bé — CHỈ XEM (đánh giá nhập trên Web). Cùng giao diện trang Đánh giá
 /// của phụ huynh (5 mục Ngày | Tuần | Chủ đề | Học kỳ | Cuối năm, dùng lại các tab của
 /// phụ huynh) để hai bên đồng nhất; thêm đổi bé nhanh trong lớp (‹ › và ô chọn bé).
-/// Dữ liệu giả `FakeEvaluationSource`, chưa nối BE.
 class KidEvaluationScreen extends StatefulWidget {
   const KidEvaluationScreen({
     super.key,
@@ -64,16 +63,27 @@ class KidEvaluationScreen extends StatefulWidget {
 class _KidEvaluationScreenState extends State<KidEvaluationScreen> {
   late final ClassRosterSource _roster =
       widget.rosterSource ?? FakeClassRosterSource();
-  late final Future<ClassRoster> _class = _roster.loadRoster(widget.classId);
+  late Future<ClassRoster> _class = _roster.loadRoster(widget.classId);
   late String _childId = widget.childId;
-  late Future<EvaluationBook> _book = widget.source.load(_childId);
+  final _tabs = <EvaluationTab, Future<EvaluationBook>>{};
+  late Future<EvaluationBook> _book = _loadTab();
+
+  Future<EvaluationBook> _loadTab() {
+    final source = widget.source;
+    if (source is TabbedEvaluationSource) {
+      return _tabs.putIfAbsent(_tab, () => source.loadTab(_childId, _tab));
+    }
+    return _tabs.putIfAbsent(EvaluationTab.day, () => source.load(_childId));
+  }
+
   late EvaluationTab _tab = widget.initialTab;
 
   void _show(String childId) {
     if (childId == _childId) return;
     setState(() {
       _childId = childId;
-      _book = widget.source.load(childId);
+      _tabs.clear();
+      _book = _loadTab();
     });
   }
 
@@ -105,15 +115,25 @@ class _KidEvaluationScreenState extends State<KidEvaluationScreen> {
                 return Center(
                   child: AppErrorState(
                     title: 'Chưa tải được đánh giá',
-                    message: 'Kiểm tra kết nối mạng rồi thử lại.',
+                    message: loadFailureMessage(
+                      snapshot.error ?? rosterSnap.error,
+                    ),
                     onRetry: () => setState(() {
-                      _book = widget.source.load(_childId);
+                      if (rosterSnap.hasError) {
+                        _class = _roster.loadRoster(widget.classId);
+                      }
+                      if (snapshot.hasError) {
+                        _tabs.clear();
+                        _book = _loadTab();
+                      }
                     }),
                   ),
                 );
               }
               final book = snapshot.data;
-              if (book == null || roster == null) {
+              if (book == null ||
+                  roster == null ||
+                  snapshot.connectionState == ConnectionState.waiting) {
                 return const Padding(
                   padding: EdgeInsets.all(AppSpacing.pagePadding),
                   child: AppSkeletonList(rows: 4),
@@ -138,7 +158,10 @@ class _KidEvaluationScreenState extends State<KidEvaluationScreen> {
                       (EvaluationTab.yearEnd, 'Cuối năm'),
                     ],
                     selected: _tab,
-                    onChanged: (tab) => setState(() => _tab = tab),
+                    onChanged: (tab) => setState(() {
+                      _tab = tab;
+                      _book = _loadTab();
+                    }),
                   ),
                   const SizedBox(height: AppSpacing.sectionGap),
                   // Đổi bé ⇒ tab tạo lại, không giữ tuần/kỳ đang xem của bé trước

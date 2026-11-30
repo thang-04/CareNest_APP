@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:carenest_app/core/constants/colors.dart';
 import 'package:carenest_app/core/constants/sizes.dart';
+import 'package:carenest_app/core/integration/load_failure.dart';
 import 'package:carenest_app/core/theme/app_status_colors.dart';
 import 'package:carenest_app/core/utils/date_labels.dart';
 import 'package:carenest_app/core/widgets/app_avatar.dart';
@@ -105,10 +106,10 @@ class _ClassRosterScreenState extends State<ClassRosterScreen> {
               if (snapshot.hasError)
                 AppErrorState(
                   title: 'Chưa tải được danh sách lớp',
-                  message: 'Kiểm tra kết nối mạng rồi thử lại.',
-                  onRetry: () => setState(
-                    () => _roster = widget.source.loadRoster(widget.classId),
-                  ),
+                  message: loadFailureMessage(snapshot.error),
+                  onRetry: () => setState(() {
+                    _roster = widget.source.loadRoster(widget.classId);
+                  }),
                 )
               else if (roster == null)
                 const AppSkeletonList(rows: 6)

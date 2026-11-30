@@ -4,25 +4,52 @@ import 'package:carenest_app/core/utils/date_labels.dart';
 import 'package:carenest_app/features/parent/evaluation/domain/evaluation.dart';
 import 'package:carenest_app/features/parent/evaluation/presentation/evaluation_labels.dart';
 import 'package:carenest_app/features/parent/school_year/domain/child_school_year.dart';
+import 'package:carenest_app/features/teacher/school_year/presentation/selected_school_year.dart';
 
 /// Đánh giá một bé cho GV (chỉ xem), cùng các API Web dùng (quyền `ASSESSMENT_VIEW`, BE lọc theo lớp của GV):
-/// ngày + cuối năm = `GET /assessment/children/{childId}/development` (lớp hiện tại lấy từ `cls.id`);
+/// ngày + cuối năm = `GET /assessment/children/{childId}/development?start=&end=` (lớp lấy từ `cls.id`);
 /// nhận xét tuần = `GET /assessment/weekly-comments?classId=&weekStart=` (chỉ bản `SENT`);
 /// chủ đề = `GET /assessment/theme-evaluations/themes` + `/assessment/theme-evaluations` (chỉ `CONFIRMED`);
 /// học kỳ = `GET /assessment/semester-evaluations?classId=&semester=` (chỉ `CONFIRMED`);
 /// phiếu cuối năm = `GET /assessment/evaluations/{id}/year-sheet`. Bản nháp không hiện.
-class LiveKidEvaluationSource implements EvaluationSource {
-  LiveKidEvaluationSource(this._api);
+class LiveKidEvaluationSource implements TabbedEvaluationSource {
+  LiveKidEvaluationSource(this._api, {DateTime Function()? clock})
+    : _clock = clock ?? _api.devClock?.businessNow ?? DateTime.now;
 
   final MobileApi _api;
+  final DateTime Function() _clock;
 
   /// Số tuần gần nhất tải nhận xét tuần (mỗi tuần 1 lời gọi).
   static const _maxWeeks = 8;
 
   @override
-  Future<EvaluationBook> load(String childId, {ChildSchoolYear? year}) async {
+  Future<EvaluationBook> loadTab(String childId, EvaluationTab tab) =>
+      _load(childId, tab: tab);
+
+  @override
+  Future<EvaluationBook> load(String childId, {ChildSchoolYear? year}) =>
+      _load(childId, year: year);
+
+  Future<EvaluationBook> _load(
+    String childId, {
+    ChildSchoolYear? year,
+    EvaluationTab? tab,
+  }) async {
+    final dates = year == null
+        ? await _selectedYearDates()
+        : (start: year.startDate, end: year.endDate);
+    if (dates == null) return const EvaluationBook();
+    final now = _clock();
+    final today = DateTime(now.year, now.month, now.day);
+    final end = dates.end.isBefore(today) ? dates.end : today;
+    if (end.isBefore(dates.start)) return const EvaluationBook();
+
     final data =
-        await _api.json('GET', '/assessment/children/$childId/development')
+        await _api.json(
+              'GET',
+              '/assessment/children/$childId/development'
+                  '?start=${apiDate(dates.start)}&end=${apiDate(end)}',
+            )
             as Map? ??
         const {};
     final classId = (data['cls'] as Map?)?['id'];
@@ -35,13 +62,16 @@ class LiveKidEvaluationSource implements EvaluationSource {
     final yearEnd = _maps(
       data['yearEnd'],
     ).where((row) => row['status'] == 'CONFIRMED').firstOrNull;
-    final comments = classId == null
+    final comments =
+        classId == null || (tab != null && tab != EvaluationTab.week)
         ? const <WeeklyComment>[]
         : await _comments(classId, childId);
-    final themes = classId == null
+    final themes =
+        classId == null || (tab != null && tab != EvaluationTab.theme)
         ? const <ThemeResult>[]
         : await _themes(classId, childId);
-    final semesters = classId == null
+    final semesters =
+        classId == null || (tab != null && tab != EvaluationTab.semester)
         ? const <SemesterResult>[]
         : await _semesters(classId, childId);
     return EvaluationBook(
@@ -57,7 +87,24 @@ class LiveKidEvaluationSource implements EvaluationSource {
       weeklyComments: comments,
       themes: themes,
       semesters: semesters,
-      yearEnd: yearEnd == null ? null : await _yearEnd(yearEnd),
+      yearEnd: yearEnd == null || (tab != null && tab != EvaluationTab.yearEnd)
+          ? null
+          : await _yearEnd(yearEnd),
+    );
+  }
+
+  Future<({DateTime start, DateTime end})?> _selectedYearDates() async {
+    final selectedId = SelectedSchoolYear.apiYearId;
+    final years = _maps(await _api.json('GET', '/school-years'));
+    final selected = years.where((item) {
+      return selectedId == null
+          ? item['status'] == 'ACTIVE'
+          : '${item['id']}' == selectedId;
+    }).firstOrNull;
+    if (selected == null) return null;
+    return (
+      start: DateTime.parse(selected['startDate'] as String),
+      end: DateTime.parse(selected['endDate'] as String),
     );
   }
 

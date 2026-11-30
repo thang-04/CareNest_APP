@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -66,6 +69,20 @@ Map<String, Object?> _day(String date, {String status = 'PUBLISHED'}) => {
   ],
 };
 
+class _PhotoApi extends ScriptedApi {
+  _PhotoApi(super.session, super.routes);
+
+  final loadedPhotos = <String>[];
+
+  @override
+  Future<Uint8List> binary(String path) async {
+    loadedPhotos.add(path);
+    return base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVQImWNgAAEAAAUAAQ0KLbQAAAAASUVORK5CYII=',
+    );
+  }
+}
+
 void main() {
   late FakeLiveSession session;
   setUp(() => session = FakeLiveSession(['KITCHEN_STAFF']));
@@ -75,6 +92,7 @@ void main() {
       final day = await LiveKitchenMenuSource(
         ScriptedApi(session, {
           'GET /nutrition/kitchen/day': (_) => _day('2026-11-25'),
+          'GET /nutrition/meal-photos?date=2026-11-25': (_) => [],
         }),
       ).loadDay();
       expect(day.date, DateTime(2026, 11, 25));
@@ -107,16 +125,65 @@ void main() {
   });
 
   group('KitchenMenuScreen', () {
-    Future<void> pump(WidgetTester tester, KitchenMenuSource source) async {
+    Future<void> pump(
+      WidgetTester tester,
+      KitchenMenuSource source, {
+      Listenable? photoChanges,
+    }) async {
       usePhoneSize(tester);
       await tester.pumpWidget(
         MaterialApp(
           theme: buildLightTheme(),
-          home: Scaffold(body: KitchenMenuScreen(source: source)),
+          home: Scaffold(
+            body: KitchenMenuScreen(source: source, photoChanges: photoChanges),
+          ),
         ),
       );
       await tester.pumpAndSettle();
     }
+
+    testWidgets('Ảnh ở đúng bữa, cập nhật khi đăng ảnh và đổi ngày', (
+      tester,
+    ) async {
+      final photos = <Map<String, Object>>[];
+      final changes = ValueNotifier<int>(0);
+      addTearDown(changes.dispose);
+      final api = _PhotoApi(session, {
+        'GET /nutrition/kitchen/day': (_) => _day('2026-11-25'),
+        'GET /nutrition/meal-photos?date=2026-11-25': (_) => photos,
+        'GET /nutrition/kitchen/day?date=2026-11-26': (_) => _day('2026-11-26'),
+        'GET /nutrition/meal-photos?date=2026-11-26': (_) => [],
+      });
+      await pump(tester, LiveKitchenMenuSource(api), photoChanges: changes);
+      expect(find.bySemanticsLabel(RegExp('Ảnh 1 bữa')), findsNothing);
+
+      photos.add({
+        'id': 42,
+        'session': 'MORNING',
+        'uploadedAt': '2026-11-25T01:00:00Z',
+      });
+      changes.value++;
+      await tester.pumpAndSettle();
+      expect(
+        find.bySemanticsLabel(RegExp('Ảnh 1 bữa phụ sáng')),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel(RegExp('Ảnh 1 bữa trưa')), findsNothing);
+      expect(api.loadedPhotos, ['/nutrition/meal-photos/42/content']);
+
+      final photo = photos.removeLast();
+      changes.value++;
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel(RegExp('Ảnh 1 bữa')), findsNothing);
+
+      photos.add(photo);
+      changes.value++;
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('26/11'));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel(RegExp('Ảnh 1 bữa')), findsNothing);
+      expect(api.calls, contains('GET /nutrition/meal-photos?date=2026-11-26'));
+    });
 
     testWidgets('Chuyển tuần qua năm mới đến tuần chưa công bố rồi quay lại', (
       tester,
@@ -127,6 +194,8 @@ void main() {
             _day('2027-01-04', status: 'DRAFT'),
         'GET /nutrition/kitchen/day?date=2026-12-28': (_) => _day('2026-12-28'),
         'GET /nutrition/kitchen/day?date=2026-12-21': (_) => _day('2026-12-21'),
+        for (final date in ['2026-12-31', '2026-12-28', '2026-12-21'])
+          'GET /nutrition/meal-photos?date=$date': (_) => [],
       });
       await pump(tester, LiveKitchenMenuSource(api));
       await tester.tap(find.byTooltip('Tuần sau'));
@@ -139,7 +208,7 @@ void main() {
       expect(find.text('Dị ứng cần đối chiếu'), findsOneWidget);
       await tester.tap(find.byTooltip('Tuần trước'));
       await tester.pumpAndSettle();
-      expect(api.calls.last, 'GET /nutrition/kitchen/day?date=2026-12-21');
+      expect(api.calls, contains('GET /nutrition/kitchen/day?date=2026-12-21'));
     });
 
     testWidgets('NUT-13: món theo bữa và khối, đổi ngày trong tuần', (
@@ -147,6 +216,7 @@ void main() {
     ) async {
       final api = ScriptedApi(session, {
         'GET /nutrition/kitchen/day': (_) => _day('2026-11-25'),
+        'GET /nutrition/meal-photos?date=2026-11-25': (_) => [],
         'GET /nutrition/kitchen/day?date=2026-11-27': (_) =>
             _day('2026-11-27', status: 'DRAFT'),
       });

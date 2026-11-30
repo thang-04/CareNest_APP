@@ -90,14 +90,21 @@ class AppNotification {
   );
 }
 
+class NotificationFeed {
+  const NotificationFeed({required this.items, required this.unreadCount});
+
+  final List<AppNotification> items;
+  final int unreadCount;
+}
+
 abstract interface class NotificationSource {
-  Future<List<AppNotification>> load(AppRole role);
+  Future<NotificationFeed> load(AppRole role);
 
   /// Toàn văn theo ID; null khi không có hoặc không thuộc tài khoản (403/404).
   Future<AppNotification?> loadDetail(AppRole role, String id);
 
   Future<void> markRead(String id);
-  Future<void> markAllRead();
+  Future<int> markAllRead();
 
   /// Tải tệp qua API có xác thực rồi lưu về máy.
   Future<void> saveAttachment(NotificationAttachment file);

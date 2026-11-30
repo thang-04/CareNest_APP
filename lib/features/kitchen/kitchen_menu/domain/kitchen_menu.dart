@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:carenest_app/features/kitchen/meal_photos/domain/kitchen_meal_photos.dart';
+
 /// Cảnh báo một chất dị ứng của món (NUT-23 25/11: chỉ cảnh báo): số trẻ theo lớp, không tên trẻ (AUTH-05).
 @immutable
 class DishAllergyWarning {
@@ -47,6 +49,7 @@ class MenuSessionDishes {
     required this.session,
     required this.label,
     required this.blocks,
+    this.photos = const [],
   });
 
   /// BE `MealSession`: MORNING, LUNCH, AFTERNOON
@@ -55,6 +58,7 @@ class MenuSessionDishes {
   /// "Bữa trưa"
   final String label;
   final List<MenuBlockDishes> blocks;
+  final List<SamplePhoto> photos;
 
   bool get hasWarnings => blocks.any(
     (block) => block.dishes.any((dish) => dish.warnings.isNotEmpty),
@@ -71,6 +75,7 @@ class KitchenMenuDay {
     required this.sessions,
     this.unmatched = const [],
     this.isDayOff = false,
+    this.photoLoadFailed = false,
   });
 
   final DateTime date;
@@ -82,6 +87,7 @@ class KitchenMenuDay {
   /// Dị ứng đã khai nhưng không khớp danh mục chất: "Hạt điều — Mầm 1: 1 trẻ"
   final List<String> unmatched;
   final bool isDayOff;
+  final bool photoLoadFailed;
 
   /// Có món nào trong ngày có trẻ dị ứng (Trang chủ bếp nhắc 1 dòng).
   bool get hasWarnings => sessions.any((session) => session.hasWarnings);
@@ -90,4 +96,6 @@ class KitchenMenuDay {
 abstract interface class KitchenMenuSource {
   /// Thực đơn ngày [date]; null ⇒ hôm nay theo máy chủ.
   Future<KitchenMenuDay> loadDay([DateTime? date]);
+
+  Future<Uint8List> loadPhoto(String photoId);
 }

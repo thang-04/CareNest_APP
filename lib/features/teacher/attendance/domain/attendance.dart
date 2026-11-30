@@ -142,7 +142,7 @@ class KidAttendance {
   final bool mealRegistered;
   final LeaveNotice? leave;
 
-  /// Buổi nghỉ theo đơn nửa buổi (BE `RecordView.absentPart`), chỉ morning/afternoon.
+  /// Buổi vắng trong chuyên cần (BE `RecordView.absentPart`), gồm cả trả sớm.
   final DayPartCode? absentPart;
   final bool absentPartUnexcused;
   final KidHealthBrief health;
@@ -166,7 +166,8 @@ class KidAttendance {
     if (halfDay != null && halfDay.eatsMeals.isNotEmpty) {
       return classSessions.where(halfDay.eatsMeals.contains).toList();
     }
-    final part = halfDay?.part ?? absentPart;
+    // PCK-04: trả sớm đổi chuyên cần nhưng giữ nguyên các bữa đã ghi.
+    final part = savedRecord ? absentPart : halfDay?.part;
     return switch (part) {
       DayPartCode.morning => classSessions.where((s) => s.isAfternoon).toList(),
       DayPartCode.afternoon =>
@@ -241,6 +242,8 @@ class AttendanceSheet {
     this.baseLocked = false,
     this.reopened = false,
     this.now,
+    this.serverTime,
+    this.unlockUntil,
     this.afternoonStart,
     this.latestAfternoonArrival,
   });
@@ -269,6 +272,36 @@ class AttendanceSheet {
   final bool baseLocked;
   final bool reopened;
   final String? now;
+  final DateTime? serverTime;
+  final DateTime? unlockUntil;
+
+  Duration? get nextAttendanceChange {
+    if (!canRecord || !schoolDay || !isToday || now == null) return null;
+    final instant = serverTime;
+    Duration timeOfDay(String value) {
+      final parts = value.split(':');
+      return Duration(
+        hours: int.parse(parts.first),
+        minutes: int.parse(parts[1]),
+      );
+    }
+
+    final current =
+        timeOfDay(now!) +
+        Duration(
+          seconds: instant?.second ?? 0,
+          milliseconds: instant?.millisecond ?? 0,
+        );
+    final delays = <Duration>[
+      for (final time in [lockAt, afternoonStart, latestAfternoonArrival])
+        if (time != null) timeOfDay(time) - current,
+      if (instant != null && unlockUntil != null)
+        unlockUntil!.difference(instant),
+    ]..removeWhere((delay) => delay <= Duration.zero);
+    delays.sort();
+    return delays.firstOrNull;
+  }
+
   final String? afternoonStart;
   final String? latestAfternoonArrival;
 

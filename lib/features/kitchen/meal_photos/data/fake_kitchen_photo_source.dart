@@ -85,6 +85,9 @@ class FakeKitchenPhotoSource implements KitchenPhotoSource {
     required Uint8List bytes,
   }) async {
     await Future<void>.delayed(delay);
+    if (_day().meals.firstWhere((meal) => meal.id == mealId).atPhotoLimit) {
+      throw StateError('Mỗi bữa chỉ được đăng tối đa 5 ảnh.');
+    }
     final photos = _added[mealId] ??= [];
     photos.add(
       SamplePhoto(id: '$mealId-new-${_nextId++}', postedAt: _now, bytes: bytes),

@@ -13,6 +13,7 @@ import 'package:carenest_app/core/widgets/app_skeleton.dart';
 import 'package:carenest_app/core/widgets/app_state_view.dart';
 import 'package:carenest_app/core/widgets/app_status_badge.dart';
 import 'package:carenest_app/features/parent/parent_home/presentation/widgets/parent_home_cards.dart';
+import 'package:carenest_app/features/teacher/school_year/domain/school_year.dart';
 import 'package:carenest_app/features/teacher/school_year/presentation/selected_school_year.dart';
 import 'package:carenest_app/features/teacher/teacher_home/data/fake_teacher_home_source.dart';
 import 'package:carenest_app/features/teacher/teacher_home/domain/teacher_today.dart';
@@ -37,6 +38,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
       widget.source ?? FakeTeacherHomeSource();
   TeacherToday? _today;
   Object? _error;
+  int _loadVersion = 0;
 
   @override
   void initState() {
@@ -56,12 +58,23 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
   }
 
   Future<void> _load() async {
+    final version = ++_loadVersion;
     setState(() => _error = null);
     try {
       final today = await _source.loadToday();
-      if (mounted) setState(() => _today = today);
+      if (mounted && version == _loadVersion) setState(() => _today = today);
     } catch (error) {
-      if (mounted) setState(() => _error = error);
+      if (mounted && version == _loadVersion) setState(() => _error = error);
+    }
+  }
+
+  Future<void> _openAction(TeacherTaskKind kind) async {
+    await context.push<void>(_path(kind));
+    // Màn trả trẻ cũng có lối vào điểm danh.
+    if (mounted &&
+        (kind == TeacherTaskKind.attendance ||
+            kind == TeacherTaskKind.pickup)) {
+      await _load();
     }
   }
 
@@ -226,6 +239,13 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
         const SizedBox(height: AppSpacing.space3),
         UtilityGrid(
           items: [
+            if (year.status == SchoolYearStatus.closed)
+              UtilityItem(
+                AppIcons.calendar,
+                'Lịch hoạt động',
+                () => context.push(RoutePaths.teacherSchedule),
+                tone: AppStatusTone.blue,
+              ),
             for (final task in today.tasks.where(
               (task) =>
                   !_isAction(task.kind) && task.kind != TeacherTaskKind.menu,
@@ -255,7 +275,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
         subtitle: '${today.childCount} bé',
         today: today,
         deadline: attendanceOpen ? today.deadlineNote : null,
-        onOpenAttendance: () => context.push(RoutePaths.teacherAttendance),
+        onOpenAttendance: () => _openAction(TeacherTaskKind.attendance),
         onOpenSchedule: () => context.push(RoutePaths.teacherSchedule),
       ),
       const SizedBox(height: AppSpacing.sectionGap),
@@ -276,7 +296,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
             task: task,
             icon: _icon(task.kind),
             tone: _tone(task.badgeLevel),
-            onTap: () => context.push(_path(task.kind)),
+            onTap: () => _openAction(task.kind),
           ),
           const SizedBox(height: AppSpacing.space3),
         ],

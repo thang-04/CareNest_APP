@@ -107,6 +107,7 @@ class SampleSession {
     this.sample,
     this.otherSamples = const [],
     this.upcoming = false,
+    this.mealCountConfirmed = false,
   });
 
   final String session;
@@ -124,6 +125,7 @@ class SampleSession {
 
   /// Bữa chưa tới theo giờ máy chủ: chưa có món đã nấu để lưu mẫu
   final bool upcoming;
+  final bool mealCountConfirmed;
 }
 
 @immutable

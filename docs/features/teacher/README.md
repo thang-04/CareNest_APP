@@ -9,12 +9,15 @@ Giáo viên chỉ truy cập **lớp được phân công** (`BE:` AUTH-03, scop
 ### Trang chủ giáo viên
 - Giao diện (user 16–17/11/2026, `DESIGN.md`): lời chào → thẻ lớp nổi bật → hạn điểm danh → `Cần làm` gồm tối đa 3 lối chính **Điểm danh / Sức khỏe / Trả trẻ** → `Xem nhanh` cho đơn nghỉ, đánh giá và thực đơn đã công bố. Ít chữ, danh sách dọc, vùng chạm ≥48; sức khỏe gom kiểm tra đầu ngày và cân nặng/chiều cao.
 - Vòng tiến độ cần **số bé đã điểm danh** do BE trả (`attendanceRecorded` ở `TeacherToday`, chưa có trong contract) ⇒ đề xuất khi viết endpoint trang chủ GV; APP không tự đếm. Không có số ⇒ không vẽ vòng.
+- Khi quay lại từ Điểm danh hoặc Trả trẻ, Trang chủ đọc lại sổ để cập nhật thẻ lớp và mục Cần làm. Xem [lỗi số điểm danh cũ](../../knowledge/incidents/APP-BUG-261130-teacher-home-attendance-refresh.md).
 
 ### Điểm danh + nhiệt độ đầu ngày (nhập hàng loạt)
 - Mục đích: nhập Có mặt / Vắng cho cả lớp/ngày cùng lúc. Theo yêu cầu APP ngày 16/11/2026, màn chính giữ hai lựa chọn như Web và có nút mở màn `Trẻ tham gia ăn`: trẻ Có mặt mặc định có ăn, GV có thể bỏ chọn nếu trẻ vẫn đi học nhưng hôm đó không ăn; trẻ Vắng tự động không ăn. Vắng có phép tự động khi phụ huynh đã gửi đơn nghỉ, còn lại không phép (ATT-04, ATT-09). Khi nhận trẻ, GV đo nhiệt độ mọi trẻ và nhập cùng màn điểm danh; không chụp ảnh trẻ, dặn dò miệng của phụ huynh không ghi (HLT-07).
 - BE: card `BE:docs/modules/attendance.md`, `BE:docs/modules/health.md` · flow `BE:docs/business/flows/attendance.md` · rule ATT-01, ATT-02, ATT-03, ATT-06, ATT-07, ATT-08, ATT-09, HLT-07
 - App đọc và lưu điểm danh qua `GET|PUT /classes/{classId}/attendance` theo ngày. Đổi ngày khi còn bản nháp có bước xác nhận.
+- Nút **Lưu điểm danh và suất ăn** trên màn `Trẻ tham gia ăn` lưu ngay cả lựa chọn bữa và điểm danh đang nhập. Khi lưu thành công, App tải lại số suất của lớp. Xem [lỗi lựa chọn bữa chưa được gửi](../../knowledge/incidents/APP-BUG-261130-meal-choices-not-saved.md).
 - ATT-02a, ATT-12: giáo viên chọn từng bữa hoặc không ăn. App gửi `false` cho các bữa đã tắt vì map rỗng dùng lựa chọn mặc định. Nghỉ chiều còn hiệu lực giới hạn các bữa của buổi sáng và dùng lựa chọn ăn của phụ huynh làm mặc định. Nghỉ sáng đã được ghi có phép có thể chỉnh bữa xế trước giờ chốt mà giữ nguyên trạng thái.
+- PCK-04: trả sớm có thể tính nửa ngày chuyên cần và giữ các bữa đã lưu. Trước giờ chốt, màn chọn bữa vẫn hiện đủ bữa của lớp nếu không có đơn nghỉ nửa ngày còn hiệu lực. Xem [lỗi ẩn bữa sau khi trả sớm](../../knowledge/incidents/APP-BUG-261130-early-pickup-meal-visibility.md).
 - ATT-13: nút **Đã đến** gọi `POST /classes/{classId}/attendance/children/{childId}/arrived` khi khung chiều theo BE đang mở hoặc ngày được mở lại. Khi ngày được mở lại, dòng vắng sáng không phép đã ghi có mặt chiều có nút **Có mặt cả ngày** gọi `/full-day-present`. Hai thao tác này giữ nguyên suất ăn.
 - ATT-02a, ATT-07: **Sửa bữa ăn** sau giờ chốt dùng `/meal-participation` cho từng trẻ đã có mặt hôm nay khi lớp được mở lại. App dùng trạng thái ngày và giờ trường do BE trả. Khi số suất đã xác nhận hoặc phiếu bếp đã ký, app hiển thị lỗi BE.
 - PENDING: P-20 (trẻ có đơn nghỉ vẫn đến lớp) · P-21 (danh sách triệu chứng chọn nhanh) · P-22 (trẻ có dấu hiệu bất thường có nhận không) · P-23 (mức ưu tiên Capstone của sức khỏe đầu ngày).
@@ -24,7 +27,7 @@ Giáo viên chỉ truy cập **lớp được phân công** (`BE:` AUTH-03, scop
 
 ### Đánh giá trẻ (chỉ xem)
 - BE: card `BE:docs/modules/learning-observation.md` · flow `BE:docs/business/flows/child-observation.md` · rule OBS-01, OBS-02, OBS-07, OBS-10, OBS-12, OBS-13
-- Endpoint: chưa có
+- Hồ sơ phát triển của từng trẻ đọc từ `GET /assessment/children/{childId}/development?start=&end=`. Gửi đủ hai mốc ngày theo năm đang chọn. Xem [lỗi thiếu khoảng ngày](../../knowledge/incidents/APP-CTR-261130-teacher-evaluation-date-range.md).
 - PENDING: P-11 — tiêu chí + thang giá trị là **data từ BE**, không enum cứng trong APP.
 - App giáo viên có ba bộ lọc ngắn `Ngày / Tuần / Định kỳ`. Chạm trẻ ở tab nào thì màn chi tiết chỉ hiện đúng loại đó, không trộn nội dung tab khác. `Định kỳ` chỉ gồm cuối chủ đề, học kỳ và cuối năm khi BE có dữ liệu; không có đánh giá tháng. Danh sách và chi tiết chỉ xem, không có nút lưu hay sửa.
 - Chi tiết ngày hiện kết quả các mặt, nhận xét riêng, lưu ý sức khỏe/hành vi và `classComment` — nhận xét chung của lớp. Chi tiết tuần hiện `WeeklyCommentChildRow.content`; chi tiết định kỳ dùng cuối chủ đề `ThemeEvaluationResponse`, học kỳ `SemesterAssessmentResponse` và cuối năm. APP không tự suy diễn nhận xét.
@@ -68,16 +71,18 @@ Giáo viên chỉ truy cập **lớp được phân công** (`BE:` AUTH-03, scop
 ### Đón trẻ + xác minh người đón
 - BE: card `BE:docs/modules/attendance.md` · flow pickup của BE (chưa merge nhánh chính BE) · rule PCK-01..04, ATT-10: màn đón hiện danh sách phụ huynh/người giám hộ; người lạ ⇒ gọi phụ huynh, ghi lý do; lưu người đón, giờ đón (cả đón muộn, về sớm); báo phụ huynh. Ảnh đối chiếu: P-33.
 - Mockup T05 / T06 (plan `docs/plans/completed/2026-10-13-ui-mockup-redesign.md` K4): danh sách chờ đón / đã đón, xác minh người đón đã đăng ký (ảnh, tên, SĐT), "Đúng – giao bé" ⇒ BE ghi giờ, người đón và báo phụ huynh; "Không khớp – gọi phụ huynh".
-- Màn chi tiết chỉ có **một** nút `Trả trẻ` cố định phía dưới. Giáo viên chạm chọn phụ huynh/người giám hộ, có thể gọi ngay trên thẻ; nút dưới chỉ bật khi người được chọn có ảnh đối chiếu. Người chưa có ảnh đi theo luồng gọi và ghi kết quả.
+- Giáo viên chạm ảnh người đón để chọn người cần đối chiếu, rồi dùng nút **Trả trẻ**. Chạm ảnh giữ chỗ khi thiếu ảnh sẽ mở trực tiếp phần ghi kết quả và nút gọi của phụ huynh đó. Ghi nội dung cuộc gọi rồi chọn **Trả trẻ** hoặc **Không trả**. BE ghi giờ tại lúc xác nhận (PCK-04).
 - Lệch BE (29/10): mock xác minh theo người đón đã đăng ký (ảnh, tên, SĐT); BE không đăng ký trước người đón hộ (PCK-03), chỉ dùng danh sách phụ huynh/người giám hộ; người lạ phải ghi lý do trước khi xác nhận (PCK-02). Ảnh người đón chỉ tải qua URL có auth; bản giả dùng icon. Gọi điện cần plugin quay số (chưa thêm).
 
 ### Lớp học (danh sách bé)
+- Với lớp năm cũ, danh sách lấy từ sổ điểm danh tại `lastReadableDate` mà BE trả qua `GET /attendance/classes?schoolYearId=`. Ngày đó thuộc phân công của giáo viên.
 - Mockup T09: tên, tuổi, liên hệ phụ huynh, nhãn dị ứng / chế độ ăn / nghỉ (HLT-06, AUTH-03). Mở chi tiết bé: chưa có trong mockup ⇒ "Sắp có".
 - Lệch BE (28/10): nhãn chế độ ăn "Ăn 1 bữa" — BE không có chế độ ăn đặc biệt ngoài dị ứng (HLT-06) và không báo ăn theo bữa (ATT-02) — cần sửa khi tích hợp.
 
 ### Lịch hoạt động
 - Mockup T10 hiển thị hoạt động từ kế hoạch ngày đã ban hành. Giáo viên soạn và duyệt kế hoạch trên Web theo OBS-07, EDU-01 và ADR-0019.
 - Lịch hoạt động và Trang chủ đọc danh sách ngày trong trường `data.days` của `GET /classes/{classId}/teaching-activities`. Xem [lỗi đọc phản hồi theo tuần](../../knowledge/incidents/APP-CTR-261128-teaching-activities-week-response.md).
+- Năm học đã đóng có lối **Lịch hoạt động** tại mục **Xem lại**. Màn mở ở tuần chứa ngày cuối giáo viên có quyền xem trong lớp.
 - User chốt 29/11/2026: màn App chỉ liệt kê loại hoạt động và nội dung/chủ đề; không dựng mốc giờ hay trạng thái “Đang diễn ra” vì giáo án ngày không quy định giờ dạy từng hoạt động.
 - Mỗi hoạt động có mục tiêu thì hiện số mục tiêu; cô chạm vào hoạt động để xem `goalNo` và nội dung các mục tiêu BE trả về. APP chỉ xem, không sửa mục tiêu.
 

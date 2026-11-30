@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:carenest_app/core/constants/app_icons.dart';
 import 'package:carenest_app/core/constants/colors.dart';
 import 'package:carenest_app/core/constants/sizes.dart';
+import 'package:carenest_app/core/integration/load_failure.dart';
 import 'package:carenest_app/core/utils/date_labels.dart';
 import 'package:carenest_app/core/widgets/app_card.dart';
 import 'package:carenest_app/core/widgets/activity_week_filter.dart';
@@ -11,8 +12,10 @@ import 'package:carenest_app/core/widgets/app_list_row.dart';
 import 'package:carenest_app/core/widgets/app_skeleton.dart';
 import 'package:carenest_app/core/widgets/app_state_view.dart';
 import 'package:carenest_app/features/teacher/activity_schedule/data/fake_activity_schedule_source.dart';
+import 'package:carenest_app/features/teacher/activity_schedule/data/live_activity_schedule_source.dart';
 import 'package:carenest_app/features/teacher/activity_schedule/domain/activity_schedule.dart';
 import 'package:carenest_app/features/teacher/class_roster/data/fake_class_roster_source.dart';
+import 'package:carenest_app/features/teacher/school_year/presentation/selected_school_year.dart';
 
 /// Lịch hoạt động — mockup T10, CHỈ XEM; bỏ phần duyệt/ký giáo án (OBS-08, plan K3).
 class ActivityScheduleScreen extends StatefulWidget {
@@ -32,12 +35,27 @@ class ActivityScheduleScreen extends StatefulWidget {
 }
 
 class _ActivityScheduleScreenState extends State<ActivityScheduleScreen> {
-  late DateTime _selected = mondayOf(
-    widget.initialDay,
-  ).add(Duration(days: widget.initialDay.weekday.clamp(1, 5) - 1));
+  static DateTime _schoolDay(DateTime day) =>
+      mondayOf(day).add(Duration(days: day.weekday.clamp(1, 5) - 1));
+
+  late DateTime _selected = _schoolDay(widget.initialDay);
+  late final String? _yearId = SelectedSchoolYear.apiYearId;
+  bool _initialized = false;
+
+  Future<WeekSchedule> _loadInitial() async {
+    final yearId = _yearId;
+    if (widget.source case final LiveActivityScheduleSource source
+        when yearId != null) {
+      final last = await source.lastReadableDate(widget.classId, yearId);
+      if (last != null) _selected = _schoolDay(last);
+    }
+    _initialized = true;
+    return _load();
+  }
+
   Future<WeekSchedule> _load() =>
       widget.source.loadWeek(widget.classId, weekOf: mondayOf(_selected));
-  late Future<WeekSchedule> _week = _load();
+  late Future<WeekSchedule> _week = _loadInitial();
   void _open(DateTime day) => setState(() {
     final changed = mondayOf(day) != mondayOf(_selected);
     _selected = day;
@@ -64,25 +82,29 @@ class _ActivityScheduleScreenState extends State<ActivityScheduleScreen> {
           body: ListView(
             padding: const EdgeInsets.all(AppSpacing.pagePadding),
             children: [
-              ActivityWeekFilter(
-                selected: selected,
-                onChanged: _open,
-                label: week?.theme ?? 'Hoạt động tuần',
-              ),
+              if (_initialized)
+                ActivityWeekFilter(
+                  selected: selected,
+                  onChanged: _open,
+                  label: week?.theme ?? 'Hoạt động tuần',
+                ),
               const SizedBox(height: AppSpacing.space4),
               if (snapshot.connectionState == ConnectionState.waiting)
                 const AppSkeletonList(rows: 5)
               else if (snapshot.hasError)
                 AppErrorState(
                   title: 'Chưa tải được hoạt động',
-                  message: 'Kiểm tra kết nối mạng rồi thử lại.',
-                  onRetry: () => setState(() => _week = _load()),
+                  message: loadFailureMessage(snapshot.error),
+                  onRetry: () => setState(() {
+                    _week = _initialized ? _load() : _loadInitial();
+                  }),
                 )
               else if (week != null) ...[
                 Semantics(
                   header: true,
                   child: Text(
-                    DateUtils.isSameDay(selected, widget.initialDay)
+                    _yearId == null &&
+                            DateUtils.isSameDay(selected, widget.initialDay)
                         ? 'Hoạt động dạy học hôm nay'
                         : 'Hoạt động ngày ${DateLabels.dayMonth(selected)}',
                     style: textTheme.titleMedium,

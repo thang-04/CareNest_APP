@@ -32,7 +32,7 @@ class DetailApi extends MobileApi {
     if (rejectMarkRead && path == '/me/notifications/77/read') {
       throw ApiFailure(403, 'Invalid CORS request');
     }
-    if (path == '/me/notifications') {
+    if (path == '/me/notifications?limit=100') {
       return {
         'unreadCount': 1,
         'items': [

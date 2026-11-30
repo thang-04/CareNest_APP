@@ -171,7 +171,6 @@ void main() {
           childId: 'child-1',
           source: source,
           onDone: () => done = true,
-          now: () => DateTime(2026, 10, 12, 16, 40),
         ),
       );
       expect(find.byType(Image), findsNothing);
@@ -180,12 +179,12 @@ void main() {
       await tester.tap(find.text('Mẹ – Nguyễn Thu Lan'));
       await tester.pump();
       await tester.tap(find.widgetWithText(AppButton, 'Trả trẻ'));
-      await tester.pumpAndSettle();
+      await tester.pump();
       expect(done, isTrue);
       final request = source.requests.single;
       expect(request.verification, PickupVerification.photoMatch);
       expect(request.guardianPosition, 1);
-      expect(request.handoverTime, '16:40');
+      expect(request.handoverTime, isNull);
       expect(request.note, isNull);
     },
   );
@@ -201,24 +200,10 @@ void main() {
           childId: 'child-1',
           source: source,
           onDone: () => done = true,
-          now: () => DateTime(2026, 10, 12, 16, 50),
         ),
       );
       expect(find.widgetWithText(AppButton, 'Trả trẻ'), findsOneWidget);
       await tester.tap(find.text('Bố – Trần Văn Hùng'));
-      await tester.pump();
-      final handoverButton = tester.widget<AppButton>(
-        find.widgetWithText(AppButton, 'Trả trẻ'),
-      );
-      expect(handoverButton.onPressed, isNull);
-
-      final callButton = find.text('Ghi kết quả gọi');
-      await tester.scrollUntilVisible(
-        callButton,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(callButton);
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(AppButton, 'Trả trẻ').last);
       await tester.pumpAndSettle();
@@ -230,12 +215,12 @@ void main() {
         'Mẹ xác nhận nhờ dì Hoa đón',
       );
       await tester.tap(find.widgetWithText(AppButton, 'Trả trẻ').last);
-      await tester.pumpAndSettle();
+      await tester.pump();
       expect(done, isTrue);
       final request = source.requests.single;
       expect(request.verification, PickupVerification.phoneConfirmed);
       expect(request.guardianPosition, isNull);
-      expect(request.handoverTime, '16:50');
+      expect(request.handoverTime, isNull);
       expect(request.note, 'Mẹ xác nhận nhờ dì Hoa đón');
     },
   );

@@ -145,6 +145,26 @@ Future<void> tapLunchCapture(WidgetTester tester) =>
     tapIn(tester, inCard('Bữa trưa', 'Chụp ảnh mẫu bữa trưa'));
 
 void main() {
+  testWidgets('Đủ năm ảnh thì ẩn Chụp thêm trong giờ đăng', (tester) async {
+    await pumpPhotos(
+      tester,
+      source: _DaySource(
+        _day([
+          SampleMeal(
+            id: 'LUNCH',
+            name: 'Bữa trưa',
+            window: PhotoWindow.open,
+            photos: List.generate(
+              5,
+              (i) => SamplePhoto(id: '$i', postedAt: '10:45', bytes: _png),
+            ),
+          ),
+        ]),
+      ),
+    );
+    expect(inCard('Bữa trưa', 'Đã đủ 5 ảnh của bữa này.'), findsOneWidget);
+    expect(inCard('Bữa trưa', 'Chụp thêm'), findsNothing);
+  });
   testWidgets('Mở nút chụp khi tới giờ trên màn hình đang xem', (tester) async {
     final source = _DaySource(
       KitchenPhotoDay(

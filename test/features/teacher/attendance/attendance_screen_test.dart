@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:carenest_app/core/theme/app_theme.dart';
 import 'package:carenest_app/core/integration/mobile_api.dart';
 import 'package:carenest_app/core/widgets/app_button.dart';
+import 'package:carenest_app/core/widgets/app_filter_chip.dart';
 import 'package:carenest_app/features/parent/parent_home/data/fake_parent_home_source.dart';
 import 'package:carenest_app/features/teacher/attendance/data/fake_attendance_source.dart';
 import 'package:carenest_app/features/teacher/attendance/domain/attendance.dart';
@@ -19,6 +20,7 @@ Future<void> pumpAttendance(
   bool locked = false,
   double textScale = 1,
   VoidCallback? onSaved,
+  void Function(String, DateTime)? onOpenHealth,
   FakeAttendanceSource? source,
   List<ClassOption> classes = const [],
 }) async {
@@ -39,6 +41,7 @@ Future<void> pumpAttendance(
               delay: Duration.zero,
             ),
         onSaved: onSaved,
+        onOpenHealth: onOpenHealth,
       ),
     ),
   );
@@ -91,6 +94,7 @@ Future<void> markAllPresent(WidgetTester tester) async {
 }
 
 const saveLabel = 'Lưu và sang Sức khỏe đầu ngày';
+const saveMealsLabel = 'Lưu điểm danh và suất ăn';
 
 Future<void> saveSheet(WidgetTester tester) async {
   await tester.tap(find.text(saveLabel));
@@ -107,6 +111,7 @@ class _HalfDaySource extends FakeAttendanceSource {
   final bool afterCutoff;
   final bool reopened;
   final bool failCorrection;
+  String? clockTime;
   var arrived = false;
   var corrected = false;
   KidAttendance? mealCorrection;
@@ -126,7 +131,7 @@ class _HalfDaySource extends FakeAttendanceSource {
       baseLocked: afterCutoff,
       locked: afterCutoff && !reopened,
       reopened: reopened,
-      now: afterCutoff ? '13:35' : '08:15',
+      now: clockTime ?? (afterCutoff ? '13:35' : '08:15'),
       afternoonStart: '13:30',
       latestAfternoonArrival: '14:00',
       mealSessions: const [MealSession.lunch, MealSession.afternoon],
@@ -247,14 +252,33 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('meal-2')));
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('Xong · '));
+    await tester.tap(find.text(saveMealsLabel));
     await tester.pumpAndSettle();
-    await saveSheet(tester);
     final saved = source.lastSaved!.single;
     expect(saved.status, AttendanceStatus.excused);
     expect(saved.meals, {MealSession.afternoon: false});
   });
 
+  testWidgets('Tự mở và khóa nhận trẻ khi đi qua mốc của trường', (
+    tester,
+  ) async {
+    final source = _HalfDaySource(afterCutoff: true)..clockTime = '13:29';
+    await pumpAttendance(tester, source: source);
+    expect(find.text('Đã đến'), findsNothing);
+    source.clockTime = '13:30';
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Đã đến'),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Đã đến'), findsOneWidget);
+    source.clockTime = '14:00';
+    await tester.pump(const Duration(minutes: 30));
+    await tester.pumpAndSettle();
+    expect(find.text('Đã đến'), findsNothing);
+  });
   testWidgets('Đã đến mở trong khung chiều dù sổ đã khóa và không đổi suất', (
     tester,
   ) async {
@@ -372,7 +396,12 @@ void main() {
     tester,
   ) async {
     final source = FakeAttendanceSource(delay: Duration.zero);
-    await pumpAttendance(tester, source: source);
+    var openedHealth = false;
+    await pumpAttendance(
+      tester,
+      source: source,
+      onOpenHealth: (_, _) => openedHealth = true,
+    );
     await markAllPresent(tester);
     await tester.tap(find.textContaining('Tham gia ăn ('));
     await tester.pumpAndSettle();
@@ -389,19 +418,59 @@ void main() {
       matching: find.byType(Column),
     );
     await tester.tap(
-      find.descendant(of: card.first, matching: find.text('Trưa')),
+      find.descendant(of: card.first, matching: find.text('Xế')),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('Xong · '));
+    await tester.tap(find.text(saveMealsLabel));
     await tester.pumpAndSettle();
-    await saveSheet(tester);
     final saved = source.lastSaved!;
     final minhAnh = saved.firstWhere((k) => k.childId == 'child-1');
-    expect(minhAnh.meals[MealSession.lunch], isFalse);
+    expect(minhAnh.meals[MealSession.afternoon], isFalse);
     expect(minhAnh.meals[MealSession.morning], isTrue);
+    expect(minhAnh.meals[MealSession.lunch], isTrue);
+    expect(openedHealth, isFalse);
     final noMeal = saved.firstWhere((k) => k.childId == 'k-06');
     expect(noMeal.meals, isEmpty);
     expect(saved.any((k) => k.childId == 'k-03'), isFalse);
+  });
+
+  testWidgets('Trả sớm vẫn hiển thị bữa xế đã lưu trước giờ chốt', (
+    tester,
+  ) async {
+    final source = FakeAttendanceSource(delay: Duration.zero);
+    final kid = FakeAttendanceSource.kids.firstWhere(
+      (k) => k.childId == 'child-1',
+    );
+    final attendance = kid.copyWith(
+      status: AttendanceStatus.present,
+      absence: (DayPartCode.afternoon, false),
+      meals: {for (final session in MealSession.values) session: true},
+    );
+    await tester.runAsync(
+      () => source.save(
+        FakeAttendanceSource.classId,
+        FakeParentHomeSource.today,
+        [attendance],
+      ),
+    );
+    await pumpAttendance(tester, source: source);
+    await tester.tap(find.textContaining('Tham gia ăn ('));
+    await tester.pumpAndSettle();
+
+    final afternoon = find.widgetWithText(AppFilterChip, 'Xế');
+    expect(afternoon, findsOneWidget);
+    expect(tester.widget<AppFilterChip>(afternoon).selected, isTrue);
+    await tester.tap(afternoon);
+    await tester.tap(find.text(saveMealsLabel));
+    await tester.pumpAndSettle();
+
+    final saved = source.lastSaved!.single;
+    expect(saved.absentPart, DayPartCode.afternoon);
+    expect(saved.meals, {
+      MealSession.morning: true,
+      MealSession.lunch: true,
+      MealSession.afternoon: false,
+    });
   });
 
   testWidgets('chỉ gửi trẻ có thay đổi; lưu xong hiện thông báo', (
@@ -415,7 +484,7 @@ void main() {
     await saveSheet(tester);
     await scrollToTop(tester);
     expect(source.lastSaved!.map((k) => k.childId), ['child-1', 'k-02']);
-    expect(find.text('Đã lưu điểm danh cả lớp.'), findsOneWidget);
+    expect(find.text('Đã lưu điểm danh và suất ăn.'), findsOneWidget);
     expect(saved, 1);
   });
 

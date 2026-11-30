@@ -130,8 +130,8 @@ class _ChildActivitiesScreenState extends State<ChildActivitiesScreen> {
                                 title: group.label,
                                 trailing: Icon(
                                   _expanded == index
-                                      ? Icons.expand_less
-                                      : Icons.expand_more,
+                                      ? AppIcons.chevronUp
+                                      : AppIcons.chevronDown,
                                 ),
                                 onTap: () => setState(
                                   () => _expanded = _expanded == index
@@ -142,10 +142,10 @@ class _ChildActivitiesScreenState extends State<ChildActivitiesScreen> {
                               if (_expanded == index)
                                 Padding(
                                   padding: const EdgeInsets.fromLTRB(
-                                    16,
+                                    AppSpacing.space4,
                                     0,
-                                    16,
-                                    16,
+                                    AppSpacing.space4,
+                                    AppSpacing.space4,
                                   ),
                                   child: Text(
                                     _activityDescription(group) ??

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -25,12 +26,14 @@ class ParentHomeScreen extends StatefulWidget {
     super.key,
     this.source,
     this.devClock,
+    this.unreadNotifications,
     this.live = false,
     this.onSwitchToTeacher,
   });
 
   final ParentHomeSource? source;
   final Listenable? devClock;
+  final ValueListenable<int?>? unreadNotifications;
 
   /// Phiên thật: trang chủ không tải tên hoạt động trong ngày ⇒ ô Hoạt động mời "Xem".
   final bool live;
@@ -189,10 +192,18 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
                   ),
                   child: IconTheme.merge(
                     data: const IconThemeData(color: AppColors.textPrimary),
-                    child: AppHeroBell(
-                      unread: _today?.unreadNotifications ?? 0,
-                      onPressed: () =>
-                          context.go(RoutePaths.parentNotifications),
+                    child: ListenableBuilder(
+                      listenable:
+                          widget.unreadNotifications ??
+                          const AlwaysStoppedAnimation(null),
+                      builder: (context, _) => AppHeroBell(
+                        unread:
+                            widget.unreadNotifications?.value ??
+                            _today?.unreadNotifications ??
+                            0,
+                        onPressed: () =>
+                            context.go(RoutePaths.parentNotifications),
+                      ),
                     ),
                   ),
                 ),

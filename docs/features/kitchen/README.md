@@ -15,7 +15,7 @@ Nguồn chung: card `BE:docs/modules/nutrition.md` · flow `BE:docs/business/flo
 
 ### Thực đơn đã công bố
 - BE: rule NUT-08 (PHT dinh dưỡng công bố; đã công bố không sửa), NUT-13 (một thực đơn chung hai cơ sở; nhà trẻ khác mẫu giáo, các lứa mẫu giáo cùng món khác định lượng; bộ 4 tuần xoay vòng — đóng P-07)
-- Endpoint: chưa có
+- Ảnh đã đăng hiện bên dưới món của từng bữa, theo ngày đang chọn và điểm trường của tài khoản. Dùng `GET /nutrition/meal-photos?date` và endpoint tải nội dung của ảnh mẫu. Đăng hoặc xóa ảnh trên cùng thiết bị sẽ làm mới tab Thực đơn.
 - AI chỉ tạo MealPlan (thực đơn) DRAFT — bếp không thấy DRAFT.
 - Tab Thực đơn (`features/kitchen/kitchen_menu`) có dải ngày Thứ Hai–Thứ Sáu và món theo bữa, khối Nhà trẻ / Mẫu giáo từ `GET /nutrition/kitchen/day?date`. Tuần chưa công bố hiện "Thực đơn tuần này chưa công bố". Món có cảnh báo dị ứng hiển thị số trẻ và các lớp theo phản hồi BE (NUT-23). `SchoolMenuScreen` dùng cho màn Phó HT xem thử.
 
