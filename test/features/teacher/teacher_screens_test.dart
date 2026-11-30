@@ -179,7 +179,7 @@ void main() {
       await tester.tap(find.text('Mẹ – Nguyễn Thu Lan'));
       await tester.pump();
       await tester.tap(find.widgetWithText(AppButton, 'Trả trẻ'));
-      await tester.pumpAndSettle();
+      await tester.pump();
       expect(done, isTrue);
       final request = source.requests.single;
       expect(request.verification, PickupVerification.photoMatch);
@@ -215,7 +215,7 @@ void main() {
         'Mẹ xác nhận nhờ dì Hoa đón',
       );
       await tester.tap(find.widgetWithText(AppButton, 'Trả trẻ').last);
-      await tester.pumpAndSettle();
+      await tester.pump();
       expect(done, isTrue);
       final request = source.requests.single;
       expect(request.verification, PickupVerification.phoneConfirmed);
