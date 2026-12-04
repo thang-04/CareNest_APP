@@ -47,7 +47,8 @@ class LeaveNoticeFormScreen extends StatefulWidget {
 class _LeaveNoticeFormScreenState extends State<LeaveNoticeFormScreen> {
   late final LeaveNoticeSource _source =
       widget.source ?? FakeLeaveNoticeSource.shared;
-  late DateTime _from = _source.today.add(const Duration(days: 1));
+  // Gợi ý ngày làm việc kế tiếp (bỏ thứ Bảy, Chủ nhật) để form không báo lỗi ngay khi mở; BE vẫn kiểm ngày học
+  late DateTime _from = _nextWeekday(_source.today);
   late DateTime _to = _from;
 
   /// Ngày đã có đơn nghỉ (để không báo trùng); tải lỗi ⇒ để trống, không chặn form.
@@ -99,6 +100,14 @@ class _LeaveNoticeFormScreenState extends State<LeaveNoticeFormScreen> {
     } catch (_) {
       // Thiếu dấu ngày đã báo vẫn gửi được đơn; BE kiểm tra trùng
     }
+  }
+
+  static DateTime _nextWeekday(DateTime today) {
+    var day = today.add(const Duration(days: 1));
+    while (day.weekday >= DateTime.saturday) {
+      day = day.add(const Duration(days: 1));
+    }
+    return day;
   }
 
   DateTime get _lastDay => _source.today.add(const Duration(days: 180));
@@ -315,25 +324,30 @@ class _LeaveNoticeFormScreenState extends State<LeaveNoticeFormScreen> {
       _submitting = false;
       _submitted = true;
     });
-    if (!notice.noticeOnly && notice.skippedDates.isNotEmpty) {
-      final dates = notice.skippedDates.map(DateLabels.dayMonth).join(', ');
-      await showAppBottomSheet<void>(
-        context: context,
-        title: 'Đã gửi đơn',
-        builder: (sheetContext) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Giữ nguyên điểm danh ngày $dates vì đã qua giờ chốt.'),
-            const SizedBox(height: AppSpacing.space4),
-            AppButton(
-              label: 'Xem đơn đã gửi',
-              onPressed: () => Navigator.of(sheetContext).pop(),
-            ),
-          ],
-        ),
-      );
-      if (!mounted) return;
-    }
+    // Luôn xác nhận đã gửi: không có bước này phụ huynh phải tự dò đơn trong danh sách
+    final skipped = !notice.noticeOnly && notice.skippedDates.isNotEmpty
+        ? notice.skippedDates.map(DateLabels.dayMonth).join(', ')
+        : null;
+    await showAppBottomSheet<void>(
+      context: context,
+      title: 'Đã gửi đơn',
+      builder: (sheetContext) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            skipped != null
+                ? 'Giữ nguyên điểm danh ngày $skipped vì đã qua giờ chốt.'
+                : _teacherNotice,
+          ),
+          const SizedBox(height: AppSpacing.space4),
+          AppButton(
+            label: 'Xem đơn đã gửi',
+            onPressed: () => Navigator.of(sheetContext).pop(),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
     widget.onSubmitted();
   }
 

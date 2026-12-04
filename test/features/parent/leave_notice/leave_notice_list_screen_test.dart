@@ -321,6 +321,11 @@ void main() {
     expect(find.text('14/500 ký tự'), findsOneWidget);
     await tester.tap(find.text('Gửi đơn xin nghỉ'));
     await tester.pumpAndSettle();
+    // Gửi xong luôn có xác nhận "Đã gửi đơn" trước khi về danh sách
+    expect(find.text('Đã gửi đơn'), findsOneWidget);
+    expect(submitted, isFalse);
+    await tester.tap(find.text('Xem đơn đã gửi'));
+    await tester.pumpAndSettle();
     expect(submitted, isTrue);
     // Nguồn giả dùng Future.delayed ⇒ đọc lại ngoài fake-async
     final notices = (await tester.runAsync(
