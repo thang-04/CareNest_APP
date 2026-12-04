@@ -63,10 +63,20 @@ class _LeaveNoticeListScreenState extends State<LeaveNoticeListScreen> {
                   !notice.from.isAfter(year.endDate)))
             notice,
       ];
-      if (mounted) setState(() => _notices = notices);
+      if (mounted) setState(() => _notices = _ordered(notices));
     } catch (error) {
       if (mounted) setState(() => _error = error);
     }
+  }
+
+  /// Đơn còn hiệu lực lên đầu (ngày gần nhất trước) để đơn vừa gửi không lẫn cuối danh sách; đơn đã qua xếp sau, mới trước.
+  List<LeaveNotice> _ordered(List<LeaveNotice> notices) {
+    final today = _source.today;
+    final current = notices.where((n) => !n.lastDay.isBefore(today)).toList()
+      ..sort((a, b) => a.from.compareTo(b.from));
+    final past = notices.where((n) => n.lastDay.isBefore(today)).toList()
+      ..sort((a, b) => b.from.compareTo(a.from));
+    return [...current, ...past];
   }
 
   Future<void> _create() async {
@@ -171,71 +181,76 @@ class _LeaveNoticeListScreenState extends State<LeaveNoticeListScreen> {
               for (final notice in notices) ...[
                 AppCard(
                   dense: true,
-                  // Wrap: chữ phóng lớn thì badge xuống dòng thay vì tràn
-                  child: Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    spacing: AppSpacing.space2,
-                    runSpacing: AppSpacing.space2,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(minWidth: 160),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              notice.periodLabel,
-                              style: textTheme.titleSmall,
-                            ),
-                            if (notice.mealLabel case final meal?) ...[
-                              const SizedBox(height: AppSpacing.space1),
-                              Text(meal, style: textTheme.bodyMedium),
-                            ],
-                            for (final note in notice.notes) ...[
-                              const SizedBox(height: AppSpacing.space1),
-                              Text(
-                                note,
-                                style: textTheme.bodyMedium?.copyWith(
-                                  color: AppColors.textSecondary,
+                      // Wrap: chữ phóng lớn thì badge xuống dòng thay vì tràn
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        spacing: AppSpacing.space2,
+                        runSpacing: AppSpacing.space2,
+                        children: [
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(minWidth: 160),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  notice.periodLabel,
+                                  style: textTheme.titleSmall,
                                 ),
-                              ),
-                            ],
-                            const SizedBox(height: AppSpacing.space1),
-                            Text(
-                              notice.reason,
-                              style: textTheme.bodyMedium?.copyWith(
-                                color: AppColors.textMuted,
-                              ),
+                                if (notice.mealLabel case final meal?) ...[
+                                  const SizedBox(height: AppSpacing.space1),
+                                  Text(meal, style: textTheme.bodyMedium),
+                                ],
+                                for (final note in notice.notes) ...[
+                                  const SizedBox(height: AppSpacing.space1),
+                                  Text(
+                                    note,
+                                    style: textTheme.bodyMedium?.copyWith(
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(height: AppSpacing.space1),
+                                Text(
+                                  notice.reason,
+                                  style: textTheme.bodyMedium?.copyWith(
+                                    color: AppColors.textMuted,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
+                          ),
+                          AppStatusBadge(
+                            label: notice.statusLabel,
+                            tone: notice.statusTone,
+                          ),
+                        ],
+                      ),
+                      if (_cancelErrors[notice.id] case final error?) ...[
+                        const SizedBox(height: AppSpacing.space2),
+                        Text(
+                          error,
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: AppColors.dangerText,
+                          ),
                         ),
-                      ),
-                      AppStatusBadge(
-                        label: notice.statusLabel,
-                        tone: notice.statusTone,
-                      ),
+                      ],
+                      if (_cancellable(notice)) ...[
+                        const SizedBox(height: AppSpacing.space2),
+                        AppButton(
+                          label: 'Huỷ đơn',
+                          variant: AppButtonVariant.secondary,
+                          small: true,
+                          isLoading: _cancelling.contains(notice.id),
+                          loadingLabel: 'Đang huỷ…',
+                          onPressed: () => _cancel(notice),
+                        ),
+                      ],
                     ],
                   ),
                 ),
-                if (_cancelErrors[notice.id] case final error?) ...[
-                  const SizedBox(height: AppSpacing.space2),
-                  Text(
-                    error,
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: AppColors.dangerText,
-                    ),
-                  ),
-                ],
-                if (_cancellable(notice)) ...[
-                  const SizedBox(height: AppSpacing.space2),
-                  AppButton(
-                    label: 'Huỷ đơn',
-                    variant: AppButtonVariant.secondary,
-                    small: true,
-                    isLoading: _cancelling.contains(notice.id),
-                    loadingLabel: 'Đang huỷ…',
-                    onPressed: () => _cancel(notice),
-                  ),
-                ],
                 const SizedBox(height: AppSpacing.space3),
               ],
               Text(
