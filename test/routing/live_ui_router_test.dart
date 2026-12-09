@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:carenest_app/features/auth/presentation/screens/live_login_screen.dart';
 import 'package:carenest_app/features/parent/school_year/presentation/parent_selected_year.dart';
 import 'package:carenest_app/core/integration/mobile_api.dart';
 import 'package:carenest_app/core/storage/last_mode_store.dart';
@@ -396,6 +397,32 @@ void main() {
     expect(find.text('Lưu thay đổi'), findsNothing);
   });
 
+  testWidgets('live_parentChangesPassword_returnsToLogin', (tester) async {
+    final session = FakeLiveSession(['PARENT'], childIds: [5]);
+    final api = _PasswordApi(session);
+    await pumpLiveApp(
+      tester,
+      session,
+      api: api,
+      location: RoutePaths.parentAccount,
+    );
+    await tester.tap(find.text('Đổi mật khẩu'));
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'matkhaucu1');
+    await tester.enterText(fields.at(1), 'matkhau1');
+    await tester.enterText(fields.at(2), 'matkhau1');
+    await tester.pump();
+    await tester.tap(find.text('Lưu mật khẩu'));
+    await tester.pumpAndSettle();
+
+    expect(api.saved, ('matkhaucu1', 'matkhau1'));
+    expect(session.signedIn, isFalse);
+    expect(session.signedOut, isFalse, reason: 'phiên máy chủ đã bị thu hồi');
+    expect(find.byType(LiveLoginScreen), findsOneWidget);
+    expect(find.textContaining('Mật khẩu mới đã được lưu'), findsOneWidget);
+  });
+
   testWidgets('live_otherRolePath_goesOwnHome', (tester) async {
     await pumpLiveApp(
       tester,
@@ -576,4 +603,15 @@ void main() {
     );
     expect(find.textContaining('Chuyển sang chế độ'), findsNothing);
   });
+}
+
+/// API giả ghi lại lần đổi mật khẩu.
+class _PasswordApi extends EmptyFeedApi {
+  _PasswordApi(super.session);
+
+  (String, String)? saved;
+
+  @override
+  Future<void> changePassword(String current, String next) async =>
+      saved = (current, next);
 }

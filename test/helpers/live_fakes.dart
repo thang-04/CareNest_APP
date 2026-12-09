@@ -39,6 +39,12 @@ class FakeLiveSession extends MobileSession {
   Future<String> accessToken({bool force = false}) async => 'fake';
 
   @override
+  Future<void> clear() async {
+    account = null;
+    notifyListeners();
+  }
+
+  @override
   Future<void> signOut() async {
     signedOut = true;
     account = null;

@@ -136,10 +136,10 @@ Router phiên thật (`_buildLiveRouter`, `lib/routing/app_router.dart`) dùng c
 | `/login`, `/activate` | Đăng nhập Keycloak (PR #8) + link Kích hoạt tài khoản | Hết phiên ⇒ banner "Phiên đăng nhập đã hết…" |
 | `/live/notifications`, `/live/notifications/:id` | Lối vào cố định cho `app.dart` và push | Chuyển sang tab Thông báo (hoặc chi tiết) của chế độ hiện tại |
 | `/live/unsupported` | Tài khoản chỉ dùng Web | Có Đăng xuất |
-| Tab Thông báo, Tài khoản | Dữ liệu BE (`/me/notifications`, `/accounts/me`) | Thông tin cá nhân, Đổi mật khẩu: "Sắp có" |
+| Tab Thông báo, Tài khoản | Dữ liệu BE (`/me/notifications`, `/accounts/me`) | Thông tin cá nhân chỉ xem; Đổi mật khẩu: phụ huynh (PAR-13), vai khác "Sắp có" |
 | Các tab và màn con khác | Màn của Giáp, **dữ liệu giả** tới khi nối API (Phase 3–5) | Quyết định 14 (user 24/11) |
 
-Không buộc cập nhật ảnh chân dung khi đăng nhập (user chốt 13/11): BE trả `profileUpdateRequired` vẫn vào App.
+Không buộc cập nhật ảnh chân dung khi đăng nhập (user chốt 13/11); BE đã bỏ cờ `profileUpdateRequired` (10/12/2026).
 
 Tài khoản vừa là giáo viên vừa là phụ huynh: mở chế độ GV, chuyển GV ↔ phụ huynh bằng nút ở Trang chủ (G94-385, Vy Anh 24/11), nhớ chế độ cuối (user 14/11, ADR-0022; phụ huynh cần con đang học).
 

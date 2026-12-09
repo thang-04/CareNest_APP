@@ -159,6 +159,7 @@ GoRouter buildAppRouter({
   Future<void> Function(String identifier, String password)? signInWithPassword,
   Future<void> Function(String changeToken, String password)? setupPassword,
   Future<void> Function()? signOut,
+  Future<void> Function()? onPasswordChanged,
   Future<void> Function(String username)? signInAs,
   LastModeStore? modeStore,
 }) {
@@ -182,6 +183,7 @@ GoRouter buildAppRouter({
           signInWithPassword, // carenest:allow-secret — callback
       setupPassword: setupPassword, // carenest:allow-secret — callback
       signOut: signOut,
+      onPasswordChanged: onPasswordChanged ?? session.endAfterPasswordChange,
       signInAs: signInAs ?? (_) => signIn == null ? Future.value() : signIn(),
       modeStore:
           modeStore ??
@@ -240,6 +242,7 @@ class _AccountTab {
     this.onLogout,
     this.source,
     this.switchMode,
+    this.onSavePassword,
     this.live = false,
   });
 
@@ -250,7 +253,10 @@ class _AccountTab {
   /// chế độ [AppMode] đó và đang ở chế độ khác, null ⇒ ẩn nút.
   final VoidCallback? Function(AppMode target)? switchMode;
 
-  /// Phiên thật của Tiền (PR #8): Thông tin cá nhân, Đổi mật khẩu chưa nối API ⇒ "Sắp có".
+  /// Phiên thật: lưu mật khẩu mới của phụ huynh (PAR-13); null ⇒ màn tự báo chưa nối máy chủ.
+  final Future<void> Function(String current, String next)? onSavePassword;
+
+  /// Phiên thật của Tiền (PR #8).
   final bool live;
 }
 
@@ -982,6 +988,7 @@ GoRouter _buildLiveRouter(
   required Future<void> Function(String changeToken, String password)?
   setupPassword,
   required Future<void> Function() signOut,
+  required Future<void> Function() onPasswordChanged,
   required Future<void> Function(String username) signInAs,
   required LastModeStore modeStore,
 }) {
@@ -995,12 +1002,22 @@ GoRouter _buildLiveRouter(
     AppMode.parent => RoutePaths.parentNotifications,
   };
 
-  Future<void> logout() async {
-    // AUTH-22: máy dùng chung ⇒ người sau không thấy con của người trước
+  // AUTH-22: máy dùng chung ⇒ người sau không thấy con của người trước
+  void resetSelections() {
     SelectedChild.reset();
     SelectedSchoolYear.reset();
     ParentSelectedYear.reset();
+  }
+
+  Future<void> logout() async {
+    resetSelections();
     await signOut();
+  }
+
+  Future<void> savePassword(String current, String next) async {
+    await api.changePassword(current, next);
+    resetSelections();
+    await onPasswordChanged();
   }
 
   return GoRouter(
@@ -1074,6 +1091,7 @@ GoRouter _buildLiveRouter(
           live: true,
           source: LiveAccountSource(session),
           onLogout: logout,
+          onSavePassword: savePassword, // carenest:allow-secret — callback
           switchMode: (target) =>
               modes.modes.contains(target) && modes.mode != target
               ? () => modes.switchTo(target)
@@ -1141,9 +1159,14 @@ StatefulShellRoute _roleShell(
                   onOpenProfile: () => context.push(
                     '${destination.path}/${RoutePaths.profileSegment}',
                   ),
-                  // Mọi vai App không tự đổi mật khẩu: gửi yêu cầu lên HT/PHT (user 25/11) — chờ BE
-                  onChangePassword: () =>
-                      openComingSoon(context, 'Yêu cầu cấp lại mật khẩu'),
+                  // Phụ huynh tự đổi mật khẩu (PAR-13, user 10/12). Vai khác gửi yêu cầu lên HT/PHT
+                  // (user 25/11) — chờ BE
+                  onChangePassword: role == AppRole.parent
+                      ? () => context.push(
+                          '${destination.path}/${RoutePaths.passwordSegment}',
+                        )
+                      : () =>
+                            openComingSoon(context, 'Yêu cầu cấp lại mật khẩu'),
                   onOpenCampuses: role == AppRole.principal
                       ? () => context.push(RoutePaths.principalCampuses)
                       : null,
@@ -1209,12 +1232,18 @@ StatefulShellRoute _roleShell(
                       readOnly: live,
                     ),
                   ),
-                  GoRoute(
-                    path: RoutePaths.passwordSegment,
-                    parentNavigatorKey: rootKey,
-                    builder: (context, state) =>
-                        const NewPasswordScreen(requireCurrent: true),
-                  ),
+                  if (role == AppRole.parent)
+                    GoRoute(
+                      path: RoutePaths.passwordSegment,
+                      parentNavigatorKey: rootKey,
+                      builder: (context, state) => NewPasswordScreen(
+                        requireCurrent: true,
+                        onSave: switch (account.onSavePassword) {
+                          null => null,
+                          final save => (current, next) => save(current!, next),
+                        },
+                      ),
+                    ),
                 ],
                 _ => const <RouteBase>[],
               },

@@ -33,6 +33,7 @@ class _CareNestAppState extends State<CareNestApp> {
     signInWithPassword: _signInWithPassword, // carenest:allow-secret — callback
     setupPassword: _session.setupPassword, // carenest:allow-secret — callback
     signOut: _signOut,
+    onPasswordChanged: _endAfterPasswordChange,
     signInAs: _returnToLogin,
   );
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
@@ -124,6 +125,14 @@ class _CareNestAppState extends State<CareNestApp> {
         ),
       );
     }
+  }
+
+  Future<void> _endAfterPasswordChange() async {
+    await _session.endAfterPasswordChange();
+    // Phiên cũ đã hết hiệu lực ở máy chủ: chỉ dừng push trên máy, lần đăng nhập sau đăng ký lại
+    await _push.stopSession();
+    _router.go('/login');
+    _devClock.reset();
   }
 
   Future<void> _openDevClock() async {

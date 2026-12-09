@@ -172,7 +172,9 @@ class _AccountScreenState extends State<AccountScreen> {
                         onTap: widget.onOpenCampuses,
                       ),
                     AppListRow(
-                      title: 'Yêu cầu cấp lại mật khẩu',
+                      title: widget.role == AppRole.parent
+                          ? 'Đổi mật khẩu'
+                          : 'Yêu cầu cấp lại mật khẩu',
                       leading: const Icon(AppIcons.lock),
                       showChevron: true,
                       onTap: widget.onChangePassword,
