@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:carenest_app/core/constants/app_icons.dart';
 import 'package:carenest_app/core/constants/colors.dart';
 import 'package:carenest_app/core/constants/sizes.dart';
 import 'package:carenest_app/core/layouts/app_bottom_dock.dart';
+import 'package:carenest_app/core/integration/load_failure.dart';
+import 'package:carenest_app/core/integration/mobile_api.dart';
 import 'package:carenest_app/core/theme/app_status_colors.dart';
 import 'package:carenest_app/core/widgets/app_banner.dart';
 import 'package:carenest_app/core/widgets/app_button.dart';
@@ -22,7 +26,7 @@ class NewPasswordScreen extends StatefulWidget {
   final bool requireCurrent;
 
   /// (mật khẩu hiện tại hoặc null, mật khẩu mới). Null ⇒ chưa nối máy chủ.
-  final void Function(String? current, String next)? onSave;
+  final FutureOr<void> Function(String? current, String next)? onSave;
 
   @override
   State<NewPasswordScreen> createState() => _NewPasswordScreenState();
@@ -33,7 +37,9 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
   final _next = TextEditingController();
   final _confirm = TextEditingController();
   bool _showNotConnected = false;
+  bool _saving = false;
   String? _currentError;
+  String? _saveError;
 
   @override
   void dispose() {
@@ -50,8 +56,9 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
       RegExp(r'\d').hasMatch(_next.text);
   bool get _matches => _next.text.isNotEmpty && _next.text == _confirm.text;
 
-  void _save() {
+  Future<void> _save() async {
     setState(() {
+      _saveError = null;
       _currentError = widget.requireCurrent && _current.text.isEmpty
           ? 'Nhập mật khẩu hiện tại.'
           : null;
@@ -63,7 +70,26 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
       setState(() => _showNotConnected = true);
       return;
     }
-    onSave(widget.requireCurrent ? _current.text : null, _next.text);
+    setState(() => _saving = true);
+    try {
+      await onSave(widget.requireCurrent ? _current.text : null, _next.text);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        // 1001: BE báo sai mật khẩu hiện tại
+        if (widget.requireCurrent &&
+            error is ApiFailure &&
+            error.status == 401 &&
+            error.errorCode == 1001) {
+          _currentError = 'Mật khẩu hiện tại chưa đúng.';
+          _current.clear();
+        } else {
+          _saveError = 'Chưa lưu được mật khẩu. ${loadFailureMessage(error)}';
+        }
+      });
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
@@ -86,6 +112,10 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
           const SizedBox(height: AppSpacing.space5),
           if (_showNotConnected) ...[
             authNotConnectedBanner,
+            const SizedBox(height: AppSpacing.space4),
+          ],
+          if (_saveError case final message?) ...[
+            AppBanner(message: message, kind: AppBannerKind.danger),
             const SizedBox(height: AppSpacing.space4),
           ],
           if (widget.requireCurrent) ...[
@@ -127,7 +157,8 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
           AppButton(
             label: 'Lưu mật khẩu',
             expand: true,
-            onPressed: ready ? _save : null,
+            isLoading: _saving,
+            onPressed: ready && !_saving ? _save : null,
           ),
         ],
       ),

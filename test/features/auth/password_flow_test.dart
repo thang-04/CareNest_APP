@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:carenest_app/core/theme/app_theme.dart';
 import 'package:carenest_app/features/auth/presentation/screens/forgot_password_screen.dart';
+import 'package:carenest_app/core/integration/mobile_api.dart';
 import 'package:carenest_app/features/auth/presentation/screens/new_password_screen.dart';
 import 'package:carenest_app/features/auth/presentation/screens/otp_verify_screen.dart';
 
@@ -121,6 +122,40 @@ void main() {
     await tester.pump();
     expect(find.text('Nhập mật khẩu hiện tại.'), findsOneWidget);
     expect(calls, 0);
+  });
+
+  Future<void> saveFromAccount(WidgetTester tester, Object error) async {
+    usePhoneSize(tester);
+    await pumpScreen(
+      tester,
+      NewPasswordScreen(requireCurrent: true, onSave: (_, _) => throw error),
+    );
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'matkhaucu1');
+    await tester.enterText(fields.at(1), 'matkhau1');
+    await tester.enterText(fields.at(2), 'matkhau1');
+    await tester.pump();
+    await tester.tap(find.text('Lưu mật khẩu'));
+    await tester.pump();
+  }
+
+  testWidgets('PAR-13: sai mật khẩu hiện tại báo ngay tại ô', (tester) async {
+    await saveFromAccount(tester, ApiFailure(401, 'Sai', 1001));
+    expect(find.text('Mật khẩu hiện tại chưa đúng.'), findsOneWidget);
+    expect(buttonOf(tester, 'Lưu mật khẩu').onPressed, isNotNull);
+  });
+
+  testWidgets('PAR-13: máy chủ từ chối mật khẩu mới thì hiện lý do', (
+    tester,
+  ) async {
+    await saveFromAccount(
+      tester,
+      ApiFailure(400, 'Mật khẩu mới không được trùng tên đăng nhập', 1021),
+    );
+    expect(
+      find.textContaining('Mật khẩu mới không được trùng tên đăng nhập'),
+      findsOneWidget,
+    );
   });
 
   for (final screen in const <Widget>[
