@@ -100,7 +100,7 @@ class MobileSession extends ChangeNotifier implements MobileCredentials {
     _gatewayMode = false;
     await _storage.delete(key: 'auth.gateway.refresh');
     try {
-      // App không buộc cập nhật ảnh chân dung khi đăng nhập (user chốt 13/11) ⇒ bỏ qua `profileUpdateRequired`
+      // App không buộc cập nhật ảnh chân dung khi đăng nhập (user chốt 13/11)
       account = await _accountRequest(_access!);
       expired = false;
       notifyListeners();
@@ -313,6 +313,13 @@ class MobileSession extends ChangeNotifier implements MobileCredentials {
       }, code);
     }
     return body['data'] as Map<String, dynamic>;
+  }
+
+  /// Đổi mật khẩu xong: BE và Keycloak đã thu hồi mọi phiên ⇒ chỉ xóa phiên trên máy, về Đăng nhập kèm lời báo.
+  Future<void> endAfterPasswordChange() async {
+    expired = false;
+    loginNotice = 'Mật khẩu mới đã được lưu. Vui lòng đăng nhập lại.';
+    await clear();
   }
 
   Future<void> clear() async {

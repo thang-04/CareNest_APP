@@ -26,6 +26,20 @@ class MobileApi {
   final MobileDevClock? devClock;
   final http.Client _client;
 
+  /// Đổi mật khẩu của chính mình (`PUT /me/password`). 401 ở đây là sai mật khẩu hiện tại ⇒ không gửi lại.
+  Future<void> changePassword(String current, String next) async {
+    await _request(
+      'PUT',
+      '/me/password',
+      body: {
+        'currentPassword': current, // carenest:allow-secret — trường request
+        'newPassword': next, // carenest:allow-secret — trường request
+        'confirmPassword': next, // carenest:allow-secret — trường request
+      },
+      retryUnauthorized: false,
+    );
+  }
+
   Future<Object?> json(String method, String path, {Object? body}) async {
     final bytes = await _request(method, path, body: body);
     final decoded = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
@@ -74,6 +88,7 @@ class MobileApi {
     String path, {
     Object? body,
     bool auth = true,
+    bool retryUnauthorized = true,
     ({String type, Uint8List bytes})? form,
   }) async {
     final owner = session.userId;
@@ -114,7 +129,12 @@ class MobileApi {
           (session.userId != owner || session.generation != generation)) {
         throw ApiFailure(401, 'Phiên đăng nhập đã thay đổi.');
       }
-      if (auth && response.statusCode == 401 && attempt == 0) continue;
+      if (auth &&
+          retryUnauthorized &&
+          response.statusCode == 401 &&
+          attempt == 0) {
+        continue;
+      }
       if (response.statusCode >= 400) {
         Map<String, dynamic> error = {};
         try {
