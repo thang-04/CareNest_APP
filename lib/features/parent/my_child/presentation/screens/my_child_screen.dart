@@ -79,6 +79,32 @@ class _ProfileLoader extends StatefulWidget {
 
 class _ProfileLoaderState extends State<_ProfileLoader> {
   late Future<ChildProfile> _future = widget.load();
+  bool? _visible;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        if (_visible == true) setState(() => _future = widget.load());
+      },
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final visible = TickerMode.valuesOf(context).enabled;
+    if (visible && _visible == false) _future = widget.load();
+    _visible = visible;
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
