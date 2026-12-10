@@ -382,6 +382,78 @@ void main() {
     expect(find.text('Tài khoản chưa được phân công bếp'), findsOneWidget);
   });
 
+  testWidgets('Phụ huynh mở biểu mẫu, chọn số liên hệ và gửi đúng phạm vi', (
+    tester,
+  ) async {
+    final session = FakeLiveSession(['PARENT'], childIds: [1, 2]);
+    final children = [
+      {'id': 1, 'name': 'An', 'guardianId': 21},
+      {'id': 2, 'name': 'Bình', 'guardianId': 22},
+    ];
+    Object? submitted;
+    final api = ScriptedApi(session, {
+      'GET /parent/phone-change-requests/options': (_) => [
+        {
+          'childId': 1,
+          'childName': 'An',
+          'guardianId': 11,
+          'guardianName': 'Mẹ An',
+          'phone': '0900000011',
+          'loginNumber': true,
+          'affectedChildren': [
+            {'id': 1, 'name': 'An', 'guardianId': 11},
+          ],
+        },
+        {
+          'childId': 1,
+          'childName': 'An',
+          'guardianId': 21,
+          'guardianName': 'Bố An',
+          'phone': '0900000022',
+          'loginNumber': false,
+          'affectedChildren': children,
+        },
+      ],
+      'POST /parent/phone-change-requests': (body) {
+        submitted = body;
+        return {'status': 'PENDING'};
+      },
+    });
+    await pumpLiveApp(
+      tester,
+      session,
+      api: api,
+      location: RoutePaths.parentAccount,
+    );
+    await tester.tap(find.text('Yêu cầu đổi số điện thoại'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Mật khẩu tạm sẽ được gửi'), findsOneWidget);
+    await tester.tap(find.text('Mẹ An').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bố An').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Hồ sơ sẽ cập nhật: An, Bình.'), findsOneWidget);
+    expect(find.textContaining('Không gửi SMS mật khẩu'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).first, '0900000033');
+    await tester.enterText(find.byType(TextFormField).last, 'Đổi số liên hệ');
+    await tester.ensureVisible(find.text('Gửi yêu cầu'));
+    await tester.tap(find.text('Gửi yêu cầu'));
+    await tester.pumpAndSettle();
+    expect(submitted, {
+      'childId': 1,
+      'guardianId': 21,
+      'newPhone': '0900000033',
+      'reason': 'Đổi số liên hệ',
+      'expectedLoginNumber': false,
+      'expectedPhone': '0900000022',
+      'expectedGuardianIds': [21, 22],
+    });
+    expect(
+      find.text('Đã gửi yêu cầu, đang chờ nhà trường duyệt.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('live_accountProfile_readOnly_passwordIsRequestLater', (
     tester,
   ) async {

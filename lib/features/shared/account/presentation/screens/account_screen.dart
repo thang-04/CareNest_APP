@@ -24,12 +24,14 @@ class AccountScreen extends StatefulWidget {
     required this.onChangePassword,
     required this.onLogout,
     this.onOpenCampuses,
+    this.onRequestPhoneChange,
     this.source = const FakeAccountSource(),
   });
 
   final AppRole role;
   final VoidCallback onOpenProfile;
   final VoidCallback onChangePassword;
+  final VoidCallback? onRequestPhoneChange;
 
   /// Gọi sau khi người dùng xác nhận đăng xuất.
   final VoidCallback onLogout;
@@ -172,10 +174,18 @@ class _AccountScreenState extends State<AccountScreen> {
                         onTap: widget.onOpenCampuses,
                       ),
                     AppListRow(
-                      title: 'Yêu cầu cấp lại mật khẩu',
-                      leading: const Icon(AppIcons.lock),
+                      title: widget.role == AppRole.parent
+                          ? 'Yêu cầu đổi số điện thoại'
+                          : 'Yêu cầu cấp lại mật khẩu',
+                      leading: Icon(
+                        widget.role == AppRole.parent
+                            ? AppIcons.call
+                            : AppIcons.lock,
+                      ),
                       showChevron: true,
-                      onTap: widget.onChangePassword,
+                      onTap: widget.role == AppRole.parent
+                          ? widget.onRequestPhoneChange
+                          : widget.onChangePassword,
                     ),
                     AppListRow(
                       title: 'Cài đặt thông báo',

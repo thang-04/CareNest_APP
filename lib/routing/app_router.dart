@@ -144,6 +144,8 @@ import 'package:carenest_app/features/teacher/rewards/data/live_teacher_reward_s
 import 'package:carenest_app/features/teacher/school_year/data/live_school_year_source.dart';
 import 'package:carenest_app/features/teacher/teacher_home/data/live_teacher_home_source.dart';
 import 'package:carenest_app/routing/route_paths.dart';
+import 'package:carenest_app/features/parent/phone_change/data/parent_phone_change_source.dart';
+import 'package:carenest_app/features/parent/phone_change/presentation/parent_phone_change_screen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -240,11 +242,13 @@ class _AccountTab {
     this.onLogout,
     this.source,
     this.switchMode,
+    this.phoneChanges = const PreviewParentPhoneChangeSource(),
     this.live = false,
   });
 
   final VoidCallback? onLogout;
   final AccountSource? source;
+  final ParentPhoneChangeSource phoneChanges;
 
   /// Phiên thật: nút đổi chế độ ở Trang chủ (G94-385: chỉ ở Trang chủ) — callback khi tài khoản có
   /// chế độ [AppMode] đó và đang ở chế độ khác, null ⇒ ẩn nút.
@@ -1073,6 +1077,7 @@ GoRouter _buildLiveRouter(
         account: _AccountTab(
           live: true,
           source: LiveAccountSource(session),
+          phoneChanges: LiveParentPhoneChangeSource(api),
           onLogout: logout,
           switchMode: (target) =>
               modes.modes.contains(target) && modes.mode != target
@@ -1141,7 +1146,9 @@ StatefulShellRoute _roleShell(
                   onOpenProfile: () => context.push(
                     '${destination.path}/${RoutePaths.profileSegment}',
                   ),
-                  // Mọi vai App không tự đổi mật khẩu: gửi yêu cầu lên HT/PHT (user 25/11) — chờ BE
+                  onRequestPhoneChange: role == AppRole.parent
+                      ? () => context.push('${destination.path}/phone-change')
+                      : null,
                   onChangePassword: () =>
                       openComingSoon(context, 'Yêu cầu cấp lại mật khẩu'),
                   onOpenCampuses: role == AppRole.principal
@@ -1200,6 +1207,13 @@ StatefulShellRoute _roleShell(
                   ),
                 ],
                 NavTab.account => [
+                  if (role == AppRole.parent)
+                    GoRoute(
+                      path: 'phone-change',
+                      parentNavigatorKey: rootKey,
+                      builder: (context, state) =>
+                          ParentPhoneChangeScreen(source: account.phoneChanges),
+                    ),
                   GoRoute(
                     path: RoutePaths.profileSegment,
                     parentNavigatorKey: rootKey,

@@ -42,7 +42,7 @@ void main() {
     expect(find.textContaining('Con của tôi'), findsOneWidget);
     for (final label in [
       'Thông tin cá nhân',
-      'Yêu cầu cấp lại mật khẩu',
+      'Yêu cầu đổi số điện thoại',
       'Cài đặt thông báo',
       'Hỗ trợ & giới thiệu',
     ]) {
