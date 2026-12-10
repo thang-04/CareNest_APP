@@ -79,6 +79,39 @@ void main() {
     expect(selected, 'b');
   });
 
+  testWidgets('AppSegmented ô khóa không chọn được, đọc là đã tắt', (
+    tester,
+  ) async {
+    var selected = 'a';
+    await pumpWithTheme(
+      tester,
+      StatefulBuilder(
+        builder: (context, setState) => AppSegmented<String>(
+          segments: const [('a', 'Cả ngày'), ('b', 'Buổi chiều')],
+          selected: selected,
+          disabled: const {'a'},
+          onChanged: (value) => setState(() => selected = value),
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.text('Cả ngày')),
+      matchesSemantics(
+        label: 'Cả ngày',
+        isButton: true,
+        hasEnabledState: true,
+        hasSelectedState: true,
+        isSelected: true,
+      ),
+    );
+    await tester.tap(find.text('Buổi chiều'));
+    await tester.pump();
+    expect(selected, 'b');
+    await tester.tap(find.text('Cả ngày'));
+    await tester.pump();
+    expect(selected, 'b');
+  });
+
   testWidgets('AppTextField mật khẩu bật/tắt hiện chữ, hiện lỗi dưới ô', (
     tester,
   ) async {
@@ -101,6 +134,24 @@ void main() {
       isFalse,
     );
     expect(find.text('Sai mật khẩu'), findsOneWidget);
+  });
+
+  testWidgets('AppDateField có dấu bắt buộc, chạm ô thì mở bộ chọn', (
+    tester,
+  ) async {
+    var taps = 0;
+    await pumpWithTheme(
+      tester,
+      AppDateField(
+        label: 'Từ ngày',
+        labelSuffix: '*',
+        value: '13/10/2026',
+        onTap: () => taps++,
+      ),
+    );
+    expect(find.text('Từ ngày *'), findsOneWidget);
+    await tester.tap(find.text('13/10/2026'));
+    expect(taps, 1);
   });
 
   testWidgets('showAppBottomSheet mở và đóng bằng lựa chọn', (tester) async {

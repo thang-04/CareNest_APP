@@ -1,6 +1,7 @@
 // E1 mirror skills · E2 link/đường dẫn trong markdown · E7 frontmatter `paths` của rules
+import { execFileSync } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, posix } from "node:path";
 import { crossRepoRef, globToRegExp, isGitIgnored, matchAny, parseFrontmatter, readText, siblingRoot } from "./lib.mjs";
 
 // E1 — `.agents/skills` phải là bản sao y hệt `.claude/skills` (Codex đọc bản .agents)
@@ -32,12 +33,13 @@ function isCandidate(token) {
 }
 
 function resolveToken(root, config, file, token) {
+  const stripLine = (p) => p.replace(/#.*$/, "").replace(/:\d+(-\d+)?$/, "");
   const ref = crossRepoRef(token);
   if (ref) {
     const base = siblingRoot(root, config, ref.repo);
-    return base ? (existsSync(join(base, ref.rel)) ? "ok" : "missing") : "skip";
+    return base ? (existsSync(join(base, stripLine(ref.rel))) ? "ok" : "missing") : "skip";
   }
-  const clean = token.replace(/#.*$/, "").replace(/:\d+(-\d+)?$/, "");
+  const clean = stripLine(token);
   const bases = [dirname(file)];
   for (let dir = dirname(file); dir !== "." && dir; dir = dirname(dir)) bases.push(dirname(dir));
   bases.push(".", ...config.checkAiLayer.pathRoots);
@@ -57,10 +59,29 @@ function isStrict(config, token) {
   return config.checkAiLayer.strictRoots.includes(first) && (/\.[A-Za-z]{1,5}$/.test(clean) || clean.endsWith("/"));
 }
 
+// Repo cạnh bên đang ở nhánh nào (để báo rõ khi link sang repo đó thiếu file); không đọc được ⇒ ""
+function siblingBranch(base) {
+  try {
+    return execFileSync("git", ["branch", "--show-current"], { cwd: base, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return "";
+  }
+}
+
+// Link sang repo khác chỉ cảnh báo: repo cạnh bên trên máy mỗi người có thể đang ở nhánh khác dev,
+// chặn commit vì vậy là báo sai. Tên nhánh kèm theo để người đọc tự đánh giá.
+function crossRepoNote(root, config, repo) {
+  const base = siblingRoot(root, config, repo);
+  const branch = base ? siblingBranch(base) : "";
+  return branch ? ` (repo ${repo} cạnh bên đang ở nhánh ${branch}; kiểm lại trên dev)` : ` (kiểm lại trên ${repo} dev)`;
+}
+
 export function checkLinks(root, config, files, planned, report) {
   const { scanGlobs, scanExclude } = config.checkAiLayer;
   const targets = files.filter((f) => matchAny(scanGlobs, f) && !matchAny(scanExclude, f));
   for (const file of targets) {
+    // Plan liệt kê file sẽ tạo (C) hoặc đã xóa (D) ⇒ đường dẫn thiếu chỉ cảnh báo
+    const inPlan = file.startsWith("docs/plans/");
     let inFence = false;
     readText(root, file)
       .split("\n")
@@ -70,9 +91,10 @@ export function checkLinks(root, config, files, planned, report) {
         for (const m of line.matchAll(/\[[^\]]*\]\(([^)\s]+)\)/g)) {
           const target = m[1].replace(/#.*$/, "");
           if (!target || /^[a-z]+:/i.test(target)) continue;
-          if (!existsSync(join(root, dirname(file), target))) {
-            report("error", file, index + 1, `link không tồn tại: ${m[1]}`);
-          }
+          if (existsSync(join(root, dirname(file), target))) continue;
+          const sibling = posix.normalize(posix.join(dirname(file), target)).match(/^(?:\.\.\/)+CareNest_(BE|FE|APP)(?:-[\w-]+)?\//)?.[1];
+          if (sibling) report("warn", file, index + 1, `link sang repo khác không tồn tại: ${m[1]}${crossRepoNote(root, config, sibling)}`);
+          else report("error", file, index + 1, `link không tồn tại: ${m[1]}`);
         }
         for (const m of line.matchAll(/`([^`\n]+)`/g)) {
           const token = m[1].trim();
@@ -82,13 +104,29 @@ export function checkLinks(root, config, files, planned, report) {
           if (resolveToken(root, config, file, token) !== "missing") continue;
           const norm = token.replace(/\/$/, "");
           const isPlanned = planned.some((p) => norm === p || norm.startsWith(`${p}/`));
-          report(isPlanned ? "warn" : "error", file, index + 1, `${isPlanned ? "đường dẫn planned, chưa tồn tại" : "đường dẫn không tồn tại"}: ${token}`);
+          if (crossRef) {
+            report("warn", file, index + 1, `đường dẫn sang repo khác không tồn tại: ${token}${crossRepoNote(root, config, crossRef.repo)}`);
+            continue;
+          }
+          const label = isPlanned ? "đường dẫn planned, chưa tồn tại" : inPlan ? "đường dẫn trong plan chưa/không còn tồn tại" : "đường dẫn không tồn tại";
+          report(isPlanned || inPlan ? "warn" : "error", file, index + 1, `${label}: ${token}`);
         }
       });
   }
 }
 
-// E7 — rule path-scoped phải có `paths` hợp lệ, nếu không Claude nạp rule cho mọi file (tốn token)
+const ADR_0016 = "docs/decisions/ADR-0016-simple-start-end-logging.md";
+// Entrypoint và rule controller/service phải cùng mô tả quy ước log, tránh agent đọc bản lệch nhau
+const ADR_0016_REFERENCES = {
+  "AGENTS.md": ["LOG_PREFIX", "ADR-0016"],
+  "docs/backend-coding-guide.md": ["LOG_PREFIX", "RuntimeException"],
+  ".claude/rules/controller.md": ["LOG_PREFIX"],
+  ".claude/rules/service.md": ["LOG_PREFIX", "RuntimeException"],
+  ".claude/rules/java.md": ["LOG_PREFIX"],
+};
+
+// E7 — rule path-scoped phải có `paths` hợp lệ, nếu không Claude nạp rule cho mọi file (tốn token);
+// entrypoint và rule controller/service cùng tham chiếu quy ước log ADR-0016 (chỉ repo có ADR này).
 export function checkRules(root, files, report) {
   for (const file of files.filter((f) => /^\.claude\/rules\/[^/]+\.md$/.test(f))) {
     const fm = parseFrontmatter(readText(root, file));
@@ -97,6 +135,8 @@ export function checkRules(root, files, report) {
       report("error", file, 1, "thiếu frontmatter `paths` (danh sách glob)");
       continue;
     }
+    const unmatched = [];
+    let checked = 0;
     for (const glob of paths) {
       let re;
       try {
@@ -107,7 +147,26 @@ export function checkRules(root, files, report) {
       }
       const base = glob.split(/[*?{]/)[0].replace(/\/[^/]*$/, "");
       const baseExists = base && existsSync(join(root, base)) && statSync(join(root, base)).isDirectory();
-      if (baseExists && !files.some((f) => re.test(f))) report("warn", file, 1, `glob không khớp file nào: ${glob}`);
+      if (!baseExists) continue;
+      checked++;
+      if (!files.some((f) => re.test(f))) unmatched.push(glob);
+    }
+    // Mọi glob đều trượt ⇒ rule không bao giờ được nạp (vd. glob *.ts trong repo JS)
+    if (checked > 0 && unmatched.length === checked) {
+      report("error", file, 1, `rule chết — không glob nào khớp file: ${unmatched.join(", ")}`);
+    } else {
+      for (const glob of unmatched) report("warn", file, 1, `glob không khớp file nào: ${glob}`);
+    }
+  }
+  if (!files.includes(ADR_0016)) return;
+  for (const [file, markers] of Object.entries(ADR_0016_REFERENCES)) {
+    if (!files.includes(file)) {
+      report("error", file, 1, `thiếu entrypoint/rule cho ${ADR_0016}`);
+      continue;
+    }
+    const content = readText(root, file);
+    for (const marker of markers) {
+      if (!content.includes(marker)) report("error", file, 1, `thiếu tham chiếu quy ước ADR-0016: ${marker}`);
     }
   }
 }

@@ -5,7 +5,7 @@ import 'package:carenest_app/core/constants/sizes.dart';
 import 'package:carenest_app/core/theme/app_status_colors.dart';
 import 'package:carenest_app/core/theme/app_text_styles.dart';
 
-/// Light theme duy nhất (DESIGN.md §4.3, §4.4, §9).
+/// Light theme duy nhất (DESIGN.md §B2.1, §2.1, §B2.4).
 ThemeData buildLightTheme() {
   // ColorScheme.primary = brand (nền nút chính), không phải token `primary` (link) — §4.3
   const scheme = ColorScheme(
@@ -54,15 +54,16 @@ ThemeData buildLightTheme() {
   return base.copyWith(
     textTheme: textTheme,
     extensions: [AppStatusColors.light],
+    // Clay: thanh tiêu đề cùng nền màn, không kẻ dưới; card bên dưới tự tách bằng bóng
     appBarTheme: AppBarTheme(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.background,
+      surfaceTintColor: Colors.transparent,
       foregroundColor: AppColors.textPrimary,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
       toolbarHeight: AppSizes.appBarHeight,
       titleTextStyle: textTheme.titleLarge,
-      shape: const Border(bottom: BorderSide(color: AppColors.border)),
     ),
     dividerTheme: const DividerThemeData(
       color: AppColors.border,

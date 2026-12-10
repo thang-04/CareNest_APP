@@ -1,13 +1,36 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import 'package:carenest_app/core/constants/colors.dart';
 import 'package:carenest_app/core/constants/sizes.dart';
 
-/// Avatar chữ cái, màu theo tên giống web `avatarTone`/`initials` (DESIGN.md §7.3).
+class AvatarPhotoScope extends InheritedWidget {
+  const AvatarPhotoScope({
+    super.key,
+    required this.load,
+    required this.generation,
+    required super.child,
+  });
+  final Future<Uint8List> Function(String path)? load;
+  final int generation;
+  @override
+  bool updateShouldNotify(AvatarPhotoScope oldWidget) =>
+      oldWidget.generation != generation || oldWidget.load != load;
+}
+
+/// Avatar chữ cái, màu theo tên giống web `avatarTone`/`initials` (DESIGN.md §B4.4).
 /// Không dùng ảnh trẻ trong mock/test (AGENTS.md nguyên tắc 4).
 class AppAvatar extends StatelessWidget {
-  const AppAvatar({super.key, required this.name, this.size = AppSizes.avatar});
+  const AppAvatar({
+    super.key,
+    required this.name,
+    this.photoPath,
+    this.childId,
+    this.size = AppSizes.avatar,
+  });
 
+  final String? photoPath;
+  final String? childId;
   final String name;
   final double size;
 
@@ -33,7 +56,7 @@ class AppAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = toneOf(name);
-    return ExcludeSemantics(
+    final fallback = ExcludeSemantics(
       child: Container(
         width: size,
         height: size,
@@ -52,5 +75,56 @@ class AppAvatar extends StatelessWidget {
         ),
       ),
     );
+    final path =
+        photoPath ?? (childId == null ? null : '/children/$childId/photo');
+    final scope = context
+        .dependOnInheritedWidgetOfExactType<AvatarPhotoScope>();
+    final load = scope?.load;
+    if (path == null || load == null) return fallback;
+    return _Portrait(
+      key: ValueKey((scope!.generation, path, load)),
+      load: () => load(path),
+      size: size,
+      fallback: fallback,
+    );
   }
+}
+
+class _Portrait extends StatefulWidget {
+  const _Portrait({
+    super.key,
+    required this.load,
+    required this.size,
+    required this.fallback,
+  });
+  final Future<Uint8List> Function() load;
+  final double size;
+  final Widget fallback;
+  @override
+  State<_Portrait> createState() => _PortraitState();
+}
+
+class _PortraitState extends State<_Portrait> {
+  late final photo = widget.load();
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Uint8List>(
+    future: photo,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return SizedBox.square(dimension: widget.size);
+      }
+      final bytes = snapshot.data;
+      if (bytes == null || bytes.isEmpty) return widget.fallback;
+      return ClipOval(
+        child: Image.memory(
+          bytes,
+          width: widget.size,
+          height: widget.size,
+          fit: BoxFit.cover,
+          excludeFromSemantics: true,
+          errorBuilder: (_, _, _) => widget.fallback,
+        ),
+      );
+    },
+  );
 }

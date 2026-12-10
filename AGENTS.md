@@ -1,6 +1,6 @@
 # CareNest Mobile — hướng dẫn cho AI coding agent
 
-Repo này là **client Mobile** của CareNest (Trường Mầm non Thượng Hồng, Hải Phòng — **1 trường, 2 điểm trường**). Người dùng: Phụ huynh, Giáo viên, Nhân viên bếp (chức năng BGH trên app chỉ khi có yêu cầu sau). APP sở hữu màn hình, navigation, client state, tích hợp API, nhận push. **Business rule, authorization, API contract thuộc `CareNest_BE`** — repo sibling `../CareNest_BE/` hoặc https://github.com/thang-04/CareNest_BE.git.
+Repo này là **client Mobile** của CareNest (Trường Mầm non Thượng Hồng, Hải Phòng — **1 trường, 2 điểm trường**). Người dùng: Phụ huynh, Giáo viên, Nhân viên bếp; Ban giám hiệu không dùng App, chỉ Web (BE `AUTH-21`, user chốt 27/10). APP sở hữu màn hình, navigation, client state, tích hợp API, nhận push. **Business rule, authorization, API contract thuộc `CareNest_BE`** — repo sibling `../CareNest_BE/` hoặc https://github.com/thang-04/CareNest_BE.git.
 
 Quy ước trong docs repo này: `BE:<path>` = file trong repo BE (vd. `BE:docs/modules/attendance.md` ⇒ `../CareNest_BE/docs/modules/attendance.md`).
 
@@ -25,17 +25,30 @@ Quy ước trong docs repo này: `BE:<path>` = file trong repo BE (vd. `BE:docs/
 3. **Ẩn UI ≠ phân quyền** (BE `AUTH-07`). Mọi quyết định quyền/phạm vi (scope) do BE; APP xử lý đúng 401/403/404.
 4. **Không dữ liệu trẻ thật, ảnh trẻ, token, secret** trong prompt, log, crash report, fixture, screenshot test, commit. Dùng dữ liệu giả.
 5. **Push tối thiểu:** không mang dữ liệu sức khỏe/chi tiết nhạy cảm của trẻ; chỉ "có cập nhật mới" + deep link, mở app mới tải dữ liệu qua API có auth.
-6. **Chưa rõ / PENDING / OPEN / lệch tài liệu ⇒ hỏi user tới khi rõ**; cấu hình được chỉ khi user nói chưa chốt (vd. người xác nhận số suất `P-05`, bếp theo campus `P-06`, field phụ huynh xem `P-13b`). Status: CONFIRMED / ACCEPTED / PROPOSED / PENDING / OPEN.
+6. **Chưa rõ / PENDING / OPEN / lệch tài liệu ⇒ hỏi user tới khi rõ**; cấu hình được chỉ khi user nói chưa chốt (vd. trẻ có đơn nghỉ vẫn đến `P-20`, triệu chứng đầu ngày `P-21`, ảnh đối chiếu người đón `P-33`). Status: CONFIRMED / ACCEPTED / PROPOSED / PENDING / OPEN.
 7. **Tri thức mới, bug không hiển nhiên** (kể cả cách thử thất bại) ⇒ `.ai/workflows/update-knowledge.md` ngay trong lượt; lỗi contract/nghiệp vụ ⇒ đề xuất ghi `BE:docs/knowledge/CROSS_MODULE_ISSUES.md`.
-8. **Ngoài scope:** chat (CareNest không thay Zalo), multi-school/multi-tenant, kho/NCC (OPEN — BE ADR-0009, chưa làm), giáo án, chẩn đoán y tế. AI chỉ hỗ trợ — APP không hiển thị AI draft như kết quả chính thức.
+8. **Ngoài scope:** chat (CareNest không thay Zalo), multi-school/multi-tenant, kho/NCC và kiểm nhận hàng (PHT làm trên Web — BE NUT-11, NUT-12), màn BGH (AUTH-21), soạn/duyệt kế hoạch giáo dục (làm trên Web; App chỉ hiện tên hoạt động cho phụ huynh — EDU-09), CSVC (BE FAC REMOVED 29/10), đăng ký trước người đón hộ (PCK-03), chẩn đoán y tế. App tập trung cho phụ huynh và GV; bếp giữ màn tối thiểu (AUTH-21, user chốt 29/10). AI chỉ hỗ trợ — APP không hiển thị AI draft như kết quả chính thức.
 
 ## Stack
 
-Mobile framework: **Flutter — CONFIRMED** (user, 2026-10-08); package `carenest_app`, quy chuẩn UI/kiến trúc ở `DESIGN.md` (Feature-based + Clean Architecture). Navigation: `go_router` (CONFIRMED). State/cache, HTTP client, push provider, secure storage: chưa chọn (DESIGN đề xuất Riverpod, Dio, flutter_secure_storage — PROPOSED, hỏi trước khi thêm). BE: Java Spring Boot + PostgreSQL (CONFIRMED); response `{code, desc, data}` với `code` == HTTP status, prefix API cấu hình được — nguồn: `BE:docs/backend-coding-guide.md` §7–8 + source BE (APP tóm tắt ở `docs/integration/BACKEND_INTEGRATION.md`).
+Mobile framework: **Flutter — CONFIRMED** (user, 2026-10-08); package `carenest_app`, giao diện theo `DESIGN.md` (Phần A = Design System chung với web, luật cứng §2, tự kiểm §13.2; Phần B = riêng App); code/kiến trúc ở `docs/architecture/CODING_GUIDE.md` (Feature-based + Clean Architecture). Navigation: `go_router` (CONFIRMED). Nền phiên/API/push = code PR #8 của Tiền (user 2026-11-24, CONFIRMED): `MobileSession` (`flutter_appauth` PKCE qua Keycloak + `flutter_secure_storage`), `MobileApi` (`dart:io` `HttpClient`, lỗi `ApiFailure`), `PushCoordinator` (`firebase_core` + `firebase_messaging`) ở `lib/core/integration/`; state bằng `ChangeNotifier`, không Riverpod/Dio/json_serializable (gỡ 2026-11-25). `image_picker`, `url_launcher` (user duyệt 17/11). Plan `docs/plans/active/2026-11-16-app-be-integration.md`. Thư viện ngoài danh sách này: hỏi trước khi thêm. BE: Java Spring Boot + PostgreSQL (CONFIRMED); response `{code, errorCode, desc, data}` với `code` == HTTP status, prefix API cấu hình được — nguồn: `BE:docs/backend-coding-guide.md` §7–8 + source BE (APP tóm tắt ở `docs/integration/BACKEND_INTEGRATION.md`).
 
 ## Quy tắc chung CareNest (bắt buộc)
 
-Khối này giống nhau ở cả ba repo `CareNest_BE`, `CareNest_FE`, `CareNest_APP`; chỉ mục "Hỏi trước khi làm" và "Phạm vi" khác theo repo. Sửa ở một repo thì đồng bộ sang hai repo còn lại.
+Khối này giống nhau ở cả ba repo `CareNest_BE`, `CareNest_FE`, `CareNest_APP`; chỉ mục "Hỏi trước khi làm" và "Phạm vi" khác theo repo. Khối này và file harness dùng chung (hook, githook, `scripts/ai-layer/`): sửa ở `CareNest_BE` rồi trong FE/APP chạy `node scripts/ai-layer/sync-shared.mjs --from ../CareNest_BE`.
+
+### Chế độ làm việc — tự chạy, có điểm dừng
+
+Áp dụng cho mọi công cụ AI (Claude, Codex, công cụ khác); Claude hook chỉ là lớp chặn thêm.
+
+- Việc trong module mình phụ trách, làn S/M: làm một mạch tới bàn giao, không dừng hỏi yes/no. Kỹ thuật đã có convention ⇒ tự chọn. Mọi giả định ghi ở báo cáo bàn giao.
+- **Điểm dừng cứng** — dừng, trình bày, chờ người làm trả lời rồi mới sửa:
+  1. Các việc ở mục "Hỏi trước khi làm".
+  2. File thuộc **vùng dùng chung** (`guard.sharedGlobs` trong `.claude/hooks/harness.config.json`).
+  3. File thuộc module do thành viên khác phụ trách (`ownership` cùng file).
+  4. Nghiệp vụ `PENDING` / `OPEN` / lệch tài liệu.
+- Ở điểm dừng 2 và 3, in **bản tác động** (≤12 dòng) trước khi sửa: thay đổi gì · màn hình/route/role hoặc endpoint/client bị ảnh hưởng (dán output `node scripts/ai-layer/impact.mjs <file>`) · luồng người dùng đổi thế nào · module của ai · 2–3 phương án và đề xuất · cách kiểm. Mẫu: `.ai/workflows/clarify-business.md`.
+- Làn L: viết plan, trình bày tóm tắt kèm bản tác động, chờ duyệt rồi mới code.
 
 ### Git — nhánh và mã công việc
 
@@ -75,8 +88,9 @@ G94-182: Add lesson plan validation
 ### Cổng chất lượng
 
 - **Iron Law:** chưa có output `node scripts/verify.mjs` chạy sau lần sửa cuối ⇒ không báo "xong/pass/đã sửa"; skip = chưa kiểm chứng (`docs/quality/VERIFICATION.md`).
-- Làn L ⇒ plan user duyệt mới code. Sửa bug thất bại 3 lần ⇒ dừng, ghi Attempts, hỏi.
+- Làn L ⇒ plan được duyệt mới code (mục "Chế độ làm việc"). Sửa bug thất bại 3 lần ⇒ dừng, ghi Attempts, hỏi.
 - Sửa `.ai/ .claude/ .agents/ docs/` ⇒ `node scripts/check-ai-layer.mjs`. Cổng fail ⇒ sửa nguyên nhân, không lách.
+- **File rác:** không commit log, cache, file nén, thư mục tạm của công cụ/AI, file nặng; file phát sinh không thuộc source ⇒ thêm vào `.gitignore`. `node scripts/ai-layer/junk-files.mjs` chặn ở pre-commit, pre-push và verify; file lạ chưa ignore chỉ cảnh báo. Ngoại lệ có chủ đích ⇒ `junk.allow` trong `.claude/hooks/harness.config.json`.
 
 ### Hỏi trước khi làm
 
@@ -92,4 +106,4 @@ G94-182: Add lesson plan validation
 
 ### Giao tiếp
 
-- Trả lời user tiếng Việt; commit, branch, identifier tiếng Anh. Yêu cầu chưa rõ ⇒ hỏi trước. Báo kết quả đúng sự thật (test fail/skip/chưa chạy phải nói rõ).
+- Trả lời user tiếng Việt; commit, branch, identifier tiếng Anh. Yêu cầu chưa rõ về nghiệp vụ ⇒ hỏi trước. Báo kết quả đúng sự thật (test fail/skip/chưa chạy phải nói rõ).

@@ -7,7 +7,7 @@ import 'package:carenest_app/core/constants/motion.dart';
 import 'package:carenest_app/core/constants/sizes.dart';
 import 'package:carenest_app/core/theme/app_status_colors.dart';
 
-/// Ô nhập: nhãn trên, viên thuốc cao 52 (nhiều dòng bo 20), lỗi dưới ô (DESIGN.md §7.1).
+/// Ô nhập: nhãn trên, viên thuốc cao 52 (nhiều dòng bo 20), lỗi dưới ô (DESIGN.md §B4.1).
 class AppTextField extends StatefulWidget {
   const AppTextField({
     super.key,
@@ -138,9 +138,13 @@ class AppDateField extends StatelessWidget {
     required this.label,
     required this.value,
     required this.onTap,
+    this.labelSuffix,
   });
 
   final String label;
+
+  /// Vd. `*` cho ô bắt buộc, cùng kiểu với [AppTextField.labelSuffix].
+  final String? labelSuffix;
   final String value;
   final VoidCallback? onTap;
 
@@ -148,6 +152,7 @@ class AppDateField extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppFieldFrame(
       label: label,
+      labelSuffix: labelSuffix,
       compactLabel: true,
       onTap: onTap,
       trailing: const Padding(
@@ -200,7 +205,7 @@ class AppSelectField extends StatelessWidget {
   }
 }
 
-/// Khung chung của ô nhập: viền, vòng focus 3 `focusRing`, nhãn, dòng gợi ý/lỗi.
+/// Khung chung của ô nhập Clay: nền lõm nhẹ, viền mảnh, focus viền 2 + vòng 3 `focusRing`, nhãn, dòng gợi ý/lỗi.
 class AppFieldFrame extends StatelessWidget {
   const AppFieldFrame({
     super.key,
@@ -243,6 +248,7 @@ class AppFieldFrame extends StatelessWidget {
         : focused
         ? status.link
         : AppColors.borderStrong;
+    final borderWidth = focused || hasError ? 2.0 : 1.0;
     final radius = BorderRadius.circular(
       multiline ? AppRadius.xl : AppRadius.pill,
     );
@@ -260,9 +266,21 @@ class AppFieldFrame extends StatelessWidget {
         bottom: multiline ? AppSpacing.space3 + 2 : 0,
       ),
       decoration: BoxDecoration(
-        color: enabled ? AppColors.surface : AppColors.surfaceMuted,
+        color: enabled ? null : AppColors.surfaceMuted,
+        // Ô lõm vào: mép trên hơi tối, thay bóng trong của wireframe
+        gradient: enabled
+            ? const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [AppColors.surfaceMuted, AppColors.surface],
+                stops: [0, 0.4],
+              )
+            : null,
         borderRadius: radius,
-        border: Border.all(color: enabled ? borderColor : AppColors.border),
+        border: Border.all(
+          color: enabled ? borderColor : AppColors.border,
+          width: enabled ? borderWidth : 1,
+        ),
         boxShadow: focused && enabled
             ? [BoxShadow(color: status.focusRing, spreadRadius: 3)]
             : null,

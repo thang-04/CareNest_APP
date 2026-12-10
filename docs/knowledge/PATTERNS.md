@@ -9,6 +9,7 @@ Bài học tổng quát, mỗi pattern có nguồn. Pattern lấy từ thiết k
 | AP-IDEMPOTENT-RETRY | Chỉ tự retry `GET` và ghi idempotent (upsert lớp/ngày); tạo/confirm/approve không retry mù, chặn double-submit | BE PAT-IDEMPOTENT-BATCH |
 | AP-CONTEXT-KEYED-CACHE | Cache key gồm user + role + con/lớp/campus + ngày; đổi ngữ cảnh hủy request cũ; logout xóa cache, queue, token | thiết kế |
 | AP-PUSH-AS-POINTER | Push payload = loại + ID; mở màn hình rồi tải qua API có auth; không dữ liệu nhạy cảm trong push | `BE:docs/modules/notification.md` |
+| AP-DESIGN-TOKEN-DIGITS | Kiểm tra số viết trực tiếp trong UI theo ranh giới từ để `AppSpacing.space1` được nhận là token. Giữ test cho cả token hợp lệ và số viết trực tiếp. | `fa61b45`, `scripts/__tests__/check-design.test.mjs` |
 
 ## Format pattern từ incident
 

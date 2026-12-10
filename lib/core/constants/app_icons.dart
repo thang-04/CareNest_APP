@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
-/// Nơi duy nhất import bộ icon (DESIGN.md §7.2). Gói Tabler còn OPEN ⇒ tạm ánh xạ Material rounded.
+/// Nơi duy nhất import bộ icon (DESIGN.md §B4.3). Gói Tabler còn OPEN ⇒ tạm ánh xạ Material rounded.
 abstract final class AppIcons {
   static const back = Icons.chevron_left_rounded;
   static const chevronRight = Icons.chevron_right_rounded;
+  static const chevronUp = Icons.keyboard_arrow_up_rounded;
   static const chevronDown = Icons.keyboard_arrow_down_rounded;
   static const check = Icons.check_rounded;
   static const circle = Icons.circle_outlined;
@@ -23,6 +24,7 @@ abstract final class AppIcons {
   static const lock = Icons.lock_outline_rounded;
   static const phone = Icons.smartphone_rounded;
   static const info = Icons.info_outline_rounded;
+  static const help = Icons.help_outline_rounded;
   static const alertCircle = Icons.error_outline_rounded;
   static const alertTriangle = Icons.warning_amber_rounded;
   static const cloudOff = Icons.cloud_off_rounded;
@@ -59,6 +61,9 @@ abstract final class AppIcons {
   static const flagOutline = Icons.outlined_flag_rounded;
   static const walk = Icons.directions_walk_rounded;
   static const trophy = Icons.emoji_events_outlined;
+  static const ticket = Icons.confirmation_number_outlined;
+  static const medal = Icons.military_tech_outlined;
+  static const star = Icons.star_outline_rounded;
   static const call = Icons.call_outlined;
   static const building = Icons.apartment_rounded;
   static const sick = Icons.thermostat_rounded;
@@ -66,4 +71,6 @@ abstract final class AppIcons {
   static const fish = Icons.set_meal_outlined;
   static const milk = Icons.local_drink_outlined;
   static const egg = Icons.egg_outlined;
+  static const attachment = Icons.attach_file_rounded;
+  static const download = Icons.download_rounded;
 }

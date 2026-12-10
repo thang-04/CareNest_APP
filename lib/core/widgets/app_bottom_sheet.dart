@@ -5,7 +5,7 @@ import 'package:carenest_app/core/constants/colors.dart';
 import 'package:carenest_app/core/constants/sizes.dart';
 import 'package:carenest_app/core/theme/app_status_colors.dart';
 
-/// Sheet trắng bo trên 32, scrim `overlay` không blur (DESIGN.md §7.1).
+/// Sheet trắng bo trên 32, scrim `overlay` không blur (DESIGN.md §B4.1).
 Future<T?> showAppBottomSheet<T>({
   required BuildContext context,
   required String title,
@@ -13,6 +13,8 @@ Future<T?> showAppBottomSheet<T>({
 }) {
   return showModalBottomSheet<T>(
     context: context,
+    // Mở trên navigator gốc: sheet đè lên thanh tab đáy, không bị che mép dưới
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     builder: (sheetContext) => Padding(
