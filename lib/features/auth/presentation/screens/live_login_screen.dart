@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:carenest_app/core/config/app_info.dart';
 import 'package:carenest_app/core/constants/colors.dart';
 import 'package:carenest_app/core/constants/sizes.dart';
@@ -17,7 +16,7 @@ class LiveLoginScreen extends StatefulWidget {
     this.signInWithPassword,
     this.setupPassword,
     this.initialIdentifier,
-    this.recoveryUri,
+    this.onForgotPassword,
     this.onPreview,
     this.onActivate,
     this.notice,
@@ -28,7 +27,7 @@ class LiveLoginScreen extends StatefulWidget {
   final Future<void> Function(String changeToken, String password)?
   setupPassword;
   final String? initialIdentifier;
-  final Uri? recoveryUri;
+  final Future<bool> Function()? onForgotPassword;
   final VoidCallback? onPreview;
 
   /// Phụ huynh nhận mã kích hoạt qua SMS (AUTH-18, ADR-0026).
@@ -49,6 +48,7 @@ class _LiveLoginScreenState extends State<LiveLoginScreen> {
       TextEditingController(); // carenest:allow-secret — bộ nhập
   String? _changeToken;
   bool busy = false;
+  bool _recovered = false;
   Object? error;
 
   bool get _formMode => widget.signInWithPassword != null;
@@ -70,6 +70,7 @@ class _LiveLoginScreenState extends State<LiveLoginScreen> {
 
   Future<void> submit() async {
     if (busy) return;
+    if (_recovered) setState(() => _recovered = false);
     if (_formMode &&
         (_identifier.text.trim().isEmpty ||
             (_changeToken == null && _password.text.isEmpty))) {
@@ -133,21 +134,14 @@ class _LiveLoginScreenState extends State<LiveLoginScreen> {
   }
 
   Future<void> _openRecovery() async {
-    try {
-      if (await launchUrl(
-        widget.recoveryUri!,
-        mode: LaunchMode.externalApplication,
-      )) {
-        return;
-      }
-    } catch (_) {
-      // Some platforms throw when no browser is available.
-    }
-    if (mounted) {
-      setState(
-        () => error = 'Không mở được trang quên mật khẩu. Vui lòng thử lại.',
-      );
-    }
+    if (busy) return;
+    _password.clear();
+    setState(() {
+      error = null;
+      _recovered = false;
+    });
+    final recovered = await widget.onForgotPassword!();
+    if (mounted && recovered) setState(() => _recovered = true);
   }
 
   @override
@@ -267,7 +261,13 @@ class _LiveLoginScreenState extends State<LiveLoginScreen> {
           ),
           const SizedBox(height: AppSpacing.space4),
         ],
-        if (widget.notice != null) ...[
+        if (_recovered) ...[
+          const AppBanner(
+            kind: AppBannerKind.success,
+            message: 'Đã đặt lại mật khẩu. Hãy đăng nhập bằng mật khẩu mới.',
+          ),
+          const SizedBox(height: AppSpacing.space4),
+        ] else if (widget.notice != null) ...[
           AppBanner(kind: AppBannerKind.warning, message: widget.notice!),
           const SizedBox(height: AppSpacing.space4),
         ],
@@ -320,7 +320,7 @@ class _LiveLoginScreenState extends State<LiveLoginScreen> {
           expand: true,
           onPressed: submit,
         ),
-        if (_changeToken == null && widget.recoveryUri != null)
+        if (_changeToken == null && widget.onForgotPassword != null)
           AppLinkButton(
             label: 'Quên mật khẩu?',
             onPressed: busy ? null : _openRecovery,
