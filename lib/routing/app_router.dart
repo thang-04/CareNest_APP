@@ -1,8 +1,6 @@
 import 'package:carenest_app/core/config/env.dart';
 import 'package:carenest_app/core/constants/app_icons.dart';
 import 'package:carenest_app/core/integration/mobile_api.dart';
-import 'package:carenest_app/core/integration/mobile_config.dart';
-import 'package:carenest_app/core/integration/web_oidc_auth.dart';
 import 'package:carenest_app/core/integration/mobile_session.dart';
 import 'package:carenest_app/core/layouts/app_shell.dart';
 import 'package:carenest_app/core/storage/last_mode_store.dart';
@@ -10,6 +8,8 @@ import 'package:carenest_app/core/storage/secure_store.dart';
 import 'package:carenest_app/core/widgets/app_coming_soon.dart';
 import 'package:carenest_app/core/widgets/app_state_view.dart';
 import 'package:carenest_app/features/auth/data/activation_api.dart';
+import 'package:carenest_app/features/auth/data/password_recovery_api.dart';
+import 'package:carenest_app/features/auth/presentation/screens/password_recovery_flow.dart';
 import 'package:carenest_app/features/auth/data/live_mode_controller.dart';
 import 'package:carenest_app/features/auth/domain/entities/app_mode.dart';
 import 'package:carenest_app/features/auth/presentation/screens/activation_screen.dart';
@@ -933,8 +933,7 @@ List<GoRoute> _principalRoutes() => [
   ),
 ];
 
-/// Quên mật khẩu → OTP → đặt mật khẩu mới. Chưa có AUTH_CONTRACT: bản release để callback null
-/// (màn báo chưa kết nối), bản debug cho đi hết luồng bằng dữ liệu giả.
+/// Luồng xem thử khi chưa cấu hình máy chủ.
 GoRoute _forgotPasswordRoute({required bool enablePreview}) {
   return GoRoute(
     path: RoutePaths.forgotPassword,
@@ -1014,6 +1013,11 @@ GoRouter _buildLiveRouter(
     // Chờ đọc chế độ cuối trước khi chọn màn (vd. mở từ push khi App đang tắt)
     redirect: (context, state) async {
       await modes.ready;
+      if (!session.signedIn &&
+          signInWithPassword != null &&
+          state.matchedLocation == RoutePaths.forgotPassword) {
+        return null;
+      }
       return liveRedirect(
         signedIn: session.signedIn,
         mode: readMode(),
@@ -1030,17 +1034,13 @@ GoRouter _buildLiveRouter(
               signInWithPassword, // carenest:allow-secret — callback
           setupPassword: setupPassword, // carenest:allow-secret — callback
           initialIdentifier: state.uri.queryParameters['identifier'],
-          recoveryUri: signInWithPassword == null || session.issuer.isEmpty
+          onForgotPassword:
+              signInWithPassword ==
+                  null // carenest:allow-secret — callback
               ? null
-              : Uri.parse(
-                  '${session.issuer}/login-actions/reset-credentials',
-                ).replace(
-                  queryParameters: {
-                    'client_id': kIsWeb
-                        ? WebOidcAuth.clientId
-                        : MobileConfig.clientId,
-                  },
-                ),
+              : () async =>
+                    await context.push<bool>(RoutePaths.forgotPassword) ??
+                    false,
           onActivate: () => context.push(RoutePaths.activate),
           notice:
               session.loginNotice ??
@@ -1048,6 +1048,24 @@ GoRouter _buildLiveRouter(
                   ? 'Phiên đăng nhập đã hết. Vui lòng đăng nhập lại.'
                   : null),
         ),
+      ),
+      GoRoute(
+        path: RoutePaths.forgotPassword,
+        builder: (context, state) {
+          void close(bool success) {
+            if (context.canPop()) {
+              context.pop(success);
+            } else {
+              context.go(RoutePaths.login);
+            }
+          }
+
+          return PasswordRecoveryFlow(
+            api: PasswordRecoveryApi(api),
+            onComplete: () => close(true),
+            onCancel: () => close(false),
+          );
+        },
       ),
       GoRoute(
         path: RoutePaths.activate,

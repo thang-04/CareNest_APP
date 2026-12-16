@@ -10,19 +10,27 @@ import 'package:carenest_app/core/widgets/app_button.dart';
 import 'package:carenest_app/core/widgets/app_text_field.dart';
 import 'package:carenest_app/features/auth/presentation/widgets/auth_not_connected.dart';
 
-/// Đặt / đổi mật khẩu — mockup P17. Dùng sau OTP, lần đầu đăng nhập,
-/// hoặc từ Tài khoản (`requireCurrent`). Chính sách mật khẩu thật do BE kiểm lại.
+/// Đặt mật khẩu sau OTP hoặc đổi từ Tài khoản. BE kiểm tra chính sách mật khẩu.
 class NewPasswordScreen extends StatefulWidget {
   const NewPasswordScreen({
     super.key,
     this.requireCurrent = false,
     this.onSave,
+    this.recovery = false,
+    this.busy = false,
+    this.error,
+    this.onCancel,
   });
 
   final bool requireCurrent;
+  final bool recovery;
 
   /// (mật khẩu hiện tại hoặc null, mật khẩu mới). Null ⇒ chưa nối máy chủ.
   final void Function(String? current, String next)? onSave;
+
+  final bool busy;
+  final String? error;
+  final VoidCallback? onCancel;
 
   @override
   State<NewPasswordScreen> createState() => _NewPasswordScreenState();
@@ -68,9 +76,16 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final ready = _longEnough && _hasLetterAndDigit && _matches;
+    final ready =
+        !widget.busy &&
+        _longEnough &&
+        (widget.recovery ? _next.text.length <= 128 : _hasLetterAndDigit) &&
+        _matches;
     return Scaffold(
       appBar: AppBar(
+        leading: widget.onCancel == null
+            ? null
+            : BackButton(onPressed: widget.onCancel),
         title: Text(
           widget.requireCurrent ? 'Đổi mật khẩu' : 'Đặt mật khẩu mới',
         ),
@@ -84,6 +99,10 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
                 : 'Đặt mật khẩu mới để tiếp tục dùng CareNest.',
           ),
           const SizedBox(height: AppSpacing.space5),
+          if (widget.error != null) ...[
+            AppBanner(kind: AppBannerKind.danger, message: widget.error!),
+            const SizedBox(height: AppSpacing.space4),
+          ],
           if (_showNotConnected) ...[
             authNotConnectedBanner,
             const SizedBox(height: AppSpacing.space4),
@@ -94,6 +113,7 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
               labelSuffix: '*',
               controller: _current,
               errorText: _currentError,
+              enabled: !widget.busy,
               isPassword: true,
               autofillHints: const [AutofillHints.password],
             ),
@@ -103,6 +123,7 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
             label: 'Mật khẩu mới',
             labelSuffix: '*',
             controller: _next,
+            enabled: !widget.busy,
             isPassword: true,
             autofillHints: const [AutofillHints.newPassword],
             onChanged: (_) => setState(() {}),
@@ -112,13 +133,18 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
             label: 'Nhập lại mật khẩu',
             labelSuffix: '*',
             controller: _confirm,
+            enabled: !widget.busy,
             isPassword: true,
             autofillHints: const [AutofillHints.newPassword],
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: AppSpacing.space3),
-          _Requirement(label: 'Ít nhất 8 ký tự', met: _longEnough),
-          _Requirement(label: 'Có cả chữ và số', met: _hasLetterAndDigit),
+          _Requirement(
+            label: widget.recovery ? 'Từ 8 đến 128 ký tự' : 'Ít nhất 8 ký tự',
+            met: _longEnough && (!widget.recovery || _next.text.length <= 128),
+          ),
+          if (!widget.recovery)
+            _Requirement(label: 'Có cả chữ và số', met: _hasLetterAndDigit),
           _Requirement(label: 'Hai mật khẩu trùng khớp', met: _matches),
         ],
       ),
@@ -127,6 +153,8 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
           AppButton(
             label: 'Lưu mật khẩu',
             expand: true,
+            isLoading: widget.busy,
+            loadingLabel: 'Đang lưu…',
             onPressed: ready ? _save : null,
           ),
         ],
