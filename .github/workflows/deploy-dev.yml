@@ -48,8 +48,8 @@ jobs:
       VPS_PORT: ${{ secrets.VPS_PORT }}
       VPS_USER: ${{ secrets.VPS_USER }}
       VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-      APP_DIR: /data/thangnd/CAPSTONE/CareNest_APP-dev
-      CADDY_DIR: /data/thangnd/CAPSTONE/caddy
+      APP_DIR: /root/CAPSTONE/CareNest_APP-dev
+      CADDY_DIR: /root/CAPSTONE/caddy
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
