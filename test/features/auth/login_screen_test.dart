@@ -20,6 +20,10 @@ void main() {
       await pumpLogin(tester, const LoginScreen());
       expect(find.bySemanticsLabel('CareNest'), findsOneWidget);
       expect(find.text('Số điện thoại'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).keyboardType,
+        TextInputType.text,
+      );
       expect(find.text('Mật khẩu'), findsOneWidget);
       expect(find.text('Quên mật khẩu?'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Đăng nhập'), findsOneWidget);

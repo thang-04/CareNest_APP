@@ -22,6 +22,10 @@ void main() {
 
     expect(find.text('Số điện thoại'), findsOneWidget);
     expect(find.text('Mật khẩu'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).keyboardType,
+      TextInputType.text,
+    );
     await tester.enterText(find.byType(TextField).at(0), '0912345678');
     await tester.enterText(find.byType(TextField).at(1), 'example-password');
     await tester.tap(find.text('Đăng nhập').last);
