@@ -283,7 +283,7 @@ class _LiveLoginScreenState extends State<LiveLoginScreen> {
             label: 'Số điện thoại',
             controller: _identifier,
             enabled: !busy && _changeToken == null,
-            keyboardType: TextInputType.phone,
+            keyboardType: TextInputType.text,
             autofillHints: const [AutofillHints.username],
           ),
           const SizedBox(height: AppSpacing.space4),

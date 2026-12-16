@@ -134,7 +134,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             controller: _account,
                             errorText: _accountError,
                             enabled: !widget.isSubmitting,
-                            keyboardType: TextInputType.phone,
+                            keyboardType: TextInputType.text,
                             textInputAction: TextInputAction.next,
                             autofillHints: const [AutofillHints.username],
                           ),
