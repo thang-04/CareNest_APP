@@ -4,8 +4,16 @@ import 'package:carenest_app/routing/route_paths.dart';
 /// `NotificationType` + bé ⇒ màn của bé. Loại khác hoặc thiếu bé ⇒ null (không có nút).
 ({String label, String path})? parentNotificationTarget(
   String? type,
-  String? childId,
-) {
+  String? childId, {
+  String? link,
+}) {
+  // Thực đơn là của trường, không gắn bé: mở tab Thực đơn đúng ngày BE gửi kèm
+  if (type == 'MENU_CHANGED' || type == 'MENU_PUBLISHED') {
+    return (
+      label: 'Xem thực đơn',
+      path: _withDate(RoutePaths.parentMenu, link, childId: childId),
+    );
+  }
   if (childId == null || childId.isEmpty) return null;
   final (label, path) = switch (type) {
     'HEALTH_RESULT_PUBLISHED' ||
@@ -43,13 +51,36 @@ import 'package:carenest_app/routing/route_paths.dart';
 
 /// Nút mở màn trong chi tiết thông báo của bếp: suất đã xác nhận ⇒ Suất ăn theo lớp; thực đơn đổi ⇒
 /// tab Thực đơn. BE `link` (vd. `/kitchen/meal-count`) là đường dẫn Web nên App không dùng.
-({String label, String path})? kitchenNotificationTarget(String? type) =>
-    switch (type) {
-      'MEAL_COUNT_CONFIRMED' => (
-        label: 'Xem suất ăn theo lớp',
-        path: RoutePaths.kitchenMeals,
-      ),
-      'MENU_CHANGED' ||
-      'MENU_PUBLISHED' => (label: 'Xem thực đơn', path: RoutePaths.kitchenMenu),
-      _ => null,
-    };
+({String label, String path})? kitchenNotificationTarget(
+  String? type, {
+  String? link,
+}) => switch (type) {
+  'MEAL_COUNT_CONFIRMED' => (
+    label: 'Xem suất ăn theo lớp',
+    path: RoutePaths.kitchenMeals,
+  ),
+  'MENU_CHANGED' || 'MENU_PUBLISHED' => (
+    label: 'Xem thực đơn',
+    path: _withDate(RoutePaths.kitchenMenu, link),
+  ),
+  _ => null,
+};
+
+/// Ngày `date=YYYY-MM-DD` trong link BE (vd. `/kitchen/published-menu?date=2026-12-23`); chỉ nhận đúng dạng ngày.
+String? notificationDate(String? link) {
+  if (link == null) return null;
+  final date = Uri.tryParse(link)?.queryParameters['date'];
+  return date != null && RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(date)
+      ? date
+      : null;
+}
+
+String _withDate(String path, String? link, {String? childId}) {
+  final params = {
+    if (childId != null && childId.isNotEmpty) 'child': childId,
+    if (notificationDate(link) case final date?) 'date': date,
+  };
+  return params.isEmpty
+      ? path
+      : Uri(path: path, queryParameters: params).toString();
+}

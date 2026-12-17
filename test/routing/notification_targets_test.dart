@@ -32,7 +32,6 @@ void main() {
 
   test('loại khác hoặc thiếu bé ⇒ không có nút', () {
     expect(parentNotificationTarget('SCHOOL_ANNOUNCEMENT', '5'), isNull);
-    expect(parentNotificationTarget('MENU_PUBLISHED', '5'), isNull);
     expect(parentNotificationTarget('HEALTH_RESULT_PUBLISHED', null), isNull);
     expect(parentNotificationTarget(null, '5'), isNull);
   });
@@ -49,6 +48,29 @@ void main() {
         RoutePaths.kitchenMenu,
       );
       expect(kitchenNotificationTarget('SCHOOL_ANNOUNCEMENT'), isNull);
+    },
+  );
+
+  test(
+    'đổi thực đơn: mở đúng ngày bị sửa từ link BE, bỏ qua tham số sai dạng',
+    () {
+      const link = '/kitchen/published-menu?date=2026-12-23';
+      expect(
+        kitchenNotificationTarget('MENU_CHANGED', link: link)?.path,
+        '${RoutePaths.kitchenMenu}?date=2026-12-23',
+      );
+      // Phụ huynh: thực đơn không gắn bé vẫn có nút mở
+      expect(
+        parentNotificationTarget('MENU_CHANGED', null, link: link)?.path,
+        '${RoutePaths.parentMenu}?date=2026-12-23',
+      );
+      expect(
+        kitchenNotificationTarget(
+          'MENU_CHANGED',
+          link: '/x?date=../../a',
+        )?.path,
+        RoutePaths.kitchenMenu,
+      );
     },
   );
 }

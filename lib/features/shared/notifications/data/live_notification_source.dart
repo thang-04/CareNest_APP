@@ -112,6 +112,7 @@ class LiveNotificationSource extends ChangeNotifier
     kind: _kindOf(json['type']?.toString()),
     type: json['type']?.toString(),
     childId: json['childId']?.toString(),
+    link: json['link']?.toString(),
     title: json['title']?.toString() ?? '',
     body: json['body']?.toString(),
     typeLabel: json['typeLabel']?.toString(),
