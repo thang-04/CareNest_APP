@@ -387,6 +387,9 @@ List<RouteBase> _staffAndParentRoutes(
         },
       ),
       RoutePaths.kitchenMenu: (context, state) => KitchenMenuScreen(
+        // Mở từ thông báo đổi thực đơn: đúng ngày bị sửa (tham số date đã kiểm dạng)
+        key: ValueKey(state.uri.queryParameters['date']),
+        initialDate: DateTime.tryParse(state.uri.queryParameters['date'] ?? ''),
         source: kitchen.menu ?? const FakeKitchenMenuSource(),
         photoChanges: switch (kitchen.photos) {
           LiveKitchenPhotoSource source => source,
@@ -482,7 +485,9 @@ List<GoRoute> _parentChildRoutes(ParentSources parent) {
       RoutePaths.parentMenu,
       (context, state, child) => WeeklyMenuScreen(
         childId: child.id,
-        initialDay: parent.today,
+        initialDay:
+            DateTime.tryParse(state.uri.queryParameters['date'] ?? '') ??
+            parent.today,
         source: parent.menu ?? const FakeWeeklyMenuSource(),
       ),
     ),
@@ -1205,9 +1210,11 @@ StatefulShellRoute _roleShell(
                                 AppRole.parent => parentNotificationTarget(
                                   item.type,
                                   item.childId,
+                                  link: item.link,
                                 ),
                                 AppRole.kitchen => kitchenNotificationTarget(
                                   item.type,
+                                  link: item.link,
                                 ),
                                 _ => null,
                               };
@@ -1216,7 +1223,9 @@ StatefulShellRoute _roleShell(
                                 label: target.label,
                                 // Tab Thực đơn bếp là nhánh của thanh đáy ⇒ chuyển tab, không chồng màn
                                 open: () =>
-                                    target.path == RoutePaths.kitchenMenu
+                                    target.path.startsWith(
+                                      RoutePaths.kitchenMenu,
+                                    )
                                     ? context.go(target.path)
                                     : context.push(target.path),
                               );

@@ -21,9 +21,13 @@ class KitchenMenuScreen extends StatefulWidget {
     super.key,
     this.source = const FakeKitchenMenuSource(),
     this.photoChanges,
+    this.initialDate,
   });
 
   final KitchenMenuSource source;
+
+  /// Ngày mở sẵn (vd. từ thông báo đổi thực đơn); null ⇒ hôm nay theo máy chủ
+  final DateTime? initialDate;
   final Listenable? photoChanges;
 
   @override
@@ -32,8 +36,8 @@ class KitchenMenuScreen extends StatefulWidget {
 
 class _KitchenMenuScreenState extends State<KitchenMenuScreen> {
   /// null ⇒ hôm nay theo máy chủ (lần mở đầu)
-  DateTime? _date;
-  late Future<KitchenMenuDay> _day = widget.source.loadDay();
+  late DateTime? _date = widget.initialDate;
+  late Future<KitchenMenuDay> _day = widget.source.loadDay(_date);
 
   @override
   void initState() {
