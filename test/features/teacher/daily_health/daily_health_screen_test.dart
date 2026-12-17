@@ -199,7 +199,7 @@ void main() {
   );
 
   testWidgets(
-    'Chuyển cơ sở y tế ⇒ giờ chuyển điền sẵn, gõ 9h25 lưu thành 09:25',
+    'Chuyển cơ sở y tế ⇒ giờ chuyển điền sẵn, chọn bằng bánh xe Giờ/Phút',
     (tester) async {
       final source = fakeSource();
       await pumpDailyHealth(tester, source);
@@ -210,13 +210,12 @@ void main() {
       await tester.tap(find.text('Sốt'));
       await tester.pump();
       await tapVisible(tester, find.text('Chuyển cơ sở y tế / cấp cứu'));
-      await tester.pumpAndSettle();
-      final timeField = find.descendant(
-        of: find.widgetWithText(AppTextField, 'Giờ chuyển'),
-        matching: find.byType(TextField),
+      // Ô giờ không gõ được: chỉ còn 1 TextField cho nơi chuyển, người đi cùng, SĐT
+      final prefilled = find.byWidgetPredicate(
+        (w) => w is Text && RegExp(r'^\d{2}:\d{2}$').hasMatch(w.data ?? ''),
       );
-      final prefilled = tester.widget<TextField>(timeField).controller!.text;
-      expect(RegExp(r'^\d{2}:\d{2}$').hasMatch(prefilled), isTrue);
+      expect(prefilled, findsOneWidget);
+      final start = (tester.widget<Text>(prefilled)).data!;
       await tester.enterText(
         find.descendant(
           of: find.widgetWithText(AppTextField, 'Nơi chuyển đến'),
@@ -224,14 +223,28 @@ void main() {
         ),
         'Bệnh viện Trẻ em',
       );
-      await tester.enterText(timeField, '9h25');
+      await tapVisible(tester, prefilled);
+      expect(find.text('Giờ'), findsOneWidget);
+      expect(find.text('Phút'), findsOneWidget);
+      // Cuộn cột giờ lên 1 nấc ⇒ giờ + 1
+      await tester.drag(
+        find.byType(ListWheelScrollView).first,
+        const Offset(0, -48),
+      );
+      await tester.pumpAndSettle();
+      final hour = (int.parse(start.substring(0, 2)) + 1) % 24;
+      final expected =
+          '${hour.toString().padLeft(2, '0')}${start.substring(2)}';
+      await tester.tap(find.text('Chọn $expected'));
+      await tester.pumpAndSettle();
+      expect(find.text(expected), findsOneWidget);
       await tester.tap(find.text('Lưu'));
       await tester.pumpAndSettle();
       final sheet = (await tester.runAsync(() => source.loadSheet('x')))!;
       final latest = sheet.kids
           .firstWhere((kid) => kid.childId == 'child-1')
           .latest!;
-      expect(latest.referral?.time, '09:25');
+      expect(latest.referral?.time, expected);
     },
   );
 
