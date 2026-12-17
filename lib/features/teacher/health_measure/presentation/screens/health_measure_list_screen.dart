@@ -75,12 +75,23 @@ class _HealthMeasureListScreenState extends State<HealthMeasureListScreen> {
     final updated = _month?.kids
         .where((k) => k.childId == kid.childId)
         .firstOrNull;
-    if (mounted && updated?.state == MeasureState.measured) {
+    // Chỉ báo "vừa xong" khi số đo trên BE thật sự đổi; mở rồi quay lại không lưu thì không báo
+    if (mounted &&
+        updated != null &&
+        updated.state == MeasureState.measured &&
+        _measurementChanged(kid, updated)) {
       setState(
-        () => _lastSaved = updated!.fullName.split(' ').skip(1).join(' '),
+        () => _lastSaved = updated.fullName.split(' ').skip(1).join(' '),
       );
     }
   }
+
+  static bool _measurementChanged(MeasureKid before, MeasureKid after) =>
+      before.state != after.state ||
+      before.height != after.height ||
+      before.weight != after.weight ||
+      before.measuredWhen != after.measuredWhen ||
+      before.note != after.note;
 
   @override
   Widget build(BuildContext context) {
