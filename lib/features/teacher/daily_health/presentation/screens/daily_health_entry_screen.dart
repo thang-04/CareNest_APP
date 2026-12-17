@@ -15,6 +15,7 @@ import 'package:carenest_app/core/widgets/app_segmented.dart';
 import 'package:carenest_app/core/widgets/app_skeleton.dart';
 import 'package:carenest_app/core/widgets/app_status_badge.dart';
 import 'package:carenest_app/core/widgets/app_text_field.dart';
+import 'package:carenest_app/features/teacher/daily_health/domain/clock_time_input.dart';
 import 'package:carenest_app/features/teacher/daily_health/domain/daily_health.dart';
 
 /// Ghi sức khỏe một trẻ + lịch sử trong ngày như khung bên phải của Web — field theo BE `DailyHealthRequest`.
@@ -147,9 +148,14 @@ class _DailyHealthEntryScreenState extends State<DailyHealthEntryScreen> {
     }
     if (referral && time.isEmpty) {
       timeError = 'Nhập giờ chuyển.';
-    } else if (referral &&
-        !RegExp(r'^([01]\d|2[0-3]):[0-5]\d$').hasMatch(time)) {
-      timeError = 'Nhập giờ dạng HH:mm, ví dụ 09:30.';
+    } else if (referral) {
+      // Gõ 9h25, 9.25, 925… đều đổi về HH:mm mà BE nhận
+      final normalized = normalizeClockTime(time);
+      if (normalized == null) {
+        timeError = 'Giờ không hợp lệ, ví dụ 09:30 hoặc 9h30.';
+      } else if (normalized != time) {
+        _time.text = normalized;
+      }
     }
     if (referral && escort.isNotEmpty && escortPhone.isEmpty) {
       escortPhoneError = 'Nhập số điện thoại người đi cùng.';
@@ -358,7 +364,7 @@ class _DailyHealthEntryScreenState extends State<DailyHealthEntryScreen> {
           AppTextField(
             label: 'Giờ chuyển',
             controller: _time,
-            hint: 'HH:mm',
+            hint: 'VD 09:30 hoặc 9h30',
             errorText: _timeError,
             keyboardType: TextInputType.datetime,
             enabled: !_saving,
@@ -416,6 +422,12 @@ class _DailyHealthEntryScreenState extends State<DailyHealthEntryScreen> {
                 ? null
                 : () => setState(() {
                     if (!selected.remove(value)) selected.add(value);
+                    // Mở ô chuyển viện ⇒ điền sẵn giờ hiện tại, GV vẫn sửa được
+                    if (value == HealthAction.referral &&
+                        selected.contains(value) &&
+                        _time.text.trim().isEmpty) {
+                      _time.text = DateLabels.time24(DateTime.now());
+                    }
                   }),
           ),
       ],
