@@ -164,7 +164,7 @@ class LiveEvaluationSource implements EvaluationSource {
 
   WeeklyComment _comment(Map<Object?, Object?> item) => WeeklyComment(
     // BE chưa có API số liệu tuần cho phụ huynh (đi học, mục tiêu, cờ, bữa trưa): không gọi,
-    // màn chỉ hiện nội dung nhận xét thay vì báo lỗi "Thử lại"
+    // màn hiện "—" ở các chỉ số thay vì báo lỗi "Thử lại"
     loadMetrics: null,
     weekLabel: switch (item['weekLabel']?.toString().trim()) {
       final String label when label.isNotEmpty => label,

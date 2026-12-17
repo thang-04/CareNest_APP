@@ -78,7 +78,7 @@ String? notificationDate(String? link) {
 String _withDate(String path, String? link, {String? childId}) {
   final params = {
     if (childId != null && childId.isNotEmpty) 'child': childId,
-    if (notificationDate(link) case final date?) 'date': date,
+    'date': ?notificationDate(link),
   };
   return params.isEmpty
       ? path

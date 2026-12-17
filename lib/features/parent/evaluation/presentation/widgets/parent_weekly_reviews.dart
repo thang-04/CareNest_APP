@@ -78,68 +78,66 @@ class _ParentWeeklyReviewsState extends State<ParentWeeklyReviews> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         const Divider(),
-                        // Chưa có số liệu tuần từ BE ⇒ chỉ hiện nội dung nhận xét
-                        if (comment.loadMetrics != null)
-                          FutureBuilder<WeeklyMetrics>(
-                            future: comment.loadMetrics == null
-                                ? null
-                                : _metrics.putIfAbsent(
-                                    comment,
-                                    comment.loadMetrics!,
-                                  ),
-                            builder: (context, snapshot) {
-                              if (snapshot.hasError) {
-                                return Column(
-                                  children: [
-                                    const Text('Chưa tải được số liệu tuần'),
-                                    AppLinkButton(
-                                      label: 'Thử lại',
-                                      onPressed: () => setState(
-                                        () => _metrics.remove(comment),
-                                      ),
-                                    ),
-                                  ],
-                                );
-                              }
-                              if (snapshot.connectionState ==
-                                  ConnectionState.waiting) {
-                                return const LinearProgressIndicator(
-                                  semanticsLabel: 'Đang tải số liệu tuần',
-                                );
-                              }
-                              final data = snapshot.data;
-                              return AppDividedColumn(
+                        FutureBuilder<WeeklyMetrics>(
+                          future: comment.loadMetrics == null
+                              ? null
+                              : _metrics.putIfAbsent(
+                                  comment,
+                                  comment.loadMetrics!,
+                                ),
+                          builder: (context, snapshot) {
+                            if (snapshot.hasError) {
+                              return Column(
                                 children: [
-                                  _MetricRow(
-                                    'Đi học',
-                                    data == null
-                                        ? '—'
-                                        : '${data.presentDays}/${data.schoolDays} ngày',
-                                  ),
-                                  _MetricRow(
-                                    'Mục tiêu đạt',
-                                    data == null || data.goalsTotal == 0
-                                        ? '—'
-                                        : '${data.goalsMet}/${data.goalsTotal}',
-                                  ),
-                                  _MetricRow(
-                                    'Cờ bé ngoan',
-                                    data == null
-                                        ? '—'
-                                        : data.weeklyTicket
-                                        ? '${data.flagCount} · có phiếu tuần'
-                                        : '${data.flagCount}',
-                                  ),
-                                  _MetricRow(
-                                    'Ăn hết suất trưa',
-                                    data == null || data.lunchDays == 0
-                                        ? '—'
-                                        : '${data.lunchFinished}/${data.lunchDays} ngày',
+                                  const Text('Chưa tải được số liệu tuần'),
+                                  AppLinkButton(
+                                    label: 'Thử lại',
+                                    onPressed: () => setState(
+                                      () => _metrics.remove(comment),
+                                    ),
                                   ),
                                 ],
                               );
-                            },
-                          ),
+                            }
+                            if (snapshot.connectionState ==
+                                ConnectionState.waiting) {
+                              return const LinearProgressIndicator(
+                                semanticsLabel: 'Đang tải số liệu tuần',
+                              );
+                            }
+                            final data = snapshot.data;
+                            return AppDividedColumn(
+                              children: [
+                                _MetricRow(
+                                  'Đi học',
+                                  data == null
+                                      ? '—'
+                                      : '${data.presentDays}/${data.schoolDays} ngày',
+                                ),
+                                _MetricRow(
+                                  'Mục tiêu đạt',
+                                  data == null || data.goalsTotal == 0
+                                      ? '—'
+                                      : '${data.goalsMet}/${data.goalsTotal}',
+                                ),
+                                _MetricRow(
+                                  'Cờ bé ngoan',
+                                  data == null
+                                      ? '—'
+                                      : data.weeklyTicket
+                                      ? '${data.flagCount} · có phiếu tuần'
+                                      : '${data.flagCount}',
+                                ),
+                                _MetricRow(
+                                  'Ăn hết suất trưa',
+                                  data == null || data.lunchDays == 0
+                                      ? '—'
+                                      : '${data.lunchFinished}/${data.lunchDays} ngày',
+                                ),
+                              ],
+                            );
+                          },
+                        ),
                         const Divider(),
                         const SizedBox(height: AppSpacing.space2),
                         Text('Nhận xét tuần', style: theme.titleSmall),
