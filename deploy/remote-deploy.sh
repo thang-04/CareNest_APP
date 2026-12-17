@@ -3,8 +3,8 @@ set -euo pipefail
 
 revision="${1:?revision required}"
 [[ "$revision" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid revision' >&2; exit 2; }
-app_dir=/data/thangnd/CAPSTONE/CareNest_APP-dev
-caddy_dir=/data/thangnd/CAPSTONE/caddy
+app_dir=/root/CAPSTONE/CareNest_APP-dev
+caddy_dir=/root/CAPSTONE/caddy
 stage="$app_dir/.incoming/site-$revision"
 site="$app_dir/site"
 caddy_stage="$caddy_dir/app-dev.caddy.$revision.new"

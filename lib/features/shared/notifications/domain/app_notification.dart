@@ -44,6 +44,7 @@ class AppNotification {
     this.unread = false,
     this.type,
     this.childId,
+    this.link,
   });
 
   final String id;
@@ -72,6 +73,9 @@ class AppNotification {
 
   /// Bé của thông báo (BE `childId`) để mở màn của bé; null với thông báo chung.
   final String? childId;
+
+  /// Đường dẫn BE gửi kèm (đường dẫn Web); App chỉ đọc tham số an toàn như `date`.
+  final String? link;
 
   AppNotification markRead() => AppNotification(
     id: id,

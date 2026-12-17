@@ -7,7 +7,7 @@
 1. Tạo bản ghi DNS `app-dev.carenest.edu.vn` trỏ cùng VPS với `dev.carenest.edu.vn`. Kiểm `Resolve-DnsName app-dev.carenest.edu.vn -Type A` có địa chỉ trước khi bật workflow.
 2. Repo GitHub `CareNest_APP` cần environment `dev` và bốn secret `VPS_HOST`, `VPS_PORT`, `VPS_USER`, `VPS_SSH_KEY`. Dùng giá trị VPS đang dùng ở workflow FE/BE; không chép secret vào repo hoặc log.
 3. BE dev cần chạy source có `CARENEST_MOBILE_CLIENT_IDS=carenest-mobile,carenest-pwa`. Realm dev đã tồn tại sẽ **không** nhận client mới qua `--import-realm`; quản trị viên chạy `CareNest_BE/docker/keycloak/auth/sync-pwa-client.mjs` qua tunnel Keycloak dev: trước tiên không tham số để xem preview, rồi mới `--apply`. Script chỉ tạo `carenest-pwa`; client khác không bị sửa. Biến cần đặt trong shell: `KEYCLOAK_URL=http://localhost:18322`, `KC_BOOTSTRAP_ADMIN_USERNAME`, `KC_BOOTSTRAP_ADMIN_PASSWORD`. Tunnel tới cổng `127.0.0.1:18322` trên VPS. Sau khi tạo, xác nhận redirect và Web Origins đều đúng `https://app-dev.carenest.edu.vn`.
-4. Trên VPS, Caddy phải import `/data/thangnd/CAPSTONE/caddy/*.caddy`, quyền `sudo -n systemctl reload caddy` và cổng loopback `18302` còn trống. BE dev dùng `18311` cho API.
+4. Trên VPS, Caddy phải import `/root/CAPSTONE/caddy/*.caddy`, quyền `sudo -n systemctl reload caddy` và cổng loopback `18302` còn trống. BE dev dùng `18311` cho API.
 
 ## Workflow
 

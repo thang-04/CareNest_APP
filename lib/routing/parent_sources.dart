@@ -102,9 +102,10 @@ class _ParentChildGateState extends State<ParentChildGate> {
             ),
           );
         }
-        final child = children
-            .where((item) => item.id == widget.childId)
-            .firstOrNull;
+        // Link không kèm bé (vd. thông báo thực đơn chung của trường) ⇒ mở theo bé đầu tiên
+        final child = widget.childId == null
+            ? children.firstOrNull
+            : children.where((item) => item.id == widget.childId).firstOrNull;
         return child == null ? widget.notFound : widget.builder(child);
       },
     );
