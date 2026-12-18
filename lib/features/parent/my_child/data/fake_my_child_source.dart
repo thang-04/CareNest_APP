@@ -1,5 +1,6 @@
 import 'package:carenest_app/features/parent/school_year/domain/child_school_year.dart';
 import 'package:carenest_app/features/parent/my_child/domain/my_child.dart';
+import 'package:carenest_app/features/parent/my_child/domain/school_hours.dart';
 import 'package:carenest_app/features/parent/parent_home/data/fake_parent_home_source.dart';
 
 /// Dữ liệu giả theo mockup P08–P10 và hồ sơ của bé, không phải dữ liệu thật của trẻ
@@ -11,6 +12,23 @@ class FakeMyChildSource implements MyChildSource {
 
   static DateTime _at(int day, int hour, int minute) =>
       DateTime(2026, 10, day, hour, minute);
+
+  static const schoolTimes = SchoolTimes(
+    dropoffOpenFrom: '06:30',
+    morningStart: '07:00',
+    morningCutoff: '08:30',
+    morningEnd: '11:00',
+    afternoonStart: '13:30',
+    latestAfternoonArrival: '14:00',
+    fullDayPickupFrom: '15:00',
+    pickupStart: '15:00',
+    pickupEnd: '17:00',
+    afternoonEnd: '17:00',
+  );
+
+  @override
+  Future<SchoolHours> loadSchoolHours() async =>
+      SchoolHours(times: schoolTimes, effectiveFrom: DateTime(2026, 9));
 
   /// Giáo án ngày giả (thứ Hai 12/10): mỗi dòng của bảng tuần và hoạt động của ngày.
   @override

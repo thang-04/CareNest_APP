@@ -65,6 +65,61 @@ void main() {
     ]);
   });
 
+  const times = {
+    'dropoffOpenFrom': '06:30:00',
+    'morningStart': '07:00:00',
+    'morningEnd': '11:00:00',
+    'afternoonStart': '13:30:00',
+    'latestAfternoonArrival': '14:00:00',
+    'pickupStart': '15:00:00',
+    'fullDayPickupFrom': '15:00:00',
+    'pickupEnd': '17:00:00',
+    'afternoonEnd': '17:00:00',
+    'attendanceCutoff': '08:30:00',
+  };
+
+  test(
+    'ATT-06: loadSchoolHours đọc giờ, ngày áp dụng và lịch sắp đổi',
+    () async {
+      final hours = await source({
+        'GET /parent/attendance-schedule': (_) => {
+          'date': '2026-11-25',
+          ...times,
+          'effectiveFrom': '2026-09-01',
+          'upcoming': {
+            ...times,
+            'effectiveFrom': '2027-01-04',
+            'dropoffOpenFrom': '06:45:00',
+          },
+        },
+      }).loadSchoolHours();
+
+      expect(hours.effectiveFrom, DateTime(2026, 9));
+      expect(hours.times.dropoffOpenFrom, '06:30');
+      expect(hours.times.morningCutoff, '08:30');
+      expect(hours.upcoming?.effectiveFrom, DateTime(2027, 1, 4));
+      expect(hours.upcoming?.times.dropoffOpenFrom, '06:45');
+    },
+  );
+
+  test('ATT-06: BE chưa có ngày áp dụng, lịch sắp đổi ⇒ để trống', () async {
+    final hours = await source({
+      'GET /parent/attendance-schedule': (_) => {...times},
+    }).loadSchoolHours();
+
+    expect(hours.effectiveFrom, isNull);
+    expect(hours.upcoming, isNull);
+  });
+
+  test('ATT-06: giờ sai định dạng ⇒ báo lỗi, không hiện giờ sai', () {
+    expect(
+      source({
+        'GET /parent/attendance-schedule': (_) => {...times, 'pickupEnd': null},
+      }).loadSchoolHours(),
+      throwsFormatException,
+    );
+  });
+
   test('loadProfile_noDeclaration_allNotProvided', () async {
     final result = await source({
       'GET /children/5/profile': (_) => profileJson(5, 'Nguyễn Minh Anh'),

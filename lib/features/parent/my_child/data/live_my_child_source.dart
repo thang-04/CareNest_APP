@@ -3,6 +3,7 @@ import 'package:carenest_app/core/integration/api_dates.dart';
 import 'package:carenest_app/core/integration/mobile_api.dart';
 import 'package:carenest_app/core/utils/date_labels.dart';
 import 'package:carenest_app/features/parent/my_child/domain/my_child.dart';
+import 'package:carenest_app/features/parent/my_child/domain/school_hours.dart';
 import 'package:carenest_app/features/parent/parent_home/domain/parent_today.dart';
 import 'package:carenest_app/features/teacher/daily_health/domain/daily_health.dart';
 import 'package:carenest_app/features/teacher/pickup/domain/pickup.dart';
@@ -40,6 +41,41 @@ class LiveMyChildSource implements MyChildSource {
       ],
     );
   }
+
+  /// ATT-06: `GET /parent/attendance-schedule` — không gửi ngày ⇒ BE lấy hôm nay theo giờ trường.
+  @override
+  Future<SchoolHours> loadSchoolHours() async {
+    final data = await _api.json('GET', '/parent/attendance-schedule') as Map;
+    final upcoming = data['upcoming'] as Map?;
+    return SchoolHours(
+      times: _schoolTimes(data),
+      effectiveFrom: switch (data['effectiveFrom']) {
+        final String day => DateTime.parse(day),
+        _ => null,
+      },
+      upcoming: upcoming == null
+          ? null
+          : SchoolHoursChange(
+              effectiveFrom: DateTime.parse(
+                upcoming['effectiveFrom']! as String,
+              ),
+              times: _schoolTimes(upcoming),
+            ),
+    );
+  }
+
+  static SchoolTimes _schoolTimes(Map<Object?, Object?> data) => SchoolTimes(
+    dropoffOpenFrom: apiLocalTime(data['dropoffOpenFrom']),
+    morningStart: apiLocalTime(data['morningStart']),
+    morningCutoff: apiLocalTime(data['attendanceCutoff']),
+    morningEnd: apiLocalTime(data['morningEnd']),
+    afternoonStart: apiLocalTime(data['afternoonStart']),
+    latestAfternoonArrival: apiLocalTime(data['latestAfternoonArrival']),
+    fullDayPickupFrom: apiLocalTime(data['fullDayPickupFrom']),
+    pickupStart: apiLocalTime(data['pickupStart']),
+    pickupEnd: apiLocalTime(data['pickupEnd']),
+    afternoonEnd: apiLocalTime(data['afternoonEnd']),
+  );
 
   /// PAR-04: `GET /children/{id}/teachers` — GV đang dạy lớp, chủ nhiệm trước (BE xếp).
   @override
