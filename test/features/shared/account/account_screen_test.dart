@@ -31,7 +31,7 @@ Future<void> pumpAccount(
 }
 
 void main() {
-  testWidgets('P14: phụ huynh thấy Con của tôi, 4 lối vào và Đăng xuất', (
+  testWidgets('P14: phụ huynh thấy Con của tôi, 2 lối vào và Đăng xuất', (
     tester,
   ) async {
     usePhoneSize(tester);
@@ -40,12 +40,7 @@ void main() {
     expect(find.text('Nguyễn Thu Lan'), findsOneWidget);
     expect(find.text('0912 345 678 · Phụ huynh'), findsOneWidget);
     expect(find.textContaining('Con của tôi'), findsOneWidget);
-    for (final label in [
-      'Thông tin cá nhân',
-      'Yêu cầu đổi số điện thoại',
-      'Cài đặt thông báo',
-      'Hỗ trợ & giới thiệu',
-    ]) {
+    for (final label in ['Thông tin cá nhân', 'Yêu cầu đổi số điện thoại']) {
       expect(find.text(label), findsOneWidget);
     }
     await tester.ensureVisible(find.text('Đăng xuất'));
@@ -62,6 +57,9 @@ void main() {
     for (final role in AppRole.values) {
       await pumpAccount(tester, role);
       expect(find.textContaining(role.label), findsWidgets, reason: role.name);
+      // User chốt 18/12: bỏ 2 mục này ở mọi vai trò
+      expect(find.text('Cài đặt thông báo'), findsNothing, reason: role.name);
+      expect(find.text('Hỗ trợ & giới thiệu'), findsNothing, reason: role.name);
     }
   });
 

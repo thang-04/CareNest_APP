@@ -8,7 +8,6 @@ import 'package:carenest_app/core/widgets/app_avatar.dart';
 import 'package:carenest_app/core/widgets/app_bottom_sheet.dart';
 import 'package:carenest_app/core/widgets/app_button.dart';
 import 'package:carenest_app/core/widgets/app_card.dart';
-import 'package:carenest_app/core/widgets/app_coming_soon.dart';
 import 'package:carenest_app/core/widgets/app_list_row.dart';
 import 'package:carenest_app/core/widgets/app_skeleton.dart';
 import 'package:carenest_app/core/widgets/app_state_view.dart';
@@ -186,19 +185,6 @@ class _AccountScreenState extends State<AccountScreen> {
                       onTap: widget.role == AppRole.parent
                           ? widget.onRequestPhoneChange
                           : widget.onChangePassword,
-                    ),
-                    AppListRow(
-                      title: 'Cài đặt thông báo',
-                      leading: const Icon(AppIcons.bell),
-                      showChevron: true,
-                      onTap: () => openComingSoon(context, 'Cài đặt thông báo'),
-                    ),
-                    AppListRow(
-                      title: 'Hỗ trợ & giới thiệu',
-                      leading: const Icon(AppIcons.info),
-                      showChevron: true,
-                      onTap: () =>
-                          openComingSoon(context, 'Hỗ trợ & giới thiệu'),
                     ),
                   ],
                 ),
