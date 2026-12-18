@@ -38,4 +38,29 @@ void main() {
     expect(await api.json('GET', '/me/notifications/1'), {'id': 1});
     expect(seen, ['Bearer old', 'Bearer new']);
   });
+
+  test(
+    'PUT /me/password sai mật khẩu hiện tại (1001): không gửi lại',
+    () async {
+      var sent = 0;
+      final api = MobileApi(
+        _Session(),
+        baseUrl: 'https://app-dev.carenest.edu.vn/api',
+        client: MockClient((request) async {
+          sent++;
+          return http.Response(
+            jsonEncode({'code': 401, 'errorCode': 1001}),
+            401,
+          );
+        }),
+      );
+      await expectLater(
+        api.json('PUT', '/me/password', body: {}),
+        throwsA(
+          isA<ApiFailure>().having((e) => e.errorCode, 'errorCode', 1001),
+        ),
+      );
+      expect(sent, 1);
+    },
+  );
 }

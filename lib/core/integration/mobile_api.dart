@@ -114,13 +114,19 @@ class MobileApi {
           (session.userId != owner || session.generation != generation)) {
         throw ApiFailure(401, 'Phiên đăng nhập đã thay đổi.');
       }
-      if (auth && response.statusCode == 401 && attempt == 0) continue;
       if (response.statusCode >= 400) {
         Map<String, dynamic> error = {};
         try {
           error = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
         } catch (_) {
           /* Lỗi không phải JSON. */
+        }
+        // 1001 = sai mật khẩu hiện tại, không phải token hết hạn: gửi lại sẽ bị tính 2 lần nhập sai
+        if (auth &&
+            response.statusCode == 401 &&
+            attempt == 0 &&
+            error['errorCode'] != 1001) {
+          continue;
         }
         throw ApiFailure(
           response.statusCode,
