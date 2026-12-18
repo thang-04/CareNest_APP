@@ -13,6 +13,7 @@ IconData notificationIcon(NotificationKind kind) => switch (kind) {
   NotificationKind.attendance => AppIcons.checkCircle,
   NotificationKind.meal => AppIcons.meal,
   NotificationKind.approval => AppIcons.approval,
+  NotificationKind.schedule => AppIcons.clock,
 };
 
 /// Nhóm danh sách theo ngày gửi (DESIGN.md §B: Hôm nay / Hôm qua / Trước đó).

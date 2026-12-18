@@ -12,6 +12,7 @@ enum NotificationKind {
   attendance,
   meal,
   approval,
+  schedule,
 }
 
 @immutable

@@ -503,7 +503,13 @@ List<GoRoute> _parentChildRoutes(ParentSources parent) {
       RoutePaths.parentActivities,
       (context, state, child) => ChildActivitiesScreen(
         childId: child.id,
+        initialTab: state.uri.queryParameters['tab'] == 'school'
+            ? ActivitiesTab.school
+            : ActivitiesTab.classroom,
         source: parent.myChild ?? const FakeMyChildSource(),
+        onRequestLeave: () => context.push<void>(
+          RoutePaths.withChild(RoutePaths.parentLeaveNew, child.id),
+        ),
       ),
     ),
     route(

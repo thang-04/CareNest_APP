@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:carenest_app/features/parent/school_year/domain/child_school_year.dart';
 import 'package:carenest_app/features/parent/parent_home/domain/parent_today.dart';
+import 'package:carenest_app/features/parent/my_child/domain/school_hours.dart';
 
 /// Mọi nhãn/đánh giá dưới đây là giá trị BE trả (đã công bố cho phụ huynh — PAR-02, P-13b);
 /// APP không tự xếp loại, không tự tính.
@@ -206,4 +207,7 @@ abstract interface class MyChildSource {
     ChildSchoolYear? year,
   });
   Future<ChildProfile> loadProfile(String childId);
+
+  /// Giờ chung toàn trường đang áp dụng hôm nay, không gắn bé (ATT-06).
+  Future<SchoolHours> loadSchoolHours();
 }
