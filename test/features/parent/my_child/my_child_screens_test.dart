@@ -254,7 +254,7 @@ void main() {
         ),
       ),
     );
-    expect(find.text('Hoạt động dạy học'), findsOneWidget);
+    expect(find.text('Lịch hoạt động'), findsOneWidget);
     expect(find.text('Trò chuyện'), findsOneWidget);
     expect(find.text('Nghề của bố mẹ'), findsNothing);
     await tester.tap(find.text('Trò chuyện'));
