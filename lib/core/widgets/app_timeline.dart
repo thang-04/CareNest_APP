@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:carenest_app/core/constants/colors.dart';
 import 'package:carenest_app/core/constants/sizes.dart';
+import 'package:carenest_app/core/theme/app_status_colors.dart';
 
 @immutable
 class AppTimelineEntry {
@@ -10,6 +11,7 @@ class AppTimelineEntry {
     this.time,
     this.subtitle,
     this.isCurrent = false,
+    this.isLimit = false,
   });
 
   /// "07:42"; null khi mốc giờ đã nằm trong tiêu đề.
@@ -19,6 +21,9 @@ class AppTimelineEntry {
 
   /// Mốc đang diễn ra: chấm đặc, nền nhạt.
   final bool isCurrent;
+
+  /// Hạn chót: chấm cam; nghĩa phải nằm trong chữ của mốc, không chỉ ở màu.
+  final bool isLimit;
 }
 
 /// Dòng thời gian dọc: cột giờ (tuỳ chọn) · chấm + đường nối · nội dung.
@@ -63,6 +68,7 @@ class _TimelineRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final current = entry.isCurrent;
+    final limit = AppStatusColors.of(context).tone(AppStatusTone.orange);
     final label = [
       ?entry.time,
       entry.title,
@@ -80,7 +86,8 @@ class _TimelineRow extends StatelessWidget {
           children: [
             if (showTime)
               SizedBox(
-                width: 52,
+                // Cột giờ rộng theo cỡ chữ để "06:30" không bị ngắt dòng
+                width: MediaQuery.textScalerOf(context).scale(52),
                 child: Padding(
                   padding: const EdgeInsets.only(top: AppSpacing.space3),
                   child: Text(
@@ -105,8 +112,17 @@ class _TimelineRow extends StatelessWidget {
                     height: _dot,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: current ? AppColors.primary : AppColors.surface,
-                      border: Border.all(color: AppColors.primary, width: 2),
+                      color: current
+                          ? AppColors.primary
+                          : entry.isLimit
+                          ? limit.main
+                          : AppColors.surface,
+                      border: Border.all(
+                        color: entry.isLimit
+                            ? limit.foreground
+                            : AppColors.primary,
+                        width: 2,
+                      ),
                     ),
                   ),
                   Expanded(
