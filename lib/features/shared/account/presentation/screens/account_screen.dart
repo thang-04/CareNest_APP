@@ -172,19 +172,18 @@ class _AccountScreenState extends State<AccountScreen> {
                         showChevron: true,
                         onTap: widget.onOpenCampuses,
                       ),
-                    AppListRow(
-                      title: widget.role == AppRole.parent
-                          ? 'Yêu cầu đổi số điện thoại'
-                          : 'Yêu cầu cấp lại mật khẩu',
-                      leading: Icon(
-                        widget.role == AppRole.parent
-                            ? AppIcons.call
-                            : AppIcons.lock,
+                    if (widget.role == AppRole.parent)
+                      AppListRow(
+                        title: 'Yêu cầu đổi số điện thoại',
+                        leading: const Icon(AppIcons.call),
+                        showChevron: true,
+                        onTap: widget.onRequestPhoneChange,
                       ),
+                    AppListRow(
+                      title: 'Đổi mật khẩu',
+                      leading: const Icon(AppIcons.lock),
                       showChevron: true,
-                      onTap: widget.role == AppRole.parent
-                          ? widget.onRequestPhoneChange
-                          : widget.onChangePassword,
+                      onTap: widget.onChangePassword,
                     ),
                   ],
                 ),
