@@ -20,8 +20,8 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.carenest_app"
+        // Phải trùng package trong google-services.json; đổi ID ⇒ đăng ký lại app trên Firebase
+        applicationId = "vn.edu.carenest.app"
         manifestPlaceholders["appAuthRedirectScheme"] = "carenest"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
