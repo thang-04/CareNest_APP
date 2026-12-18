@@ -14,6 +14,13 @@ import 'package:carenest_app/routing/route_paths.dart';
       path: _withDate(RoutePaths.parentMenu, link, childId: childId),
     );
   }
+  // ATT-06: giờ của trường cũng không gắn bé ⇒ mở theo bé đầu tiên
+  if (type == 'CUTOFF_CHANGED') {
+    return (
+      label: 'Xem giờ của trường',
+      path: '${RoutePaths.parentActivities}?tab=school',
+    );
+  }
   if (childId == null || childId.isEmpty) return null;
   final (label, path) = switch (type) {
     'HEALTH_RESULT_PUBLISHED' ||

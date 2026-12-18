@@ -173,6 +173,35 @@ void main() {
     expect(find.text('Bật xa'), findsOneWidget);
   });
 
+  testWidgets(
+    'ATT-06: link tab=school mở Giờ của trường từ BE, không tải giáo án',
+    (tester) async {
+      final session = FakeLiveSession(['PARENT'], childIds: [5]);
+      final api = parentApi(session)
+        ..routes['GET /parent/attendance-schedule'] = (_) => {
+          'dropoffOpenFrom': '06:30:00',
+          'morningStart': '07:00:00',
+          'morningEnd': '11:00:00',
+          'afternoonStart': '13:30:00',
+          'latestAfternoonArrival': '14:00:00',
+          'pickupStart': '15:00:00',
+          'fullDayPickupFrom': '15:00:00',
+          'pickupEnd': '17:00:00',
+          'afternoonEnd': '17:00:00',
+          'attendanceCutoff': '08:30:00',
+          'effectiveFrom': '2026-09-01',
+        };
+      await pumpLiveApp(
+        tester,
+        session,
+        api: api,
+        location: '${RoutePaths.parentActivities}?tab=school',
+      );
+      expect(find.text('Trường mở cửa đón bé'), findsOneWidget);
+      expect(api.calls.where((call) => call.contains('/activities')), isEmpty);
+    },
+  );
+
   testWidgets('live_parentHome_menuStatusFromBe (PAR-14)', (tester) async {
     final session = FakeLiveSession(['PARENT'], childIds: [5]);
     final api = parentApi(session)

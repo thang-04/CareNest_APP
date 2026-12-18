@@ -142,8 +142,8 @@ class LiveNotificationSource extends ChangeNotifier
     final t when t.startsWith('LEAVE_') => NotificationKind.leave,
     final t when t.startsWith('ATTENDANCE_') || t == 'CHILD_PICKED_UP' =>
       NotificationKind.attendance,
-    final t when t.startsWith('MEAL_') || t == 'CUTOFF_CHANGED' =>
-      NotificationKind.meal,
+    'CUTOFF_CHANGED' => NotificationKind.schedule,
+    final t when t.startsWith('MEAL_') => NotificationKind.meal,
     final t
         when t.contains('EVALUATION') ||
             t.startsWith('ASSESSMENT_') ||

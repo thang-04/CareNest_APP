@@ -30,6 +30,14 @@ void main() {
     }
   });
 
+  test('ATT-06: trường đổi giờ mở tab Giờ của trường, không cần bé', () {
+    final target = parentNotificationTarget('CUTOFF_CHANGED', null);
+    expect(target?.label, 'Xem giờ của trường');
+    expect(target?.path, '${RoutePaths.parentActivities}?tab=school');
+    // Nhân viên bếp cũng nhận loại này nhưng App bếp không có màn tương ứng
+    expect(kitchenNotificationTarget('CUTOFF_CHANGED'), isNull);
+  });
+
   test('loại khác hoặc thiếu bé ⇒ không có nút', () {
     expect(parentNotificationTarget('SCHOOL_ANNOUNCEMENT', '5'), isNull);
     expect(parentNotificationTarget('HEALTH_RESULT_PUBLISHED', null), isNull);

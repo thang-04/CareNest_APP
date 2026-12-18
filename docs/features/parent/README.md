@@ -36,6 +36,8 @@ Không có chat (PAR-04) — trao đổi tức thời vẫn qua Zalo.
 - Endpoint: chưa có
 - Đã chốt 29/10: phụ huynh nhận mọi kỳ nhận xét (OBS-06, đóng P-12); đánh giá ngày hiện sau khi GV lưu (OBS-13); dữ liệu có công bố chỉ hiện sau khi công bố (PAR-03, đóng P-13b).
 - "Lịch hoạt động": phụ huynh dùng Tuần trước / Tuần sau và dải ngày để xem dòng thời gian của lớp từ giáo án ngày đã ban hành (EDU-37).
+- "Lịch hoạt động" có hai tab (user chốt 19/12): **Hoạt động của lớp** (mặc định) và **Giờ của trường**. Tab thứ hai đọc `GET /parent/attendance-schedule`: giờ đưa, đón bé, các mốc trong ngày, ngày áp dụng (`effectiveFrom`) và lịch đổi giờ gần nhất (`upcoming`). BE chưa trả hai trường này thì App ẩn phần tương ứng. Giờ chung toàn trường, không gắn bé (ATT-06).
+- Thông báo `CUTOFF_CHANGED` (trường đổi hoặc hủy lịch đổi giờ) có nút "Xem giờ của trường" mở `/parent/activities?tab=school`.
 - Phiếu bé ngoan / khen thưởng cuối năm (tab Phát triển, khối cũ): OBS-10 (phiếu tuần, phụ huynh thấy ngay khi GV xác nhận), OBS-14 (khen cuối năm); làm cả hai: P-31 — số phiếu và ngưỡng là BE trả. Từ 18/11 có trang Khen thưởng riêng (xem mục dưới); khối cũ bỏ cùng tab Phát triển khi Bé của tôi thành một trang (18/11).
 - Lối tắt ở Trang chủ: "Đánh giá" mở trang đánh giá của bé, "Khen thưởng" mở trang khen thưởng và "Lịch hoạt động" mở lịch của lớp. Bé của tôi thành một trang (xem mục dưới); link cũ `/parent/child?tab=development&section=rewards` vẫn mở Bé của tôi, bỏ qua tham số.
 
