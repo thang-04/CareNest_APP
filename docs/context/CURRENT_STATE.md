@@ -11,7 +11,7 @@ Cập nhật: 2026-11-16 (bắt đầu nối BE thật — plan `docs/plans/acti
 | Framework | Flutter CONFIRMED (user, 2026-10-08) — quy chuẩn `DESIGN.md` |
 | Thư viện nền | `go_router`, `flutter_appauth`, `flutter_secure_storage`, `firebase_core`, `firebase_messaging` (nền PR #8 của Tiền — user 24/11), `image_picker` (17/11), `url_launcher` (15/11); Riverpod/Dio/json_serializable gỡ 25/11 — `docs/architecture/MOBILE_ARCHITECTURE.md` |
 | Auth | PKCE qua Keycloak (`carenest-mobile`), phiên thường (user 16/11), `GET /accounts/me`, kích hoạt tài khoản phụ huynh `POST /parent-activation`, không buộc ảnh chân dung khi đăng nhập (user 13/11), chuyển chế độ GV ↔ phụ huynh, `prompt=login`, hết phiên về Đăng nhập — `MobileSession` khi có `CARENEST_API_BASE_URL` + `CARENEST_OIDC_ISSUER` (`docs/integration/AUTH_FLOW.md`). Quên mật khẩu trong App đã nối bốn API Mobile OTP ở source local ngày 16/12/2026. Cần triển khai BE đồng bộ và kiểm tra SMS, email, Keycloak thật. Xem `docs/integration/AUTH_FLOW.md` |
-| Push provider | FCM (user 13/11). Danh sách `GET /me/notifications` và đăng ký `/me/devices` chạy thật (PR #8); push thật cần `google-services.json` và BE gửi FCM |
+| Push provider | FCM (user 13/11). Danh sách `GET /me/notifications` và đăng ký `/me/devices` chạy thật (PR #8); push thật cần `google-services.json` và BE có khóa cùng dự án Firebase; đã nhận trên Android thật qua BE local 18/12 (`docs/integration/PUSH_NOTIFICATION.md`) |
 | BE | `dev` (`f76e9092`, 15/11) có Keycloak + `/accounts/me`, kích hoạt phụ huynh, thông báo, API điểm danh/sức khỏe/đơn nghỉ/đón trẻ/đánh giá/bếp — `docs/integration/BE_API_INDEX.md`. Chi tiết: `BE:docs/context/CURRENT_STATE.md` |
 
 ## Feature theo role
