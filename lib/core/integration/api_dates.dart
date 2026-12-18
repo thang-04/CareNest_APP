@@ -6,6 +6,18 @@ String apiDate(DateTime day) =>
     '${day.month.toString().padLeft(2, '0')}-'
     '${day.day.toString().padLeft(2, '0')}';
 
+final _localTime = RegExp(
+  r'^([01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9](?:\.[0-9]{1,9})?)?$',
+);
+
+/// Giờ trong ngày BE trả (`LocalTime`, vd. `08:30:00`) ⇒ "08:30"; sai dạng ⇒ lỗi, không hiện giờ sai.
+String apiLocalTime(Object? value) {
+  if (value is! String || !_localTime.hasMatch(value)) {
+    throw const FormatException('Giờ sinh hoạt không hợp lệ');
+  }
+  return value.substring(0, 5);
+}
+
 /// Thứ Hai của tuần chứa [day] (0 giờ).
 DateTime mondayOf(DateTime day) =>
     DateTime(day.year, day.month, day.day - (day.weekday - DateTime.monday));

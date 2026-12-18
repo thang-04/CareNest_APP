@@ -25,20 +25,9 @@ class LiveLeaveNoticeSource implements LeaveNoticeSource {
             )
             as Map;
     return LeaveAttendanceSchedule(
-      attendanceCutoff: _schoolTime(data['attendanceCutoff']),
-      afternoonStart: _schoolTime(data['afternoonStart']),
+      attendanceCutoff: apiLocalTime(data['attendanceCutoff']),
+      afternoonStart: apiLocalTime(data['afternoonStart']),
     );
-  }
-
-  static final _localTime = RegExp(
-    r'^([01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9](?:\.[0-9]{1,9})?)?$',
-  );
-
-  static String _schoolTime(Object? value) {
-    if (value is! String || !_localTime.hasMatch(value)) {
-      throw const FormatException('Giờ sinh hoạt không hợp lệ');
-    }
-    return value.substring(0, 5);
   }
 
   @override
