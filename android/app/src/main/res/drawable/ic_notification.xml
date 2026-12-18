@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bóng trắng của logo: Android chỉ dùng kênh alpha cho icon thông báo -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="690"
+    android:viewportHeight="690">
+    <group android:translateX="-282" android:translateY="-160">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M614,174 a90,90 0 1,0 0.1,0 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M731,375 a60,60 0 1,0 0.1,0 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M349,493 C370,400 430,325 523,308 C533,328 546,342 563,352 C505,380 500,460 590,535 C625,562 650,568 685,571 C725,575 725,635 675,637 C600,642 545,605 500,565 C450,520 410,495 349,493 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M637,545 C615,505 600,475 596,445 C594,420 625,410 640,435 C690,520 780,530 830,455 C845,437 875,447 867,473 C850,520 815,545 795,585 C778,612 755,622 725,629 C745,575 715,560 637,545 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M305,535 C305,520 315,518 330,518 C470,518 530,650 640,715 C730,765 830,760 905,704 C850,800 740,841 627,841 C430,841 300,720 305,535 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M595,653 C720,675 760,650 820,590 C855,550 890,525 930,525 C945,525 949,535 949,560 C945,660 870,734 770,734 C700,734 640,700 595,653 Z" />
+    </group>
+</vector>
