@@ -56,6 +56,19 @@ Future<void> openKid(WidgetTester tester, String name) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> tapVisible(WidgetTester tester, Finder target) async {
+  final finder = target.hitTestable();
+  await tester.scrollUntilVisible(
+    finder,
+    150,
+    scrollable: find
+        .ancestor(of: target.first, matching: find.byType(Scrollable))
+        .first,
+  );
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
 Future<void> pickDay(WidgetTester tester, int day) async {
   await tester.drag(find.byType(Scrollable).first, const Offset(0, 5000));
   await tester.pumpAndSettle();
@@ -182,6 +195,56 @@ void main() {
       expect(latest.symptoms.map((s) => s.code), ['FEVER']);
       expect(latest.actions.map((a) => a.code), ['PARENT_INFORMED']);
       expect(latest.temperature, 37.2);
+    },
+  );
+
+  testWidgets(
+    'Chuyển cơ sở y tế ⇒ giờ chuyển điền sẵn, chọn bằng bánh xe Giờ/Phút',
+    (tester) async {
+      final source = fakeSource();
+      await pumpDailyHealth(tester, source);
+      await openKid(tester, 'Nguyễn Minh Anh');
+      await tester.enterText(find.byType(TextField).first, '37,2');
+      await tester.tap(find.text('Có dấu hiệu'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sốt'));
+      await tester.pump();
+      await tapVisible(tester, find.text('Chuyển cơ sở y tế / cấp cứu'));
+      // Ô giờ không gõ được: chỉ còn 1 TextField cho nơi chuyển, người đi cùng, SĐT
+      final prefilled = find.byWidgetPredicate(
+        (w) => w is Text && RegExp(r'^\d{2}:\d{2}$').hasMatch(w.data ?? ''),
+      );
+      expect(prefilled, findsOneWidget);
+      final start = (tester.widget<Text>(prefilled)).data!;
+      await tester.enterText(
+        find.descendant(
+          of: find.widgetWithText(AppTextField, 'Nơi chuyển đến'),
+          matching: find.byType(TextField),
+        ),
+        'Bệnh viện Trẻ em',
+      );
+      await tapVisible(tester, prefilled);
+      expect(find.text('Giờ'), findsOneWidget);
+      expect(find.text('Phút'), findsOneWidget);
+      // Cuộn cột giờ lên 1 nấc ⇒ giờ + 1
+      await tester.drag(
+        find.byType(ListWheelScrollView).first,
+        const Offset(0, -48),
+      );
+      await tester.pumpAndSettle();
+      final hour = (int.parse(start.substring(0, 2)) + 1) % 24;
+      final expected =
+          '${hour.toString().padLeft(2, '0')}${start.substring(2)}';
+      await tester.tap(find.text('Chọn $expected'));
+      await tester.pumpAndSettle();
+      expect(find.text(expected), findsOneWidget);
+      await tester.tap(find.text('Lưu'));
+      await tester.pumpAndSettle();
+      final sheet = (await tester.runAsync(() => source.loadSheet('x')))!;
+      final latest = sheet.kids
+          .firstWhere((kid) => kid.childId == 'child-1')
+          .latest!;
+      expect(latest.referral?.time, expected);
     },
   );
 

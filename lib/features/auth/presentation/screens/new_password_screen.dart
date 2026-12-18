@@ -19,6 +19,7 @@ class NewPasswordScreen extends StatefulWidget {
     this.recovery = false,
     this.busy = false,
     this.error,
+    this.notice,
     this.onCancel,
   });
 
@@ -30,6 +31,9 @@ class NewPasswordScreen extends StatefulWidget {
 
   final bool busy;
   final String? error;
+
+  /// Câu hướng dẫn đầu màn; null ⇒ câu mặc định.
+  final String? notice;
   final VoidCallback? onCancel;
 
   @override
@@ -94,9 +98,11 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
         padding: const EdgeInsets.all(AppSpacing.pagePadding),
         children: [
           AppBanner(
-            message: widget.requireCurrent
-                ? 'Nhập mật khẩu hiện tại rồi đặt mật khẩu mới.'
-                : 'Đặt mật khẩu mới để tiếp tục dùng CareNest.',
+            message:
+                widget.notice ??
+                (widget.requireCurrent
+                    ? 'Nhập mật khẩu hiện tại rồi đặt mật khẩu mới.'
+                    : 'Đặt mật khẩu mới để tiếp tục dùng CareNest.'),
           ),
           const SizedBox(height: AppSpacing.space5),
           if (widget.error != null) ...[

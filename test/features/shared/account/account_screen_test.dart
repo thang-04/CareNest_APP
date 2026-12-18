@@ -31,7 +31,7 @@ Future<void> pumpAccount(
 }
 
 void main() {
-  testWidgets('P14: phụ huynh thấy Con của tôi, 4 lối vào và Đăng xuất', (
+  testWidgets('P14: phụ huynh thấy Con của tôi, 3 lối vào và Đăng xuất', (
     tester,
   ) async {
     usePhoneSize(tester);
@@ -43,8 +43,7 @@ void main() {
     for (final label in [
       'Thông tin cá nhân',
       'Yêu cầu đổi số điện thoại',
-      'Cài đặt thông báo',
-      'Hỗ trợ & giới thiệu',
+      'Đổi mật khẩu',
     ]) {
       expect(find.text(label), findsOneWidget);
     }
@@ -62,6 +61,11 @@ void main() {
     for (final role in AppRole.values) {
       await pumpAccount(tester, role);
       expect(find.textContaining(role.label), findsWidgets, reason: role.name);
+      // User chốt 18/12: mọi vai trò tự đổi mật khẩu; bỏ 3 mục dưới
+      expect(find.text('Đổi mật khẩu'), findsOneWidget, reason: role.name);
+      expect(find.text('Yêu cầu cấp lại mật khẩu'), findsNothing);
+      expect(find.text('Cài đặt thông báo'), findsNothing, reason: role.name);
+      expect(find.text('Hỗ trợ & giới thiệu'), findsNothing, reason: role.name);
     }
   });
 

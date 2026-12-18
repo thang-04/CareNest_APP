@@ -22,7 +22,8 @@ Plan đi kèm: `2026-11-25-kitchen-api-integration.md`. Chỉ phần BE đã có
 - **Không làm ở đây — quên mật khẩu:** BE `POST /auth/password/forgot` chỉ nhận email (staff Web); AUTH-21 không cho phụ huynh / bếp quên mật khẩu trên Web. Luồng SMS OTP cho App (AUTH-27) nằm trên nhánh BE `origin/feature/G94-87-BE-FEAT-0-app-rules-sms-reset`, **chưa gộp vào dev**. Cần gộp nhánh đó trước.
 
 ## Quyết định đã chốt
-- 0. Trên App mọi vai (phụ huynh, GV, bếp) không tự đổi mật khẩu: gửi yêu cầu lên HT / PHT có quyền, họ cấp mật khẩu tạm trên Web; App không dùng `PUT /me/password` — Giáp, 25/11/2026. Rule do BE ghi; API đề xuất ở file gửi Thắng mục 7.
+- 0a. **Thay quyết định 0 (Giáp, 18/12/2026):** phụ huynh, GV, bếp tự đổi mật khẩu trên App bằng `PUT /me/password` (nhập mật khẩu hiện tại); bỏ "Yêu cầu cấp lại mật khẩu", "Cài đặt thông báo", "Hỗ trợ & giới thiệu" khỏi Tài khoản mọi vai.
+- 0. ~~SUPERSEDED~~ Trên App mọi vai (phụ huynh, GV, bếp) không tự đổi mật khẩu: gửi yêu cầu lên HT / PHT có quyền, họ cấp mật khẩu tạm trên Web; App không dùng `PUT /me/password` — Giáp, 25/11/2026. Rule do BE ghi; API đề xuất ở file gửi Thắng mục 7.
 1. Huỷ đơn nghỉ: huỷ phần ngày còn huỷ được, ngày đã qua giờ chốt giữ "Vắng có phép" — user, 14/11/2026 (BE đã làm).
 2. Hồ sơ chỉ xem; không có API tự sửa hồ sơ (sửa cần ACCOUNT_MANAGE) — theo BE hiện tại.
 
@@ -38,7 +39,8 @@ Plan đi kèm: `2026-11-25-kitchen-api-integration.md`. Chỉ phần BE đã có
 | Tự đổi mật khẩu hay xin HT/PHT? | Xin HT/PHT, mọi vai App | Giáp | 25/11 | Đề xuất BE gửi Thắng mục 7 |
 
 ## Acceptance criteria
-- **AC-1** (đề xuất BE mới): Tài khoản › "Đổi mật khẩu" đổi thành "Yêu cầu cấp lại mật khẩu". **Chờ BE (Thắng mục 7)**: tới khi có API, phiên thật giữ "Sắp có"; khi có ⇒ gửi yêu cầu, hiện trạng thái Đang chờ / Đã cấp / Từ chối. Không dùng `PUT /me/password`.
+- **AC-1** (18/12/2026): Tài khoản › "Đổi mật khẩu" ở mọi vai App gọi `PUT /me/password`; sai mật khẩu hiện tại (1001) báo tại màn, không gửi lại; thành công ⇒ xóa phiên, về Đăng nhập kèm câu báo; tài khoản bếp có câu nhắc dùng chung (AUTH-22).
+- ~~AC-1 cũ~~ SUPERSEDED (đề xuất BE mới): Tài khoản › "Đổi mật khẩu" đổi thành "Yêu cầu cấp lại mật khẩu". **Chờ BE (Thắng mục 7)**: tới khi có API, phiên thật giữ "Sắp có"; khi có ⇒ gửi yêu cầu, hiện trạng thái Đang chờ / Đã cấp / Từ chối. Không dùng `PUT /me/password`.
 - **AC-2**: Tài khoản › Thông tin cá nhân (phiên thật) mở màn hồ sơ chỉ xem từ `/accounts/me`; không có nút sửa.
 - **AC-3** (ATT-05, ATT-12): Đơn nghỉ: đơn đang hiệu lực (chưa huỷ, còn ngày chưa qua) có nút "Huỷ đơn" kèm hộp xác nhận; gửi `PATCH …/cancel`; danh sách tải lại; lỗi BE (đơn đã qua hết giờ chốt…) hiện câu `desc`. Năm học đã đóng (ô năm "Chỉ xem") ⇒ không có nút.
 - **AC-4** (PAR-07): Chi tiết thông báo phiên thật có nút mở màn theo `type` + `childId`:

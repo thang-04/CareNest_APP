@@ -2,7 +2,7 @@
 
 Không cần cài Android Studio để làm các bước Firebase. Tạo dự án và khóa là thao tác của chủ tài khoản; không gửi nội dung khóa hoặc token vào chat, Git hay log.
 
-1. Mở [Firebase console](https://console.firebase.google.com/), tạo hoặc chọn dự án của trường và đăng ký ứng dụng Android với application ID hiện tại **`com.example.carenest_app`**. Đây là ID mẫu đang có trong source; nếu đổi ID sau này phải đăng ký app tương ứng và tải cấu hình mới.
+1. Mở [Firebase console](https://console.firebase.google.com/), tạo hoặc chọn dự án của trường và đăng ký ứng dụng Android với application ID **`vn.edu.carenest.app`** (user chốt 18/12/2026, thay ID mẫu `com.example.carenest_app`; `namespace` trong Gradle giữ nguyên). Đổi ID sau này phải đăng ký app tương ứng và tải cấu hình mới. File này và khóa BE ở bước 3 phải thuộc cùng một dự án Firebase.
 2. Tải `google-services.json` theo [hướng dẫn Firebase](https://firebase.google.com/docs/android/setup) và đặt tại `CareNest_APP/android/app/google-services.json`; file này đã được thêm vào `.gitignore`.
 3. Bật Cloud Messaging / Firebase Cloud Messaging API trong dự án Google Cloud tương ứng. Trong phần tài khoản dịch vụ của dự án, người quản trị tạo khóa JSON có quyền gửi FCM phù hợp, lưu **ngoài Git** trong thư mục chỉ tài khoản chạy backend được đọc.
 4. Với Compose, đặt `CARENEST_PUSH_FCM_HOST_DIR` bằng thư mục chứa khóa và `CARENEST_PUSH_FCM_CREDENTIALS_FILE=/run/carenest/fcm/<tên-file>.json`; mount chỉ đọc đã được khai báo. `CARENEST_PUSH_WORKER_ENABLED=true` bật worker mới. Không đặt nội dung khóa vào biến môi trường, image hoặc file mẫu.

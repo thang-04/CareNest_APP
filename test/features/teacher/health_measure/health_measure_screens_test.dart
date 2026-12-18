@@ -95,6 +95,41 @@ void main() {
     },
   );
 
+  testWidgets(
+    'Mở bé đã đo rồi quay lại không lưu ⇒ không báo vừa cập nhật; lưu thật ⇒ báo',
+    (tester) async {
+      final source = FakeHealthMeasureSource();
+      var save = false;
+      await pump(
+        tester,
+        HealthMeasureListScreen(
+          source: source,
+          onOpenKid: (id) async {
+            if (save) {
+              await source.saveMeasurement(
+                childId: id,
+                height: '105',
+                weight: '17,5',
+                reason: 'Cân lại',
+              );
+            }
+          },
+        ),
+      );
+      await tester.tap(find.text('Nguyễn Minh Anh'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Cập nhật gần nhất'), findsNothing);
+
+      save = true;
+      await tester.tap(find.text('Nguyễn Minh Anh'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Cập nhật gần nhất: vừa xong · Minh Anh'),
+        findsOneWidget,
+      );
+    },
+  );
+
   testWidgets('Trẻ đã đo hiện mức BMI do BE trả', (tester) async {
     await pump(
       tester,

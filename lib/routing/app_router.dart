@@ -8,11 +8,13 @@ import 'package:carenest_app/core/storage/secure_store.dart';
 import 'package:carenest_app/core/widgets/app_coming_soon.dart';
 import 'package:carenest_app/core/widgets/app_state_view.dart';
 import 'package:carenest_app/features/auth/data/activation_api.dart';
+import 'package:carenest_app/features/auth/data/change_password_api.dart';
 import 'package:carenest_app/features/auth/data/password_recovery_api.dart';
 import 'package:carenest_app/features/auth/presentation/screens/password_recovery_flow.dart';
 import 'package:carenest_app/features/auth/data/live_mode_controller.dart';
 import 'package:carenest_app/features/auth/domain/entities/app_mode.dart';
 import 'package:carenest_app/features/auth/presentation/screens/activation_screen.dart';
+import 'package:carenest_app/features/auth/presentation/screens/change_password_screen.dart';
 import 'package:carenest_app/features/auth/presentation/screens/forgot_password_screen.dart';
 import 'package:carenest_app/features/auth/presentation/screens/live_login_screen.dart';
 import 'package:carenest_app/features/auth/presentation/screens/login_screen.dart';
@@ -243,6 +245,8 @@ class _AccountTab {
     this.source,
     this.switchMode,
     this.phoneChanges = const PreviewParentPhoneChangeSource(),
+    this.passwords,
+    this.onPasswordChanged,
     this.live = false,
   });
 
@@ -250,11 +254,15 @@ class _AccountTab {
   final AccountSource? source;
   final ParentPhoneChangeSource phoneChanges;
 
+  /// Null ⇒ bản xem thử, chưa nối máy chủ.
+  final ChangePasswordGateway? passwords;
+  final Future<void> Function()? onPasswordChanged;
+
   /// Phiên thật: nút đổi chế độ ở Trang chủ (G94-385: chỉ ở Trang chủ) — callback khi tài khoản có
   /// chế độ [AppMode] đó và đang ở chế độ khác, null ⇒ ẩn nút.
   final VoidCallback? Function(AppMode target)? switchMode;
 
-  /// Phiên thật của Tiền (PR #8): Thông tin cá nhân, Đổi mật khẩu chưa nối API ⇒ "Sắp có".
+  /// Phiên thật: Thông tin cá nhân chỉ xem.
   final bool live;
 }
 
@@ -1003,12 +1011,23 @@ GoRouter _buildLiveRouter(
     AppMode.parent => RoutePaths.parentNotifications,
   };
 
-  Future<void> logout() async {
-    // AUTH-22: máy dùng chung ⇒ người sau không thấy con của người trước
+  // AUTH-22: máy dùng chung ⇒ người sau không thấy con của người trước
+  void resetSelections() {
     SelectedChild.reset();
     SelectedSchoolYear.reset();
     ParentSelectedYear.reset();
+  }
+
+  Future<void> logout() async {
+    resetSelections();
     await signOut();
+  }
+
+  // BE đã hủy phiên cũ: chỉ xóa phiên trên máy, router tự về Đăng nhập
+  Future<void> passwordChanged() async {
+    resetSelections();
+    session.loginNotice = 'Đã đổi mật khẩu. Đăng nhập lại bằng mật khẩu mới.';
+    await session.clear();
   }
 
   return GoRouter(
@@ -1101,6 +1120,8 @@ GoRouter _buildLiveRouter(
           live: true,
           source: LiveAccountSource(session),
           phoneChanges: LiveParentPhoneChangeSource(api),
+          passwords: ChangePasswordApi(api),
+          onPasswordChanged: passwordChanged,
           onLogout: logout,
           switchMode: (target) =>
               modes.modes.contains(target) && modes.mode != target
@@ -1172,8 +1193,9 @@ StatefulShellRoute _roleShell(
                   onRequestPhoneChange: role == AppRole.parent
                       ? () => context.push('${destination.path}/phone-change')
                       : null,
-                  onChangePassword: () =>
-                      openComingSoon(context, 'Yêu cầu cấp lại mật khẩu'),
+                  onChangePassword: () => context.push(
+                    '${destination.path}/${RoutePaths.passwordSegment}',
+                  ),
                   onOpenCampuses: role == AppRole.principal
                       ? () => context.push(RoutePaths.principalCampuses)
                       : null,
@@ -1253,8 +1275,18 @@ StatefulShellRoute _roleShell(
                   GoRoute(
                     path: RoutePaths.passwordSegment,
                     parentNavigatorKey: rootKey,
-                    builder: (context, state) =>
-                        const NewPasswordScreen(requireCurrent: true),
+                    builder: (context, state) => switch (account) {
+                      _AccountTab(
+                        :final passwords?,
+                        :final onPasswordChanged?,
+                      ) =>
+                        ChangePasswordScreen(
+                          api: passwords,
+                          onChanged: onPasswordChanged,
+                          sharedAccount: role == AppRole.kitchen,
+                        ),
+                      _ => const NewPasswordScreen(requireCurrent: true),
+                    },
                   ),
                 ],
                 _ => const <RouteBase>[],

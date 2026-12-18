@@ -1,6 +1,8 @@
 # Push Notification — Mobile
 
-> **Cập nhật 2026-11-16:** Tiền duyệt Firebase Cloud Messaging cho spec 902. BE có `PUT/DELETE /me/devices`, `GET /me/notifications/{id}`, `GET /me/announcements/{id}` và API tải tệp có bearer. Tích hợp đang kiểm thử; chưa có cấu hình Firebase và chưa chứng minh nhận trên Android thật. Xem [hướng dẫn cấu hình](FIREBASE_SETUP.md).
+> **Cập nhật 2026-11-16:** Tiền duyệt Firebase Cloud Messaging cho spec 902. BE có `PUT/DELETE /me/devices`, `GET /me/notifications/{id}`, `GET /me/announcements/{id}` và API tải tệp có bearer. Xem [hướng dẫn cấu hình](FIREBASE_SETUP.md).
+>
+> **Cập nhật 2026-12-18:** Đã nhận push trên máy Android 16 thật (Xiaomi) qua BE local: App chạy nền, đã vuốt tắt và khóa màn hình. Application ID `vn.edu.carenest.app`; channel `carenest_updates` mức HIGH tạo ở `MainActivity` để hiện banner nổi. Đang mở App chỉ hiện SnackBar. Chưa thử: môi trường dev trên VPS, iOS, PWA (chưa có cấu hình Firebase cho web).
 
 ## Nguyên tắc (dùng được)
 - BE quyết định **khi nào** gửi (domain event after-commit → module `notification`, `BE:docs/modules/notification.md`). APP nhận, hiển thị, đăng ký token.

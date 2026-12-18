@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:carenest_app/features/parent/school_year/presentation/parent_selected_year.dart';
@@ -454,19 +455,68 @@ void main() {
     );
   });
 
-  testWidgets('live_accountProfile_readOnly_passwordIsRequestLater', (
-    tester,
-  ) async {
+  testWidgets('live_accountProfile_readOnly', (tester) async {
     final session = FakeLiveSession(['KITCHEN_STAFF']);
     await pumpLiveApp(tester, session, location: RoutePaths.kitchenAccount);
-    expect(find.text('Yêu cầu cấp lại mật khẩu'), findsOneWidget);
-
     await tester.tap(find.text('Thông tin cá nhân'));
     await tester.pumpAndSettle();
     expect(find.text('Tên đăng nhập'), findsOneWidget);
     expect(find.text('Người Dùng Thử'), findsOneWidget);
     expect(find.text('Lưu thay đổi'), findsNothing);
   });
+
+  for (final (role, path) in [
+    ('PARENT', RoutePaths.parentAccount),
+    ('TEACHER', RoutePaths.teacherAccount),
+    ('KITCHEN_STAFF', RoutePaths.kitchenAccount),
+  ]) {
+    testWidgets(
+      'live_changePassword_$role: sai ⇒ báo lỗi, đúng ⇒ đăng nhập lại',
+      (tester) async {
+        FlutterSecureStorage.setMockInitialValues({});
+        final session = FakeLiveSession([role], childIds: [1]);
+        final bodies = <Object?>[];
+        final api = ScriptedApi(session, {
+          'PUT /me/password': (body) {
+            bodies.add(body);
+            if (bodies.length == 1) throw ApiFailure(401, 'Sai', 1001);
+            return null;
+          },
+        });
+        await pumpLiveApp(tester, session, api: api, location: path);
+        await tester.tap(find.text('Đổi mật khẩu'));
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('dùng chung cho cả tổ'),
+          role == 'KITCHEN_STAFF' ? findsOneWidget : findsNothing,
+        );
+
+        final fields = find.byType(TextField);
+        await tester.enterText(fields.at(0), 'matkhaucu');
+        await tester.enterText(fields.at(1), 'matkhaumoi');
+        await tester.enterText(fields.at(2), 'matkhaumoi');
+        await tester.pump();
+        await tester.tap(find.text('Lưu mật khẩu'));
+        await tester.pumpAndSettle();
+        expect(find.text('Mật khẩu hiện tại không đúng.'), findsOneWidget);
+        expect(session.signedIn, isTrue);
+
+        await tester.tap(find.text('Lưu mật khẩu'));
+        await tester.pumpAndSettle();
+        expect(bodies.last, {
+          'currentPassword': 'matkhaucu', // carenest:allow-secret — dữ liệu giả
+          'newPassword': 'matkhaumoi', // carenest:allow-secret — dữ liệu giả
+          'confirmPassword':
+              'matkhaumoi', // carenest:allow-secret — dữ liệu giả
+        });
+        expect(session.signedIn, isFalse);
+        expect(
+          find.text('Đã đổi mật khẩu. Đăng nhập lại bằng mật khẩu mới.'),
+          findsOneWidget,
+        );
+      },
+    );
+  }
 
   testWidgets('live_otherRolePath_goesOwnHome', (tester) async {
     await pumpLiveApp(
