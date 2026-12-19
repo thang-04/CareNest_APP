@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:carenest_app/core/integration/mobile_api.dart';
@@ -16,7 +17,11 @@ class FakeSession extends MobileSession {
 class FakeProvider implements PushProvider {
   final tokenController = StreamController<String>.broadcast(sync: true);
   final openController = StreamController<int>.broadcast(sync: true);
-  final foregroundController = StreamController<int>.broadcast(sync: true);
+  final foregroundController = StreamController<ForegroundPush>.broadcast(
+    sync: true,
+  );
+  final banners = <ForegroundPush>[];
+  bool failBanner = false;
   bool allowed = true;
   bool failInitialize = false;
   String? currentToken = 'fake-token-a';
@@ -36,7 +41,13 @@ class FakeProvider implements PushProvider {
   @override
   Stream<int> get opened => openController.stream;
   @override
-  Stream<int> get foreground => foregroundController.stream;
+  Stream<ForegroundPush> get foreground => foregroundController.stream;
+  @override
+  Future<void> showBanner(ForegroundPush push) async {
+    if (failBanner) throw PlatformException(code: 'SHOW_FAILED');
+    banners.add(push);
+  }
+
   Future<void> close() async {
     await tokenController.close();
     await openController.close();
@@ -120,6 +131,70 @@ void main() {
       await coordinator.dispose();
     },
   );
+
+  test(
+    'App đang mở: chưa đăng nhập hiện thanh thông báo, đã đăng nhập báo trong App',
+    () async {
+      const push = (id: 7, messageId: 'm7', title: 'Tiêu đề', body: 'Nội dung');
+      final session = FakeSession();
+      final provider = FakeProvider();
+      final inApp = <int>[];
+      final opened = <int>[];
+      final coordinator = PushCoordinator(
+        session,
+        FakeApi(session),
+        opened.add,
+        onForeground: inApp.add,
+        provider: provider,
+      );
+      await coordinator.initialize();
+      provider.foregroundController.add(push);
+      await pumpEventQueue();
+      expect(provider.banners, [push]);
+      expect(inApp, isEmpty);
+
+      provider.openController.add(push.id);
+      await pumpEventQueue();
+      expect(opened, isEmpty);
+      session.owner = 1;
+      await coordinator.startSession();
+      expect(opened, [push.id]);
+
+      provider.foregroundController.add((
+        id: 8,
+        messageId: 'm8',
+        title: null,
+        body: null,
+      ));
+      await pumpEventQueue();
+      expect(provider.banners, [push]);
+      expect(inApp, [8]);
+      await coordinator.dispose();
+      await provider.close();
+    },
+  );
+
+  test('máy không vẽ được thanh thông báo thì App vẫn chạy', () async {
+    final session = FakeSession();
+    final provider = FakeProvider()..failBanner = true;
+    final coordinator = PushCoordinator(
+      session,
+      FakeApi(session),
+      (_) {},
+      provider: provider,
+    );
+    await coordinator.initialize();
+    provider.foregroundController.add((
+      id: 7,
+      messageId: null,
+      title: null,
+      body: null,
+    ));
+    await pumpEventQueue();
+    expect(provider.banners, isEmpty);
+    await coordinator.dispose();
+    await provider.close();
+  });
 
   test('đăng ký, đổi token, logout và tài khoản mới dùng đúng phiên', () async {
     final session = FakeSession()..owner = 1;
