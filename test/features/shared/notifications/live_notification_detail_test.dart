@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,8 +10,24 @@ import 'package:carenest_app/features/shared/account/domain/account_profile.dart
 import 'package:carenest_app/features/shared/notifications/data/live_notification_source.dart';
 import 'package:carenest_app/features/shared/notifications/presentation/screens/notification_detail_screen.dart';
 import 'package:carenest_app/features/shared/notifications/presentation/screens/notifications_screen.dart';
+import 'package:carenest_app/features/shared/notifications/presentation/widgets/notification_image.dart';
 
 import '../../../helpers/pump_app.dart';
+
+// Ảnh PNG 1×1 tự tạo, không phải ảnh thật
+final _pixel = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+);
+
+/// `Image.memory` giải mã ngoài đồng hồ giả của widget test.
+Future<void> settleImages(WidgetTester tester) async {
+  for (var i = 0; i < 3; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+  }
+}
 
 class FakeCredentials implements MobileCredentials {
   @override
@@ -25,6 +43,10 @@ class DetailApi extends MobileApi {
   final calls = <String>[];
   bool forbidden = false;
   bool rejectMarkRead = false;
+  bool failBinary = false;
+  List<Map<String, Object>> attachments = [
+    {'id': 9, 'fileName': 'demo.pdf', 'contentType': 'application/pdf'},
+  ];
   @override
   Future<Object?> json(String method, String path, {Object? body}) async {
     calls.add('$method $path');
@@ -71,9 +93,7 @@ class DetailApi extends MobileApi {
         'title': 'Bản đầy đủ',
         'body': 'D' * 700,
         'senderName': 'Người gửi mẫu',
-        'attachments': [
-          {'id': 9, 'fileName': 'demo.pdf', 'contentType': 'application/pdf'},
-        ],
+        'attachments': attachments,
       };
     }
     return {};
@@ -82,7 +102,8 @@ class DetailApi extends MobileApi {
   @override
   Future<Uint8List> binary(String path) async {
     calls.add('GET $path');
-    return Uint8List.fromList([1, 2, 3]);
+    if (failBinary) throw ApiFailure(503, 'offline');
+    return _pixel;
   }
 }
 
@@ -134,6 +155,58 @@ void main() {
     ]);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
+  });
+
+  testWidgets(
+    'ảnh đính kèm hiện thẳng, chạm xem toàn màn; PDF vẫn là dòng tệp',
+    (tester) async {
+      usePhoneSize(tester);
+      final api = DetailApi()
+        ..attachments = [
+          {'id': 9, 'fileName': 'demo.pdf', 'contentType': 'application/pdf'},
+          {'id': 10, 'fileName': 'demo.png', 'contentType': 'image/png'},
+        ];
+      await pumpDetail(tester, api);
+      final image = find.bySemanticsLabel('Xem ảnh demo.png');
+      await tester.scrollUntilVisible(find.byType(NotificationImage), 300);
+      await settleImages(tester);
+      await tester.ensureVisible(find.byType(NotificationImage));
+      await tester.pumpAndSettle();
+      expect(image, findsOneWidget);
+      expect(find.text('demo.png'), findsNothing);
+      expect(find.text('demo.pdf'), findsOneWidget);
+
+      await tester.tap(image);
+      await tester.pumpAndSettle();
+      expect(find.text('demo.png'), findsOneWidget);
+      expect(find.byTooltip('Lưu ảnh về máy'), findsOneWidget);
+      expect(
+        api.calls.where((c) => c == 'GET /announcement-attachments/10/content'),
+        hasLength(1),
+      );
+      expect(
+        api.calls,
+        isNot(contains('GET /announcement-attachments/9/content')),
+      );
+    },
+  );
+
+  testWidgets('ảnh lỗi mạng báo rõ và thử lại được', (tester) async {
+    usePhoneSize(tester);
+    final api = DetailApi()
+      ..failBinary = true
+      ..attachments = [
+        {'id': 10, 'fileName': 'demo.png', 'contentType': 'image/png'},
+      ];
+    await pumpDetail(tester, api);
+    await tester.scrollUntilVisible(find.text('Thử lại'), 300);
+    await tester.pumpAndSettle();
+    expect(find.text('Chưa tải được ảnh demo.png.'), findsOneWidget);
+    api.failBinary = false;
+    await tester.tap(find.text('Thử lại'));
+    await settleImages(tester);
+    expect(find.text('Chưa tải được ảnh demo.png.'), findsNothing);
+    expect(find.bySemanticsLabel('Xem ảnh demo.png'), findsOneWidget);
   });
 
   testWidgets('Vẫn đọc được toàn văn và thử lại khi lưu đã đọc bị từ chối', (
