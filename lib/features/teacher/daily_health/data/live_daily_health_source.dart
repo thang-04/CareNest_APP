@@ -27,6 +27,7 @@ class LiveDailyHealthSource implements DailyHealthSource {
       classId: classId,
       className: data['className']?.toString() ?? '',
       date: sheetDate,
+      today: DateTime.tryParse('${day['today']}'),
       // Chỉ ghi được trong ngày hôm nay (BE kiểm tra lại)
       canRecord: data['canRecord'] == true && day['today'] == day['date'],
       schoolDay: day['schoolDay'] != false,

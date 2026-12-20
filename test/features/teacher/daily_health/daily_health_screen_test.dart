@@ -316,6 +316,32 @@ void main() {
     expect(find.text('Thân nhiệt (°C)'), findsNothing);
   });
 
+  testWidgets(
+    'mở từ Điểm danh khi ngày của BE khác ngày máy ⇒ vẫn nhập được từng trẻ',
+    (tester) async {
+      usePhoneSize(tester);
+      final source = fakeSource();
+      // Không truyền today: máy đang ở ngày khác giờ trường (đồng hồ DEV, sai giờ máy)
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildLightTheme(),
+          home: DailyHealthScreen(
+            classId: 'class-mam-3a',
+            source: source,
+            initialDate: FakeParentHomeSource.today,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(source.lastRequestedDate, FakeParentHomeSource.today);
+      expect(find.text('Đang xem lịch sử, không sửa được'), findsNothing);
+      expect(find.text('Hôm nay'), findsOneWidget);
+      await openKid(tester, 'Nguyễn Minh Anh');
+      expect(find.text('Thân nhiệt (°C)'), findsOneWidget);
+      expect(find.text('Lưu'), findsOneWidget);
+    },
+  );
+
   testWidgets('HLT-15: trẻ đã được trả ⇒ chỉ xem lịch sử, không có form', (
     tester,
   ) async {

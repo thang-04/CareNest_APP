@@ -74,6 +74,7 @@ class FakeDailyHealthSource implements DailyHealthSource {
       classId: classId,
       className: FakeClassRosterSource.className,
       date: date ?? FakeParentHomeSource.today,
+      today: FakeParentHomeSource.today,
       // Ngày đã qua: BE trả chỉ xem
       canRecord: canRecord && _isToday(date),
       kids: mode == FakeMode.empty ? const [] : _kids.values.toList(),

@@ -50,7 +50,7 @@ class DailyHealthScreen extends StatefulWidget {
   /// Lớp chọn được trên thanh Lớp · Ngày; rỗng ⇒ chỉ lớp [classId].
   final List<ClassOption> classes;
 
-  /// Hôm nay theo giờ trường (mặc định ngày máy).
+  /// Hôm nay tạm dùng tới khi BE trả ngày theo giờ trường (mặc định ngày máy).
   final DateTime? today;
   final DailyHealthSource? source;
 
@@ -64,10 +64,13 @@ class DailyHealthScreen extends StatefulWidget {
 class _DailyHealthScreenState extends State<DailyHealthScreen> {
   late final DailyHealthSource _source =
       widget.source ?? FakeDailyHealthSource.shared;
-  late final DateTime _today = _dateOnly(widget.today ?? DateTime.now());
+  late final DateTime _initialToday = _dateOnly(widget.today ?? DateTime.now());
+
+  /// Ngày máy có thể lệch giờ trường ⇒ theo BE ngay khi có sổ.
+  DateTime get _today => _sheet?.today ?? _initialToday;
   late String _classId = widget.classId;
   late DateTime _date = widget.initialDate == null
-      ? _today
+      ? _initialToday
       : _dateOnly(widget.initialDate!);
   DailyHealthSheet? _sheet;
   bool _loading = true;
@@ -100,6 +103,8 @@ class _DailyHealthScreenState extends State<DailyHealthScreen> {
 
   Future<void> _load() async {
     final seq = ++_loadSeq;
+    // Chưa biết hôm nay của BE thì ngày được chuyển sang phải gửi nguyên
+    final beToday = _isToday && (_sheet != null || widget.initialDate == null);
     setState(() {
       _loading = true;
       _error = null;
@@ -107,12 +112,13 @@ class _DailyHealthScreenState extends State<DailyHealthScreen> {
     try {
       final sheet = await _source.loadSheet(
         _classId,
-        date: _isToday ? null : _date,
+        date: beToday ? null : _date,
       );
       // Bỏ phản hồi muộn của lớp/ngày đã đổi
       if (!mounted || seq != _loadSeq) return;
       setState(() {
         _sheet = sheet;
+        _date = _dateOnly(sheet.date);
         _loading = false;
       });
     } catch (error) {

@@ -125,12 +125,16 @@ class DailyHealthSheet {
     required this.date,
     required this.canRecord,
     required this.kids,
+    this.today,
     this.schoolDay = true,
   });
 
   final String classId;
   final String className;
   final DateTime date;
+
+  /// BE `DayInfoResponse.today` (ngày hôm nay theo giờ trường).
+  final DateTime? today;
 
   /// BE quyết định GV còn được ghi hay không (quyền DAILY_HEALTH_RECORD, ngày đã qua).
   final bool canRecord;
