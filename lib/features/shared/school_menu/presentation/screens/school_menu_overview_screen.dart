@@ -79,26 +79,19 @@ class _SchoolMenuOverviewScreenState extends State<SchoolMenuOverviewScreen> {
             : null;
         final week = data?.$1;
         return Scaffold(
-          appBar: AppBar(
-            title: const Text('Thực đơn tuần'),
-            actions: [
-              if (week != null)
-                Padding(
-                  padding: const EdgeInsets.only(right: AppSpacing.space4),
-                  child: Center(
-                    child: Text(
-                      '${week.weekStart.day}–${DateLabels.dayMonth(week.weekStart.add(const Duration(days: 4)))}',
-                      style: textTheme.labelMedium?.copyWith(
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+          appBar: AppBar(title: const Text('Thực đơn tuần')),
           body: ListView(
             padding: const EdgeInsets.all(AppSpacing.pagePadding),
             children: [
+              if (week != null) ...[
+                Text(
+                  'Thực đơn ${DateLabels.range(week.weekStart, week.weekStart.add(const Duration(days: 4)), inline: true)}',
+                  style: textTheme.titleSmall?.copyWith(
+                    color: AppColors.primary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.space3),
+              ],
               if (widget.campuses.length > 1) ...[
                 AppSegmented<String>(
                   segments: widget.campuses,

@@ -5,8 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'package:carenest_app/core/constants/app_icons.dart';
 import 'package:carenest_app/core/constants/colors.dart';
 import 'package:carenest_app/core/constants/sizes.dart';
+import 'package:carenest_app/core/integration/api_dates.dart';
 import 'package:carenest_app/core/integration/load_failure.dart';
 import 'package:carenest_app/core/theme/app_status_colors.dart';
+import 'package:carenest_app/core/utils/date_labels.dart';
 import 'package:carenest_app/core/widgets/app_avatar.dart';
 import 'package:carenest_app/core/widgets/app_bottom_sheet.dart';
 import 'package:carenest_app/core/widgets/app_filter_chip.dart';
@@ -18,6 +20,9 @@ import 'package:carenest_app/features/parent/parent_home/data/fake_parent_home_s
 import 'package:carenest_app/features/parent/parent_home/domain/parent_today.dart';
 import 'package:carenest_app/features/parent/parent_home/presentation/selected_child.dart';
 import 'package:carenest_app/features/parent/parent_home/presentation/widgets/parent_home_cards.dart';
+import 'package:carenest_app/features/parent/school_year/data/fake_child_school_year_source.dart';
+import 'package:carenest_app/features/parent/school_year/domain/child_school_year.dart';
+import 'package:carenest_app/features/parent/school_year/presentation/parent_selected_year.dart';
 import 'package:carenest_app/routing/route_paths.dart';
 
 /// Phụ huynh · Trang chủ — bố cục H (thẻ ví xếp chồng các bé): lời chào → thẻ bé đang chọn + bé khác ló ra → Việc nhanh.
@@ -25,6 +30,7 @@ class ParentHomeScreen extends StatefulWidget {
   const ParentHomeScreen({
     super.key,
     this.source,
+    this.yearSource = const FakeChildSchoolYearSource(),
     this.devClock,
     this.unreadNotifications,
     this.live = false,
@@ -32,6 +38,9 @@ class ParentHomeScreen extends StatefulWidget {
   });
 
   final ParentHomeSource? source;
+
+  /// Ô Năm học dưới lời chào (user 21/12, như Trang chủ GV); dùng chung năm đang chọn với Bé của tôi.
+  final ChildSchoolYearSource yearSource;
   final Listenable? devClock;
   final ValueListenable<int?>? unreadNotifications;
 
@@ -53,12 +62,19 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
   bool _loading = true;
   int _requestId = 0;
 
+  /// Năm học theo bé; chưa tải được ⇒ không có ô Năm học, trang hôm nay vẫn dùng bình thường.
+  final Map<String, List<ChildSchoolYear>> _years = {};
+
   String get _childId => SelectedChild.notifier.value;
+
+  ChildSchoolYear? get _year =>
+      ParentSelectedYear.of(_childId, _years[_childId] ?? const []);
 
   @override
   void initState() {
     super.initState();
     SelectedChild.notifier.addListener(_load);
+    ParentSelectedYear.changes.addListener(_onYear);
     widget.devClock?.addListener(_load);
     _load();
   }
@@ -75,11 +91,26 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
   @override
   void dispose() {
     SelectedChild.notifier.removeListener(_load);
+    ParentSelectedYear.changes.removeListener(_onYear);
     widget.devClock?.removeListener(_load);
     super.dispose();
   }
 
+  void _onYear() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _loadYears(String childId) async {
+    try {
+      final years = await widget.yearSource.loadYears(childId);
+      if (mounted) setState(() => _years[childId] = years);
+    } catch (_) {
+      // Kéo để tải lại sẽ thử lại
+    }
+  }
+
   Future<void> _load() async {
+    _loadYears(_childId);
     // Đổi con giữa chừng ⇒ bỏ kết quả của lần tải cũ
     final requestId = ++_requestId;
     setState(() {
@@ -138,6 +169,11 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
 
   void _push(String path) => context.push(RoutePaths.withChild(path, _childId));
 
+  /// Lịch hoạt động của năm cũ mở ở tuần học cuối của năm đó.
+  void _openPastActivities(ChildSchoolYear year) => context.push(
+    RoutePaths.parentActivitiesOn(_childId, lastWeekday(year.endDate)),
+  );
+
   // Thẻ bé khác ló ra dưới thẻ đang chọn một đoạn này
   static const double _peekOverlap = AppSpacing.space6;
 
@@ -148,7 +184,8 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final topInset = MediaQuery.paddingOf(context).top;
-    return RefreshIndicator(
+    final year = _year;
+    final page = RefreshIndicator(
       onRefresh: _load,
       child: ListView(
         padding: EdgeInsets.fromLTRB(
@@ -210,17 +247,20 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
               ),
             ],
           ),
-          // Cùng vị trí nút "Phụ huynh" ở Trang chủ GV: chuyển vai trò chỉ ở Trang chủ
-          if (widget.onSwitchToTeacher case final onSwitch?) ...[
+          // Cùng hàng ô Năm học và nút "Phụ huynh" ở Trang chủ GV: chuyển vai trò chỉ ở Trang chủ
+          if (year != null || widget.onSwitchToTeacher != null) ...[
             const SizedBox(height: AppSpacing.space3),
-            Align(
-              alignment: Alignment.centerRight,
-              child: AppFilterChip(
-                label: 'Giáo viên',
-                icon: AppIcons.school,
-                selected: false,
-                onSelected: onSwitch,
-              ),
+            Row(
+              children: [
+                const Expanded(child: ParentYearChip()),
+                if (widget.onSwitchToTeacher case final onSwitch?)
+                  AppFilterChip(
+                    label: 'Giáo viên',
+                    icon: AppIcons.school,
+                    selected: false,
+                    onSelected: onSwitch,
+                  ),
+              ],
             ),
           ],
           const SizedBox(height: AppSpacing.space5),
@@ -231,57 +271,107 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
                 ? AppSpacing.sectionGap - _peekOverlap
                 : AppSpacing.sectionGap,
           ),
-          Semantics(
-            header: true,
-            child: Text('Việc nhanh', style: textTheme.titleMedium),
-          ),
-          const SizedBox(height: AppSpacing.space3),
-          UtilityGrid(
-            items: [
-              UtilityItem(
-                AppIcons.calendarOff,
-                'Xin nghỉ cho bé',
-                () => _push(RoutePaths.parentLeaveNew),
-                tone: AppStatusTone.orange,
+          if (year?.status == ChildSchoolYearStatus.planned)
+            AppEmptyState(
+              icon: AppIcons.calendar,
+              title: 'Năm học chưa bắt đầu',
+              message:
+                  'Thông tin hằng ngày của bé hiện từ ngày ${DateLabels.date(year!.startDate)}.',
+            )
+          else ...[
+            Semantics(
+              header: true,
+              child: Text(
+                year?.readOnly ?? false ? 'Xem lại' : 'Việc nhanh',
+                style: textTheme.titleMedium,
               ),
-              UtilityItem(
-                AppIcons.image,
-                'Lịch hoạt động',
-                () => _push(RoutePaths.parentActivities),
-                tone: AppStatusTone.blue,
-              ),
-              UtilityItem(
-                AppIcons.menuBook,
-                'Thực đơn tuần',
-                () => _push(RoutePaths.parentMenu),
-                tone: AppStatusTone.green,
-              ),
-              UtilityItem(
-                AppIcons.heart,
-                'Sức khỏe',
-                () => _push(RoutePaths.parentHealthBook),
-                tone: AppStatusTone.red,
-              ),
-              // User 18/11: trang Đánh giá riêng (Ngày | Tuần | Chủ đề | Học kỳ | Cuối năm)
-              UtilityItem(
-                AppIcons.clipboardCheck,
-                'Đánh giá',
-                () => _push(RoutePaths.parentEvaluation),
-                tone: AppStatusTone.teal,
-              ),
-              // User 18/11: trang Khen thưởng riêng (Tuần | Tháng | Cuối năm)
-              UtilityItem(
-                AppIcons.trophy,
-                'Khen thưởng',
-                () => _push(RoutePaths.parentRewards),
-                tone: AppStatusTone.approval,
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(height: AppSpacing.space3),
+            UtilityGrid(
+              items: year != null && year.readOnly
+                  ? _reviewItems(year)
+                  : _quickItems(),
+            ),
+          ],
         ],
       ),
     );
+    if (year == null) return page;
+    return ParentYearScope(
+      childId: _childId,
+      year: year,
+      years: _years[_childId] ?? const [],
+      child: page,
+    );
   }
+
+  List<UtilityItem> _quickItems() => [
+    UtilityItem(
+      AppIcons.calendarOff,
+      'Xin nghỉ cho bé',
+      () => _push(RoutePaths.parentLeaveNew),
+      tone: AppStatusTone.orange,
+    ),
+    UtilityItem(
+      AppIcons.image,
+      'Lịch hoạt động',
+      () => _push(RoutePaths.parentActivities),
+      tone: AppStatusTone.blue,
+    ),
+    UtilityItem(
+      AppIcons.menuBook,
+      'Thực đơn tuần',
+      () => _push(RoutePaths.parentMenu),
+      tone: AppStatusTone.green,
+    ),
+    ..._recordItems(),
+  ];
+
+  /// AUTH-03: năm đã đóng chỉ xem, không xin nghỉ; thực đơn ẩn như Trang chủ GV.
+  List<UtilityItem> _reviewItems(ChildSchoolYear year) => [
+    UtilityItem(
+      AppIcons.calendar,
+      'Điểm danh & bữa ăn',
+      () => _push(RoutePaths.parentAttendance),
+      tone: AppStatusTone.green,
+    ),
+    UtilityItem(
+      AppIcons.image,
+      'Lịch hoạt động',
+      () => _openPastActivities(year),
+      tone: AppStatusTone.blue,
+    ),
+    UtilityItem(
+      AppIcons.calendarOff,
+      'Đơn xin nghỉ',
+      () => _push(RoutePaths.parentLeaveNotices),
+      tone: AppStatusTone.orange,
+    ),
+    ..._recordItems(),
+  ];
+
+  List<UtilityItem> _recordItems() => [
+    UtilityItem(
+      AppIcons.heart,
+      'Sức khỏe',
+      () => _push(RoutePaths.parentHealthBook),
+      tone: AppStatusTone.red,
+    ),
+    // User 18/11: trang Đánh giá riêng (Ngày | Tuần | Chủ đề | Học kỳ | Cuối năm)
+    UtilityItem(
+      AppIcons.clipboardCheck,
+      'Đánh giá',
+      () => _push(RoutePaths.parentEvaluation),
+      tone: AppStatusTone.teal,
+    ),
+    // User 18/11: trang Khen thưởng riêng (Tuần | Tháng | Cuối năm)
+    UtilityItem(
+      AppIcons.trophy,
+      'Khen thưởng',
+      () => _push(RoutePaths.parentRewards),
+      tone: AppStatusTone.approval,
+    ),
+  ];
 
   Widget _buildWallet() {
     if (_loading) return const AppSkeletonCard(lines: 4);
@@ -294,8 +384,10 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
       );
     }
     final others = _children.where((item) => item.id != _childId).toList();
+    final year = _year;
     final card = ChildWalletCard(
       today: today,
+      reviewYear: year != null && year.readOnly ? year : null,
       onOpenAttendance: () => _push(RoutePaths.parentAttendance),
       onOpenMenu: () => _push(RoutePaths.parentMenu),
       onOpenActivities: () => _push(RoutePaths.parentActivities),

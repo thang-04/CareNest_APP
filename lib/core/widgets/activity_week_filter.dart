@@ -21,14 +21,6 @@ class ActivityWeekFilter extends StatelessWidget {
   DateTime _offset(DateTime date, int days) =>
       DateTime(date.year, date.month, date.day + days);
 
-  String _weekLabel(DateTime monday) {
-    final friday = _offset(monday, 4);
-    final start = monday.month == friday.month
-        ? '${monday.day}'
-        : DateLabels.dayMonth(monday);
-    return '$label · $start–${DateLabels.dayMonth(friday)}';
-  }
-
   @override
   Widget build(BuildContext context) {
     final monday = mondayOf(selected);
@@ -54,9 +46,17 @@ class ActivityWeekFilter extends StatelessWidget {
                     ),
                     const SizedBox(width: AppSpacing.space2),
                     Expanded(
-                      child: Text(
-                        _weekLabel(monday),
-                        style: textTheme.titleSmall,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(label, style: textTheme.titleSmall),
+                          Text(
+                            DateLabels.range(monday, _offset(monday, 4)),
+                            style: textTheme.bodyMedium?.copyWith(
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],

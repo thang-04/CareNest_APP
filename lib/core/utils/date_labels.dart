@@ -44,12 +44,14 @@ abstract final class DateLabels {
   /// 7:42
   static String time(DateTime value) => '${value.hour}:${_two(value.minute)}';
 
-  /// "13/10 – 14/10/2026", hoặc "02/10/2026" khi nghỉ một ngày.
-  static String range(DateTime from, DateTime to) {
+  /// "Từ 13/10 đến 14/10/2026"; qua năm mới ghi đủ hai năm; một ngày ⇒ "02/10/2026".
+  /// [inline]: đứng sau chữ khác ⇒ "từ …" viết thường.
+  static String range(DateTime from, DateTime to, {bool inline = false}) {
     if (from.year == to.year && from.month == to.month && from.day == to.day) {
       return date(from);
     }
-    return '${dayMonth(from)} – ${date(to)}';
+    final start = from.year == to.year ? dayMonth(from) : date(from);
+    return '${inline ? 'từ' : 'Từ'} $start đến ${date(to)}';
   }
 
   /// Tháng 10/2026

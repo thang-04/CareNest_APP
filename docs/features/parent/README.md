@@ -10,6 +10,8 @@ Không có chat (PAR-04) — trao đổi tức thời vẫn qua Zalo.
 - Endpoint: chưa có
 - Field: PAR-01 (chốt 29/10, đóng P-13b) — tóm tắt chỉ gồm các mục trong danh sách; một tài khoản xem mọi con (PAR-06).
 - Giao diện (bố cục H, user 2026-10-14, `docs/design/mobile-redesign-clay.md`): thẻ bé đang chọn là thẻ lớn; bé khác ló ra dưới thẻ, chạm để đổi; từ 3 bé thì phần ló ghi "+N bé khác" mở sheet chọn bé. Ba ô hôm nay chỉ hiện field đang có (điểm danh, thực đơn đã công bố hay chưa, tên hoạt động); trạng thái của bé đang ló không hiện vì cần thêm một lần gọi dữ liệu.
+- Ô Năm học dưới lời chào (user 21/12/2026, như Trang chủ GV; thay quyết định 25/11 "trang chủ giữ năm đang chạy"): năm lấy từ `GET /children/{id}/school-years`, dùng chung năm đang chọn với Bé của tôi. Năm đã đóng (AUTH-03) ⇒ nhãn "Chỉ xem", thẻ bé hiện lớp của năm đó, không có dữ liệu hôm nay; mục "Xem lại" gồm Điểm danh & bữa ăn, Lịch hoạt động (mở tuần cuối năm), Đơn xin nghỉ, Sức khỏe, Đánh giá, Khen thưởng. Năm chưa bắt đầu ⇒ chỉ báo ngày bắt đầu. Không tải được năm ⇒ ẩn ô, trang hôm nay vẫn dùng.
+- Khoảng ngày ở mọi màn và role ghi "Từ dd/MM đến dd/MM/yyyy" (`DateLabels.range`); thực đơn ghi "Thực đơn từ … đến …" (user 21/12/2026).
 
 ### Lịch sử điểm danh
 - BE: card `BE:docs/modules/attendance.md` · flow `BE:docs/business/flows/attendance.md` · rule PAR-01, ATT-09 (Có mặt / Vắng; vắng có phép khi có đơn nghỉ), ATT-03 (sau giờ chốt không nhận trẻ muộn), ATT-08 (PHT mở lại ⇒ dữ liệu có thể đổi sau lần nhập đầu)

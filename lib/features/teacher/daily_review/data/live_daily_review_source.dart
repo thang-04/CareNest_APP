@@ -88,6 +88,7 @@ class LiveDailyReviewSource implements DailyReviewSource {
       (final String from, final String to) => DateLabels.range(
         DateTime.parse(from),
         DateTime.parse(to),
+        inline: true,
       ),
       _ => '',
     };

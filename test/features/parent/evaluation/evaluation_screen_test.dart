@@ -205,7 +205,7 @@ void main() {
     tester,
   ) async {
     await _pumpEvaluation(tester, tab: EvaluationTab.week);
-    expect(find.text('Tuần 35 · 24/05 – 28/05/2027'), findsOneWidget);
+    expect(find.text('Tuần 35 · từ 24/05 đến 28/05/2027'), findsOneWidget);
     expect(find.textContaining('Trưa thứ Tư con ngủ ít'), findsOneWidget);
     expect(find.text('Cô Trần Thu Hà · gửi 28/05, 16:40'), findsOneWidget);
 
@@ -222,7 +222,7 @@ void main() {
     ]) {
       expect(find.text(label), findsOneWidget);
     }
-    final older = find.text('Tuần 34 · 17/05 – 21/05/2027');
+    final older = find.text('Tuần 34 · từ 17/05 đến 21/05/2027');
     await _tapVisible(tester, older);
     expect(find.textContaining('Trưa thứ Tư con ngủ ít'), findsNothing);
     expect(
@@ -240,7 +240,7 @@ void main() {
     final opened = await _pumpEvaluation(tester, tab: EvaluationTab.theme);
     expect(find.text('Học kỳ II'), findsOneWidget);
     expect(find.text('Học kỳ I'), findsOneWidget);
-    expect(find.text('03/05 – 21/05 · 4/5 mục tiêu'), findsOneWidget);
+    expect(find.text('Từ 03/05 đến 21/05/2027 · 4/5 mục tiêu'), findsOneWidget);
     expect(find.text('Chưa đạt'), findsOneWidget);
     expect(
       find.text('Bé đạt chủ đề khi đạt từ 70% số mục tiêu.'),
@@ -257,7 +257,7 @@ void main() {
       tab: EvaluationTab.theme,
       source: const _LiveShapeSource(),
     );
-    expect(find.text('05/10 – 30/10 · 3/4 mục tiêu'), findsOneWidget);
+    expect(find.text('Từ 05/10 đến 30/10/2026 · 3/4 mục tiêu'), findsOneWidget);
     // BE chưa trả học kỳ, đạt chủ đề, ngưỡng ⇒ không tự suy "Chưa đạt"
     expect(find.textContaining(RegExp('^Học kỳ I')), findsNothing);
     expect(find.text('Chưa đạt'), findsNothing);
@@ -297,7 +297,7 @@ void main() {
       childId: 'child-2',
       tab: EvaluationTab.theme,
     );
-    expect(find.text('Đang học · 24/05 – 31/05'), findsOneWidget);
+    expect(find.text('Đang học · từ 24/05 đến 31/05/2027'), findsOneWidget);
     expect(find.text('Chưa có kết quả'), findsOneWidget);
     await _tapVisible(tester, find.text('Bé chuẩn bị vào lớp 1'));
     expect(opened.themes, isEmpty);

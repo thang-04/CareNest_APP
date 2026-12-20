@@ -73,7 +73,7 @@ class _SchoolMenuScreenState extends State<SchoolMenuScreen> {
         final weekEnd = week?.weekStart.add(const Duration(days: 4));
         final weekLabel = week == null
             ? ''
-            : 'Tuần ${week.weekStart.day}–${DateLabels.dayMonth(weekEnd!)}';
+            : 'Thực đơn ${DateLabels.range(week.weekStart, weekEnd!, inline: true)}';
         return ListView(
           padding: const EdgeInsets.all(AppSpacing.pagePadding),
           children: [

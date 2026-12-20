@@ -30,7 +30,7 @@ void main() {
     );
     expect(find.text('Kỳ cân đo quý IV'), findsWidgets);
     expect(
-      find.text('Kỳ cân đo · 05/11/2026 – 20/11/2026 · Cơ sở chính'),
+      find.text('Kỳ cân đo · Từ 05/11 đến 20/11/2026 · Cơ sở chính'),
       findsOneWidget,
     );
     expect(find.text('13/28 bé'), findsOneWidget);

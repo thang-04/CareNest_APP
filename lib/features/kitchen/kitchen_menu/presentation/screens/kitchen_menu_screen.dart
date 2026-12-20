@@ -114,7 +114,7 @@ class _KitchenMenuScreenState extends State<KitchenMenuScreen> {
                         ),
                         Expanded(
                           child: Text(
-                            'Tuần ${DateLabels.dayMonth(monday)} – ${DateLabels.date(days.last)}',
+                            'Thực đơn\n${DateLabels.range(monday, days.last, inline: true)}',
                             textAlign: TextAlign.center,
                             style: textTheme.titleSmall,
                           ),

@@ -16,7 +16,7 @@ extension LeaveNoticeView on LeaveNotice {
     _ => AppStatusTone.approval,
   };
 
-  /// "13/10/2026 · Cả ngày" hoặc "11/10 – 13/10/2026 · Cả ngày"
+  /// "13/10/2026 · Cả ngày" hoặc "Từ 11/10 đến 13/10/2026 · Cả ngày"
   String get periodLabel => '${DateLabels.range(from, to)} · ${session.label}';
 
   /// Ghi chú thêm theo BE (ATT-05b): đơn chỉ báo cô giáo, ngày đã qua giờ chốt, huỷ một phần.

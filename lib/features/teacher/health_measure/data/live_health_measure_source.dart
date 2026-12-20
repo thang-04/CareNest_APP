@@ -141,7 +141,7 @@ class LiveHealthMeasureSource implements HealthMeasureSource {
     final a = DateTime.tryParse('$from');
     final b = DateTime.tryParse('$to');
     if (a == null || b == null) return '';
-    return '${DateLabels.date(a)} – ${DateLabels.date(b)}';
+    return DateLabels.range(a, b);
   }
 
   MeasureKid _kid(Map<Object?, Object?> c) {

@@ -76,7 +76,7 @@ class MeasureCampaign {
   final String kindLabel;
   final String campusName;
 
-  /// "05/11/2026 – 20/11/2026"
+  /// "Từ 05/11 đến 20/11/2026"
   final String dateRange;
   final String statusLabel;
   final int recorded;

@@ -144,7 +144,7 @@ class FakeDailyReviewSource implements DailyReviewSource {
         childId: kid.id,
         fullName: kid.fullName,
         kind: ReviewPeriodKind.week,
-        periodLabel: 'Tuần 12–16/10',
+        periodLabel: 'Tuần · từ 12/10 đến 16/10/2026',
         summary: kid.id == 'k-06'
             ? 'Hòa đồng; cần ổn định giờ ngủ trưa.'
             : 'Tham gia tốt các hoạt động trong tuần.',

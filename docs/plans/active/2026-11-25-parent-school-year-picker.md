@@ -8,7 +8,7 @@ modules: [parent]
 rules: [AUTH-03, AUTH-04, ATT-15, PAR-01, PAR-03]
 risk: medium
 created: 2026-11-25
-updated: 2026-11-25
+updated: 2026-12-21
 ---
 # Phụ huynh chọn năm học (App)
 
@@ -20,7 +20,7 @@ Phần client. Contract và quyết định: `BE:docs/plans/active/2026-11-25-pa
 - `weekly-comments`, `evaluations`, `health/published` gọi không tham số năm (`live_evaluation_source.dart:32-33`, `live_health_book_source.dart:17`).
 
 ## Quyết định đã chốt
-1. Ô "Năm học" ở Bé của tôi, Điểm danh, Đơn nghỉ, Đánh giá, Khen thưởng, Sổ sức khỏe; trang chủ giữ hôm nay của năm đang chạy — user, 25/11/2026.
+1. Ô "Năm học" ở Bé của tôi, Điểm danh, Đơn nghỉ, Đánh giá, Khen thưởng, Sổ sức khỏe; trang chủ giữ hôm nay của năm đang chạy — user, 25/11/2026. **Thay 21/12/2026 (user):** Trang chủ phụ huynh cũng có ô Năm học như Trang chủ GV; năm đã đóng ⇒ mục "Xem lại".
 2. Năm đã đóng: nhãn "Chỉ xem", ẩn nút gửi đơn nghỉ — user, 25/11/2026.
 3. Chưa làm bếp, chưa nối ô năm học GV — user, 25/11/2026.
 

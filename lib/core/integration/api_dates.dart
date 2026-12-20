@@ -22,6 +22,13 @@ String apiLocalTime(Object? value) {
 DateTime mondayOf(DateTime day) =>
     DateTime(day.year, day.month, day.day - (day.weekday - DateTime.monday));
 
+/// [day], hoặc thứ Sáu trước đó khi [day] là cuối tuần.
+DateTime lastWeekday(DateTime day) => DateTime(
+  day.year,
+  day.month,
+  day.day - (day.weekday - DateTime.friday).clamp(0, 2),
+);
+
 /// Ngày bắt đầu cho trang xem lại gần đây (Đánh giá, Khen thưởng), xa trước gần sau: 8 tuần gần nhất
 /// lùi tới ngày 1 tháng trước (giữ phiếu tháng trước — luôn ≤ 62 ngày tới hôm nay, giới hạn BE), rồi
 /// ngày 1 tháng này, thứ Hai tuần này, hôm nay — dùng khi BE trả 4109 đầu năm học.

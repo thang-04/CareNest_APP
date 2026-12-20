@@ -1,3 +1,5 @@
+import 'package:carenest_app/core/integration/api_dates.dart';
+
 abstract final class RoutePaths {
   static const login = '/login';
 
@@ -145,6 +147,12 @@ abstract final class RoutePaths {
         path: principalClassChildren,
         queryParameters: {'campus': campusId, 'class': classId},
       ).toString();
+
+  /// Lịch hoạt động mở sẵn ở [day] (xem lại năm học cũ).
+  static String parentActivitiesOn(String childId, DateTime day) => Uri(
+    path: parentActivities,
+    queryParameters: {'child': childId, 'date': apiDate(day)},
+  ).toString();
 
   /// Màn con của phụ huynh chỉ mang ID con trong query, dữ liệu tải lại theo ID.
   static String withChild(String path, String childId) =>
