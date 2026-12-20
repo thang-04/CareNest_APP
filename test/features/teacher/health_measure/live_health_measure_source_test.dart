@@ -102,7 +102,7 @@ void main() {
     final campaign = month.campaign!;
     expect(campaign.kindLabel, 'Kỳ cân đo');
     expect(campaign.campusName, 'Cơ sở chính');
-    expect(campaign.dateRange, '05/11/2026 – 20/11/2026');
+    expect(campaign.dateRange, 'Từ 05/11 đến 20/11/2026');
     expect(campaign.statusLabel, 'Đang diễn ra');
     expect((campaign.recorded, campaign.total, campaign.absent), (1, 3, 1));
     // Nhãn và BMI do BE trả, App chỉ đổi mã sang chữ

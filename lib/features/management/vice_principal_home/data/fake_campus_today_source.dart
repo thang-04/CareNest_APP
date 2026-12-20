@@ -162,7 +162,7 @@ class FakeCampusTodaySource implements CampusTodaySource {
               const CampusTask(
                 kind: CampusTaskKind.menu,
                 title: 'Thực đơn tuần này',
-                subtitle: '12–16/10 · đã công bố',
+                subtitle: 'Từ 12/10 đến 16/10/2026 · đã công bố',
                 badge: 'Xem',
                 level: CampusBadgeLevel.done,
               ),

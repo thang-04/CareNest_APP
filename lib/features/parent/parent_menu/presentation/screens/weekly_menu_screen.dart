@@ -119,7 +119,7 @@ class _WeeklyMenuScreenState extends State<WeeklyMenuScreen> {
                     ),
                     Expanded(
                       child: Text(
-                        'Tuần ${DateLabels.dayMonth(week.weekStart)} – ${DateLabels.date(weekEnd)}',
+                        'Thực đơn\n${DateLabels.range(week.weekStart, weekEnd, inline: true)}',
                         textAlign: TextAlign.center,
                         style: textTheme.titleSmall,
                       ),

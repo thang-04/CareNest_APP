@@ -101,7 +101,7 @@ void main() {
       expect(find.text(tab), findsOneWidget, reason: tab);
     }
     expect(find.text('TUẦN NÀY'), findsOneWidget);
-    expect(find.text('24/05 – 28/05'), findsOneWidget);
+    expect(find.text('Từ 24/05 đến 28/05/2027'), findsOneWidget);
     expect(find.bySemanticsLabel('3 cờ trong tuần'), findsOneWidget);
     expect(find.bySemanticsLabel('Thứ Hai, 24/05: có cờ'), findsOneWidget);
     expect(find.bySemanticsLabel('Thứ Tư, 26/05: không có cờ'), findsOneWidget);
@@ -124,13 +124,16 @@ void main() {
       // Tháng 5: 2 tuần có phiếu; tháng 4: 3 tuần
       expect(find.text('Bé ngoan'), findsNWidgets(5));
 
-      await tester.scrollUntilVisible(find.text('10/05 – 14/05'), 200);
+      await tester.scrollUntilVisible(
+        find.text('Từ 10/05 đến 14/05/2027'),
+        200,
+      );
       expect(find.text('2 cờ'), findsWidgets);
       expect(find.bySemanticsLabel('Có phiếu Bé ngoan'), findsWidgets);
 
       await _tapVisible(tester, find.text('Xem các tuần trước'));
       expect(find.text('Tháng 3/2027'), findsOneWidget);
-      expect(find.text('01/03 – 05/03'), findsOneWidget);
+      expect(find.text('Từ 01/03 đến 05/03/2027'), findsOneWidget);
       expect(find.text('Xem các tuần trước'), findsNothing);
     },
   );

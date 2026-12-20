@@ -26,10 +26,6 @@ abstract final class RewardsStatus {
     WeekTicketStatus.ongoing => 'tuần đang diễn ra',
   };
 
-  /// "24/05 – 28/05"
-  static String days(DateTime from, DateTime to) =>
-      '${DateLabels.dayMonth(from)} – ${DateLabels.dayMonth(to)}';
-
   /// "Cô Trần Thu Hà phát · 31/05/2027"
   static String issued(IssuedTicket ticket) =>
       '${ticket.issuedBy} phát · ${DateLabels.date(ticket.issuedAt)}';

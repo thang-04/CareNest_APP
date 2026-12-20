@@ -14,6 +14,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(WeeklyMenuScreen), findsOneWidget);
+    expect(find.text('Thực đơn\ntừ 12/10 đến 16/10/2026'), findsOneWidget);
     expect(find.byTooltip('Tuần trước'), findsOneWidget);
     expect(find.byTooltip('Tuần sau'), findsOneWidget);
     expect(find.text('Bữa trưa'), findsOneWidget);

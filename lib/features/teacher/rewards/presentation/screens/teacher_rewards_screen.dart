@@ -172,7 +172,7 @@ class _TeacherRewardsScreenState extends State<TeacherRewardsScreen> {
       kind == TicketKind.monthly
       ? DateLabels.month(p.start)
       : p.weekNo != null
-      ? 'Tuần ${p.weekNo} (${DateLabels.range(p.start, p.end)})'
+      ? 'Tuần ${p.weekNo} (${DateLabels.range(p.start, p.end, inline: true)})'
       : DateLabels.range(p.start, p.end);
 
   List<Widget> _boardView() {

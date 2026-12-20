@@ -81,9 +81,9 @@ abstract final class EvaluationLabels {
   static String semester(int semester) =>
       semester == 1 ? 'Học kỳ I' : 'Học kỳ II';
 
-  /// "Tuần 35 · 24/05 – 28/05/2027"
+  /// "Tuần 35 · từ 24/05 đến 28/05/2027"
   static String week(String label, DateTime from, DateTime to) =>
-      '$label · ${DateLabels.range(from, to)}';
+      '$label · ${DateLabels.range(from, to, inline: true)}';
 
   /// Số kiểu Việt Nam, tối đa 1 chữ số thập phân: 107.5 ⇒ "107,5", 18.0 ⇒ "18".
   static String number(double value) => value == value.truncateToDouble()

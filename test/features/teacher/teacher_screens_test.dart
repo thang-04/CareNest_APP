@@ -284,7 +284,8 @@ void main() {
     await pumpScreen(tester, ActivityScheduleScreen(initialDay: today));
     expect(find.text('Hoạt động dạy học'), findsOneWidget);
     expect(find.text('Hoạt động dạy học hôm nay'), findsOneWidget);
-    expect(find.text('Mùa thu của bé · 12–16/10'), findsOneWidget);
+    expect(find.text('Mùa thu của bé'), findsOneWidget);
+    expect(find.text('Từ 12/10 đến 16/10/2026'), findsOneWidget);
     expect(find.text('Hoạt động học: Tạo hình'), findsOneWidget);
     expect(find.text('Hoạt động ngoài trời'), findsOneWidget);
     expect(find.text('Hoạt động góc'), findsOneWidget);

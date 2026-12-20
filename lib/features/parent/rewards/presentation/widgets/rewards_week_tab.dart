@@ -76,7 +76,7 @@ class _RewardsWeekTabState extends State<RewardsWeekTab> {
                 children: [
                   for (final week in weeks)
                     AppListRow(
-                      title: RewardsStatus.days(week.from, week.to),
+                      title: DateLabels.range(week.from, week.to),
                       subtitle: _FlagCount(week.flags),
                       trailing: week.ticket == null
                           ? null
@@ -142,7 +142,7 @@ class _LatestWeekCard extends StatelessWidget {
         children: [
           RewardPeriodHeader(
             eyebrow: week.ongoing ? 'Tuần này' : 'Tuần vừa qua',
-            title: RewardsStatus.days(week.from, week.to),
+            title: DateLabels.range(week.from, week.to),
             count: week.flags,
             unit: 'cờ trong tuần',
           ),

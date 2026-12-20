@@ -409,7 +409,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         final textTheme = Theme.of(sheetContext).textTheme;
         final eats = leave.eats;
         final details = [
-          '${DateLabels.date(leave.fromDate)} – ${DateLabels.date(leave.toDate)}',
+          DateLabels.range(leave.fromDate, leave.toDate),
           if (leave.isHalfDay) leave.part.label,
           if (leave.isHalfDay && eats != null)
             'Trẻ tham gia ăn: ${eats ? 'Có' : 'Không'}'

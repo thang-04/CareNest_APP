@@ -72,7 +72,7 @@ void main() {
     await _pumpTheme(tester, 'theme-mam-5');
     expect(find.text('Cuối chủ đề'), findsOneWidget);
     expect(find.text('Thế giới động vật'), findsOneWidget);
-    expect(find.text('01/03 – 02/04/2027 · Mầm 3A'), findsOneWidget);
+    expect(find.text('Từ 01/03 đến 02/04/2027 · Mầm 3A'), findsOneWidget);
     expect(find.bySemanticsLabel('3 trên 5 mục tiêu đạt'), findsOneWidget);
     expect(find.text('Chưa đạt chủ đề'), findsOneWidget);
     expect(

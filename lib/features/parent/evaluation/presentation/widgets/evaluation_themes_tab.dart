@@ -84,12 +84,12 @@ class _ThemeRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dates =
-        '${DateLabels.dayMonth(theme.from)} – ${DateLabels.dayMonth(theme.to)}';
     if (theme.status == PeriodStatus.pending) {
       return AppListRow(
         title: theme.name,
-        subtitle: Text('Đang học · $dates'),
+        subtitle: Text(
+          'Đang học · ${DateLabels.range(theme.from, theme.to, inline: true)}',
+        ),
         trailing: const AppStatusBadge(
           label: 'Chưa có kết quả',
           tone: AppStatusTone.gray,
@@ -98,7 +98,9 @@ class _ThemeRow extends StatelessWidget {
     }
     return AppListRow(
       title: theme.name,
-      subtitle: Text('$dates · ${theme.metGoals}/${theme.totalGoals} mục tiêu'),
+      subtitle: Text(
+        '${DateLabels.range(theme.from, theme.to)} · ${theme.metGoals}/${theme.totalGoals} mục tiêu',
+      ),
       // Đạt chủ đề do BE tính; chưa có ⇒ không hiện dấu
       trailing: switch (theme.passed) {
         final passed? => ResultMark(met: passed),

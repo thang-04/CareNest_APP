@@ -306,7 +306,7 @@ void main() {
         source: _NoActivitySource(),
       ),
     );
-    final weekFilter = find.text('Hoạt động tuần · 23–27/11');
+    final weekFilter = find.text('Từ 23/11 đến 27/11/2026');
     expect(weekFilter, findsOneWidget);
     expect(
       tester.getBottomLeft(weekFilter).dy,
@@ -314,12 +314,12 @@ void main() {
     );
     await tester.tap(find.byTooltip('Tuần trước'));
     await tester.pumpAndSettle();
-    expect(find.text('Hoạt động tuần · 16–20/11'), findsOneWidget);
+    expect(find.text('Từ 16/11 đến 20/11/2026'), findsOneWidget);
     await tester.tap(find.byTooltip('Tuần sau'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Tuần sau'));
     await tester.pumpAndSettle();
-    expect(find.text('Hoạt động tuần · 30/11–04/12'), findsOneWidget);
+    expect(find.text('Từ 30/11 đến 04/12/2026'), findsOneWidget);
   });
 
   testWidgets('P10: số đếm tháng, chọn ngày nghỉ có phép hiện suất đã huỷ', (
