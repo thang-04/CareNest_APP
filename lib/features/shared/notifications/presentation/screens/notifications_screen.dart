@@ -17,6 +17,7 @@ import 'package:carenest_app/features/shared/account/domain/account_profile.dart
 import 'package:carenest_app/features/shared/notifications/data/fake_notification_source.dart';
 import 'package:carenest_app/features/shared/notifications/domain/app_notification.dart';
 import 'package:carenest_app/features/shared/notifications/presentation/notification_icons.dart';
+import 'package:carenest_app/features/shared/notifications/presentation/push_opt_in.dart';
 
 /// Thông báo — mockup P06, dùng chung các vai trò. Danh sách in-app, không phải nội dung push.
 class NotificationsScreen extends StatefulWidget {
@@ -147,6 +148,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 ),
               ],
             ),
+            const PushOptInCard(),
             const SizedBox(height: AppSpacing.space3),
             Wrap(
               spacing: AppSpacing.space2,
