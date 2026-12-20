@@ -4,6 +4,8 @@ import 'package:carenest_app/core/integration/mobile_api.dart';
 import 'package:carenest_app/core/utils/date_labels.dart';
 import 'package:carenest_app/features/parent/health_book/data/exam_form_labels.dart';
 import 'package:carenest_app/features/parent/health_book/domain/health_book.dart';
+import 'package:carenest_app/features/teacher/daily_health/data/live_daily_health_source.dart'
+    show healthReferralFromJson;
 import 'package:carenest_app/features/teacher/daily_health/domain/daily_health.dart';
 
 /// Sổ sức khỏe từ BE (PAR-03, HLT-11): `GET /children/{id}/health/published` — chỉ kết quả đã công bố.
@@ -39,6 +41,7 @@ class LiveHealthBookSource extends HealthBookSource {
             for (final code in row['actions'] as List? ?? const [])
               ...HealthAction.values.where((action) => action.code == code),
           ],
+          referral: healthReferralFromJson(row['referral']),
           note: _text(row['note']),
           recordedByName: _text(row['recordedByName']),
         ),

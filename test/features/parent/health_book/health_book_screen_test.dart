@@ -116,6 +116,12 @@ void main() {
     await pumpBook(tester, source: source, tab: HealthBookTab.daily);
     expect(find.text('09:15'), findsOneWidget);
     expect(find.text('Xử trí: Theo dõi tại lớp'), findsOneWidget);
+    expect(find.text('Nơi chuyển đến: Cơ sở y tế kiểm thử'), findsOneWidget);
+    expect(find.text('Giờ chuyển: 08:40'), findsOneWidget);
+    expect(
+      find.text('Người đi cùng: Cô kiểm thử · 0900000000'),
+      findsOneWidget,
+    );
     expect(find.text('Chưa đo thân nhiệt'), findsOneWidget);
     expect(source.dates, [DateTime(2026, 11, 28)]);
     await tester.tap(find.text('Ngày 28/11/2026'));
@@ -227,6 +233,17 @@ class _DailySource extends FakeHealthBookSource {
         recordedAt: DateTime(2026, 11, 28, 9, 15),
         temperature: 37.4,
         actions: const [HealthAction.monitor],
+      ),
+      HealthDailyRecord(
+        recordedAt: DateTime(2026, 11, 28, 8, 30),
+        temperature: 39.1,
+        actions: const [HealthAction.referral],
+        referral: const HealthReferral(
+          place: 'Cơ sở y tế kiểm thử',
+          time: '08:40',
+          escort: 'Cô kiểm thử',
+          escortPhone: '0900000000',
+        ),
       ),
       const HealthDailyRecord(),
     ];

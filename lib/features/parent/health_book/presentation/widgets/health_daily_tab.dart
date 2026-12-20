@@ -115,11 +115,21 @@ class _DailyRecordCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final temp = record.temperature;
+    final referral = record.referral;
+    final escort = [
+      referral?.escort,
+      referral?.escortPhone,
+    ].nonNulls.where((text) => text.isNotEmpty).join(' · ');
     final lines = [
       if (record.symptoms.isNotEmpty)
         'Triệu chứng: ${record.symptoms.map((symptom) => symptom.label).join(', ')}',
       if (record.actions.isNotEmpty)
         'Xử trí: ${record.actions.map((action) => action.label).join(', ')}',
+      if (referral?.place case final place? when place.isNotEmpty)
+        'Nơi chuyển đến: $place',
+      if (referral?.time case final time? when time.isNotEmpty)
+        'Giờ chuyển: $time',
+      if (escort.isNotEmpty) 'Người đi cùng: $escort',
       if (record.note case final note?) 'Ghi chú: $note',
       if (record.recordedByName case final name?) 'Người ghi: $name',
     ];
