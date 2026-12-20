@@ -6,6 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:carenest_app/core/integration/mobile_api.dart';
 import 'package:carenest_app/core/integration/mobile_session.dart';
+import 'package:carenest_app/features/shared/notifications/domain/push_access.dart';
+import 'browser_push.dart';
+import 'web_push_config.dart';
 
 typedef ForegroundPush = ({
   int id,
@@ -15,6 +18,9 @@ typedef ForegroundPush = ({
 });
 
 abstract interface class PushProvider {
+  /// PWA: trình duyệt chỉ mở hộp xin quyền khi người dùng vừa bấm.
+  bool get asksOnTap;
+  PushAccess access();
   Future<void> initialize();
   Future<bool> requestPermission();
   Future<String?> token();
@@ -34,24 +40,44 @@ enum PushIssue {
 
 class FirebasePushProvider implements PushProvider {
   static const _channel = MethodChannel('carenest/push');
+  final BrowserPush? _browser = kIsWeb ? createBrowserPush() : null;
+  bool _webReady = false;
   int? _id(RemoteMessage message) =>
       int.tryParse(message.data['notificationId']?.toString() ?? '');
   Stream<int> _ids(Stream<RemoteMessage> messages) =>
       messages.map(_id).where((id) => id != null && id > 0).cast<int>();
   @override
+  bool get asksOnTap => _browser != null;
+  @override
+  PushAccess access() => _browser?.access() ?? PushAccess.granted;
+  @override
   Future<void> initialize() async {
-    await Firebase.initializeApp();
+    // Bản web tải Firebase qua mạng: để tới lúc lấy token, không làm chậm mở App
+    if (_browser == null) await Firebase.initializeApp();
   }
 
   @override
-  Future<bool> requestPermission() async =>
-      (await FirebaseMessaging.instance.requestPermission())
-          .authorizationStatus !=
-      AuthorizationStatus.denied;
+  Future<bool> requestPermission() async {
+    if (_browser case final browser?) return browser.requestPermission();
+    final settings = await FirebaseMessaging.instance.requestPermission();
+    return settings.authorizationStatus != AuthorizationStatus.denied;
+  }
+
   @override
-  Future<String?> token() => FirebaseMessaging.instance.getToken();
+  Future<String?> token() async {
+    if (_browser == null) return FirebaseMessaging.instance.getToken();
+    if (!_webReady) {
+      await Firebase.initializeApp(options: WebPushConfig.options);
+      _webReady = true;
+    }
+    return FirebaseMessaging.instance.getToken(
+      vapidKey: WebPushConfig.vapidKey,
+    );
+  }
+
   @override
   Future<int?> initialNotification() async {
+    if (_browser case final browser?) return browser.takeInitialNotification();
     final message = await FirebaseMessaging.instance.getInitialMessage();
     return message == null ? null : _id(message);
   }
@@ -59,7 +85,8 @@ class FirebasePushProvider implements PushProvider {
   @override
   Stream<String> get tokenChanges => FirebaseMessaging.instance.onTokenRefresh;
   @override
-  Stream<int> get opened => _ids(FirebaseMessaging.onMessageOpenedApp);
+  Stream<int> get opened =>
+      _browser?.opened ?? _ids(FirebaseMessaging.onMessageOpenedApp);
   @override
   Stream<ForegroundPush> get foreground => FirebaseMessaging.onMessage
       .where((message) => (_id(message) ?? 0) > 0)
@@ -103,6 +130,10 @@ class PushCoordinator {
   final void Function(PushIssue issue)? onIssue;
   final FlutterSecureStorage _storage;
   final PushProvider _provider;
+
+  /// PWA chưa nhận được thông báo đẩy và lý do; `null` = không cần nhắc.
+  /// `granted` = đã cho phép nhưng chưa đăng ký được máy.
+  final ValueNotifier<PushAccess?> optIn = ValueNotifier(null);
   bool _ready = false;
   StreamSubscription<String>? _tokens;
   StreamSubscription<int>? _opens;
@@ -207,8 +238,17 @@ class PushCoordinator {
     await _tokens?.cancel();
     _owner = owner;
     _ownerGeneration = session.generation;
+    final onTap = _provider.asksOnTap;
     try {
-      final permission = await _provider.requestPermission();
+      if (onTap) {
+        unawaited(_openPending());
+        final access = _provider.access();
+        if (access != PushAccess.granted) {
+          optIn.value = access;
+          return;
+        }
+      }
+      final permission = onTap || await _provider.requestPermission();
       final token = await _provider.token();
       if (!permission) {
         // Thiết bị có thể đã đăng ký từ lần trước: giữ token để logout còn gỡ.
@@ -216,16 +256,35 @@ class PushCoordinator {
         _report(PushIssue.permissionDenied);
       } else if (token == null || token.isEmpty) {
         _report(PushIssue.tokenUnavailable);
+        if (onTap && _owner == owner) optIn.value = PushAccess.granted;
       } else {
         _tokens = _provider.tokenChanges.listen(
           (value) =>
               unawaited(_enqueueRegister(owner, value).catchError((_) {})),
         );
         await _enqueueRegister(owner, token);
+        if (_owner == owner) optIn.value = null;
       }
+    } catch (_) {
+      if (onTap && _owner == owner) optIn.value = PushAccess.granted;
+      rethrow;
     } finally {
       await _openPending();
     }
+  }
+
+  /// Người dùng bấm Bật. Xin quyền trước mọi việc khác để còn trong thao tác bấm.
+  Future<bool> enable() async {
+    if (!await _provider.requestPermission()) {
+      optIn.value = _provider.access();
+      return false;
+    }
+    try {
+      await startSession();
+    } catch (_) {
+      return false;
+    }
+    return optIn.value == null;
   }
 
   Future<void> _enqueueRegister(int owner, String token) {
@@ -272,6 +331,7 @@ class PushCoordinator {
     _owner = null;
     _ownerGeneration = null;
     _registeredToken = null;
+    optIn.value = null;
     return removed;
   }
 
