@@ -603,6 +603,45 @@ void main() {
     );
   });
 
+  testWidgets('live_dailyHealthNotification_opensRecordedDay (HLT-14)', (
+    tester,
+  ) async {
+    final session = FakeLiveSession(['PARENT'], childIds: [5]);
+    final api = parentApi(session);
+    const health =
+        'GET /children/5/daily-health/parent?from=2026-11-24&to=2026-11-24';
+    api.routes['POST /me/notifications/8/read'] = (_) => null;
+    api.routes['GET /me/notifications/8'] = (_) => {
+      'id': 8,
+      'type': 'DAILY_HEALTH_NOTED',
+      'typeLabel': 'Sức khỏe trong ngày',
+      'title': 'Thông tin sức khỏe trong ngày',
+      'body': 'Bé có ghi nhận sức khỏe trong ngày 24/11/2026.',
+      'childId': 5,
+      'createdAt': '2026-11-25T02:00:00Z',
+      'readAt': '2026-11-25T02:00:00Z',
+    };
+    api.routes[health] = (_) => [
+      {
+        'recordedAt': '2026-11-24T01:30:00Z',
+        'temperature': 38,
+        'symptoms': ['FEVER'],
+        'note': 'Ghi chú kiểm thử',
+      },
+    ];
+    await pumpLiveApp(
+      tester,
+      session,
+      api: api,
+      location: '${RoutePaths.parentNotifications}/8',
+    );
+    await tester.tap(find.text('Xem sức khỏe'));
+    await tester.pumpAndSettle();
+    expect(api.calls, contains(health));
+    expect(find.text('Ngày 24/11/2026'), findsOneWidget);
+    expect(find.text('Ghi chú: Ghi chú kiểm thử'), findsOneWidget);
+  });
+
   testWidgets('live_signOut_resetsSelectedChild', (tester) async {
     final session = FakeLiveSession(['PARENT'], childIds: [1]);
     await pumpLiveApp(tester, session);

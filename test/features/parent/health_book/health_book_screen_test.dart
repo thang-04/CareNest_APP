@@ -65,6 +65,34 @@ void main() {
     expect(note('Bé vừa khỏi ốm'), findsNothing);
   });
 
+  testWidgets('Mở từ thông báo: ngày ghi nhận, kể cả khi ngày máy chậm hơn', (
+    tester,
+  ) async {
+    for (final today in [DateTime(2026, 12, 5), DateTime(2026, 11, 20)]) {
+      final source = _DailySource();
+      usePhoneSize(tester);
+      await tester.pumpWidget(
+        MaterialApp(
+          key: ValueKey(today),
+          theme: buildLightTheme(),
+          home: HealthBookScreen(
+            child: FakeParentHomeSource.childById('child-1'),
+            source: source,
+            today: today,
+            initialDay: DateTime(2026, 11, 28),
+            onOpenExam: (_) {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(source.dates, [DateTime(2026, 11, 28)]);
+      expect(find.text('Ngày 28/11/2026'), findsOneWidget);
+      await tester.tap(find.text('Ngày 28/11/2026'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('Năm học nằm cạnh tên, đổi năm giữ tab Hằng ngày', (
     tester,
   ) async {

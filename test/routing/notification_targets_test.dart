@@ -15,7 +15,6 @@ void main() {
       'REWARD_LIST_UPDATED': RoutePaths.parentRewards,
       'LEAVE_REQUEST_CHANGED': RoutePaths.parentLeaveNotices,
       'CHILD_PICKED_UP': RoutePaths.parentAttendance,
-      'DAILY_HEALTH_NOTED': RoutePaths.parentAttendance,
     };
     for (final MapEntry(key: type, value: path) in cases.entries) {
       final target = parentNotificationTarget(type, '5');
@@ -28,6 +27,32 @@ void main() {
       }, reason: type);
       expect(target.label, isNotEmpty, reason: type);
     }
+  });
+
+  test('HLT-14: sức khỏe trong ngày mở tab Hằng ngày đúng ngày ghi nhận', () {
+    // Ngày mở lại để nhập bù: thông báo gửi sau ngày ghi nhận ⇒ lấy ngày trong nội dung
+    final target = parentNotificationTarget(
+      'DAILY_HEALTH_NOTED',
+      '5',
+      body: 'Bé A có ghi nhận sức khỏe trong ngày 28/12/2026. Mở Sổ sức khỏe.',
+      sentAt: DateTime(2026, 12, 30, 7),
+    );
+    expect(target?.label, 'Xem sức khỏe');
+    final uri = Uri.parse(target!.path);
+    expect(uri.path, RoutePaths.parentHealthBook);
+    expect(uri.queryParameters, {
+      'child': '5',
+      'tab': 'daily',
+      'date': '2026-12-28',
+    });
+    // Trường sửa câu chữ, bỏ ngày ⇒ dùng ngày gửi
+    final fallback = parentNotificationTarget(
+      'DAILY_HEALTH_NOTED',
+      '5',
+      body: 'Mở Sổ sức khỏe để xem chi tiết.',
+      sentAt: DateTime(2026, 12, 30, 7),
+    );
+    expect(Uri.parse(fallback!.path).queryParameters['date'], '2026-12-30');
   });
 
   test('ATT-06: trường đổi giờ mở tab Giờ của trường, không cần bé', () {

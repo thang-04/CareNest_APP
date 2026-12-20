@@ -48,7 +48,8 @@ Plan đi kèm: `2026-11-25-kitchen-api-integration.md`. Chỉ phần BE đã có
   - `CHILD_EVALUATION_CONFIRMED`, `THEME_EVALUATION_CONFIRMED`, `WEEKLY_COMMENT_SENT` ⇒ Đánh giá.
   - `REWARD_LIST_UPDATED` ⇒ Khen thưởng.
   - `LEAVE_REQUEST_CHANGED` ⇒ Đơn xin nghỉ.
-  - `CHILD_PICKED_UP`, `DAILY_HEALTH_NOTED` ⇒ Điểm danh & bữa ăn.
+  - `CHILD_PICKED_UP` ⇒ Điểm danh & bữa ăn.
+  - `DAILY_HEALTH_NOTED` (đổi 20/12/2026) ⇒ Sức khỏe, tab Hằng ngày, đúng ngày ghi nhận.
   - `SCHOOL_ANNOUNCEMENT` ⇒ giữ như hiện tại (nội dung thông báo trường).
   - Loại khác hoặc thiếu `childId` ⇒ không có nút. Vai GV / bếp: không có nút ở plan này.
 
