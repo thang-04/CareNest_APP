@@ -4,8 +4,10 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import android.app.Activity
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -30,8 +32,46 @@ class MainActivity : FlutterActivity() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
+    // Chạm vào: google.message_id để firebase_messaging nhận như banner FCM do hệ thống vẽ
+    private fun showBanner(id: Int, messageId: String?, title: String?, body: String?) {
+        val open = Intent(this, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra("google.message_id", messageId)
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, getString(R.string.notification_channel_id))
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+                .setPriority(Notification.PRIORITY_HIGH)
+                .setDefaults(Notification.DEFAULT_ALL)
+        }
+        val notification = builder
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(getColor(R.color.notification))
+            .setContentTitle(title ?: getString(R.string.notification_channel_name))
+            .setContentText(body)
+            .setStyle(Notification.BigTextStyle().bigText(body))
+            .setAutoCancel(true)
+            .setContentIntent(
+                PendingIntent.getActivity(
+                    this, id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ),
+            )
+            .build()
+        getSystemService(NotificationManager::class.java).notify("push", id, notification)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "carenest/push").setMethodCallHandler { call, result ->
+            if (call.method != "showBanner") { result.notImplemented(); return@setMethodCallHandler }
+            val id = call.argument<Number>("id")?.toInt()
+            if (id == null) { result.error("INVALID", "Thiếu id thông báo", null); return@setMethodCallHandler }
+            try {
+                showBanner(id, call.argument("messageId"), call.argument("title"), call.argument("body"))
+                result.success(null)
+            } catch (e: Exception) { result.error("SHOW_FAILED", "Không hiện được thông báo", null) }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "carenest/files").setMethodCallHandler { call, result ->
             if (call.method != "save") { result.notImplemented(); return@setMethodCallHandler }
             if (pendingResult != null) { result.error("BUSY", "Đang lưu một tệp khác", null); return@setMethodCallHandler }

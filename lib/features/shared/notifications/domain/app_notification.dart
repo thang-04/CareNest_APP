@@ -26,6 +26,8 @@ class NotificationAttachment {
   final String id;
   final String fileName;
   final String? contentType;
+
+  bool get isImage => contentType?.startsWith('image/') ?? false;
 }
 
 @immutable
@@ -110,6 +112,9 @@ abstract interface class NotificationSource {
 
   Future<void> markRead(String id);
   Future<int> markAllRead();
+
+  /// Nội dung tệp qua API có xác thực; chỉ giữ trong bộ nhớ.
+  Future<Uint8List> loadAttachment(NotificationAttachment file);
 
   /// Tải tệp qua API có xác thực rồi lưu về máy.
   Future<void> saveAttachment(NotificationAttachment file);

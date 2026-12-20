@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:carenest_app/features/shared/account/domain/account_profile.dart';
 import 'package:carenest_app/features/shared/notifications/domain/app_notification.dart';
 
@@ -172,6 +174,10 @@ class FakeNotificationSource implements NotificationSource {
   // Bản dữ liệu giả không có BE: đánh dấu đã đọc chỉ đổi trên màn
   @override
   Future<int> markAllRead() async => 0;
+
+  @override
+  Future<Uint8List> loadAttachment(NotificationAttachment file) async =>
+      Uint8List(0);
 
   @override
   Future<void> saveAttachment(NotificationAttachment file) async {}

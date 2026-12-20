@@ -96,10 +96,12 @@ class LiveNotificationSource extends ChangeNotifier
   }
 
   @override
+  Future<Uint8List> loadAttachment(NotificationAttachment file) =>
+      api.binary('/announcement-attachments/${file.id}/content');
+
+  @override
   Future<void> saveAttachment(NotificationAttachment file) async {
-    final data = await api.binary(
-      '/announcement-attachments/${file.id}/content',
-    );
+    final data = await loadAttachment(file);
     await const MethodChannel('carenest/files').invokeMethod<void>('save', {
       'name': file.fileName,
       'type': file.contentType,

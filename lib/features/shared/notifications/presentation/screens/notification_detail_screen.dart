@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import 'package:carenest_app/core/constants/app_icons.dart';
@@ -16,6 +18,8 @@ import 'package:carenest_app/features/shared/account/domain/account_profile.dart
 import 'package:carenest_app/features/shared/notifications/data/fake_notification_source.dart';
 import 'package:carenest_app/features/shared/notifications/domain/app_notification.dart';
 import 'package:carenest_app/features/shared/notifications/presentation/notification_icons.dart';
+import 'package:carenest_app/features/shared/notifications/presentation/screens/notification_image_viewer_screen.dart';
+import 'package:carenest_app/features/shared/notifications/presentation/widgets/notification_image.dart';
 
 /// Chi tiết thông báo — mockup P07. Route chỉ mang ID; nội dung tải lại theo ID.
 class NotificationDetailScreen extends StatefulWidget {
@@ -106,8 +110,22 @@ class _DetailBodyState extends State<_DetailBody> {
   late Future<void>? _markRead = widget.item.unread
       ? widget.source.markRead(widget.item.id)
       : null;
+  // Giữ ở đây để cuộn ra khỏi màn rồi quay lại không tải lần nữa
+  final _images = <String, Future<Uint8List>>{};
   String? _saving;
   String? _saveError;
+
+  void _openImage(NotificationAttachment file, Uint8List bytes) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          fullscreenDialog: true,
+          builder: (_) => NotificationImageViewerScreen(
+            file: file,
+            bytes: bytes,
+            source: widget.source,
+          ),
+        ),
+      );
 
   Future<void> _save(NotificationAttachment file) async {
     setState(() {
@@ -127,6 +145,7 @@ class _DetailBodyState extends State<_DetailBody> {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final item = widget.item;
+    final files = item.attachments.where((file) => !file.isImage).toList();
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.pagePadding),
       children: [
@@ -227,7 +246,18 @@ class _DetailBodyState extends State<_DetailBody> {
             ),
           ),
         ],
-        if (item.attachments.isNotEmpty) ...[
+        for (final file in item.attachments.where((file) => file.isImage)) ...[
+          const SizedBox(height: AppSpacing.space3),
+          NotificationImage(
+            fileName: file.fileName,
+            load: () => _images[file.id] ??= widget.source.loadAttachment(file),
+            onRetry: () => setState(() {
+              _images.remove(file.id);
+            }),
+            onOpen: (bytes) => _openImage(file, bytes),
+          ),
+        ],
+        if (files.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.space4),
           Semantics(
             header: true,
@@ -245,7 +275,7 @@ class _DetailBodyState extends State<_DetailBody> {
             flush: true,
             child: AppDividedColumn(
               children: [
-                for (final file in item.attachments)
+                for (final file in files)
                   AppListRow(
                     title: file.fileName,
                     leading: const Icon(AppIcons.attachment),
