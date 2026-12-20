@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:carenest_app/core/integration/mobile_api.dart';
 import 'package:carenest_app/core/integration/mobile_dev_clock.dart';
@@ -11,6 +12,9 @@ import 'package:carenest_app/features/parent/parent_home/domain/parent_today.dar
 import 'package:carenest_app/features/parent/parent_home/presentation/screens/parent_home_screen.dart';
 import 'package:carenest_app/features/parent/parent_home/presentation/selected_child.dart';
 import 'package:carenest_app/features/parent/parent_home/presentation/widgets/parent_home_cards.dart';
+import 'package:carenest_app/features/parent/school_year/data/fake_child_school_year_source.dart';
+import 'package:carenest_app/features/parent/school_year/domain/child_school_year.dart';
+import 'package:carenest_app/features/parent/school_year/presentation/parent_selected_year.dart';
 
 import '../../../helpers/pump_app.dart';
 
@@ -96,6 +100,17 @@ class _ForbiddenTodaySource extends _TodaySource {
   );
 }
 
+/// Năm học cố định; null ⇒ BE lỗi.
+class _Years implements ChildSchoolYearSource {
+  const _Years(this.years);
+
+  final List<ChildSchoolYear>? years;
+
+  @override
+  Future<List<ChildSchoolYear>> loadYears(String childId) async =>
+      years ?? (throw ApiFailure(500, 'Lỗi máy chủ'));
+}
+
 const _thirdChild = ChildSummary(
   id: 'child-3',
   fullName: 'Nguyễn Gia Khang',
@@ -113,6 +128,7 @@ Future<void> pumpParentHome(
   ParentHomeSource? source,
   bool live = false,
   VoidCallback? onSwitchToTeacher,
+  ChildSchoolYearSource yearSource = const FakeChildSchoolYearSource(),
 }) async {
   usePhoneSize(tester, textScale: textScale);
   await tester.pumpWidget(
@@ -122,6 +138,7 @@ Future<void> pumpParentHome(
         body: ParentHomeScreen(
           source:
               source ?? FakeParentHomeSource(mode: mode, delay: Duration.zero),
+          yearSource: yearSource,
           live: live,
           onSwitchToTeacher: onSwitchToTeacher,
         ),
@@ -132,7 +149,102 @@ Future<void> pumpParentHome(
 }
 
 void main() {
-  setUp(SelectedChild.reset);
+  setUp(() {
+    SelectedChild.reset();
+    ParentSelectedYear.reset();
+  });
+
+  testWidgets('parentHome_pastYear_switchesToReview', (tester) async {
+    final opened = <Uri>[];
+    usePhoneSize(tester);
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => Scaffold(
+            body: ParentHomeScreen(
+              source: FakeParentHomeSource(delay: Duration.zero),
+            ),
+          ),
+        ),
+        GoRoute(
+          path: '/parent/:page',
+          builder: (_, state) {
+            opened.add(state.uri);
+            return const SizedBox();
+          },
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MaterialApp.router(theme: buildLightTheme(), routerConfig: router),
+    );
+    await tester.pumpAndSettle();
+
+    // Năm đang chạy: giữ trang hôm nay
+    expect(find.text('Năm học 2026–2027'), findsOneWidget);
+    expect(find.text('Việc nhanh'), findsOneWidget);
+
+    await tester.tap(find.text('Năm học 2026–2027'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Năm học 2025–2026'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Chỉ xem'), findsOneWidget);
+    expect(find.text('Lớp Nhà trẻ 2'), findsOneWidget);
+    expect(find.text('Xem lại'), findsOneWidget);
+    // Không lẫn dữ liệu hôm nay, không xin nghỉ cho năm đã đóng (AUTH-03)
+    expect(find.text('Việc nhanh'), findsNothing);
+    expect(find.text('Điểm danh'), findsNothing);
+    expect(find.text('Xin nghỉ cho bé'), findsNothing);
+    expect(find.text('Thực đơn tuần'), findsNothing);
+    for (final label in [
+      'Điểm danh & bữa ăn',
+      'Đơn xin nghỉ',
+      'Sức khỏe',
+      'Đánh giá',
+      'Khen thưởng',
+    ]) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+
+    // 31/05/2026 là Chủ nhật ⇒ mở thứ Sáu 29/05
+    await tester.ensureVisible(find.text('Lịch hoạt động'));
+    await tester.tap(find.text('Lịch hoạt động'));
+    await tester.pumpAndSettle();
+    expect(opened.single.path, '/parent/activities');
+    expect(opened.single.queryParameters, {
+      'child': 'child-1',
+      'date': '2026-05-29',
+    });
+  });
+
+  testWidgets('parentHome_plannedYear_tellsWhenItStarts', (tester) async {
+    await pumpParentHome(
+      tester,
+      FakeMode.data,
+      yearSource: _Years([
+        ChildSchoolYear(
+          id: 'sy-2027',
+          label: '2027–2028',
+          startDate: DateTime(2027, 9, 1),
+          endDate: DateTime(2028, 5, 31),
+          status: ChildSchoolYearStatus.planned,
+          className: 'Mầm 1',
+        ),
+      ]),
+    );
+    expect(find.text('Năm học chưa bắt đầu'), findsOneWidget);
+    expect(find.textContaining('01/09/2027'), findsOneWidget);
+    expect(find.text('Việc nhanh'), findsNothing);
+  });
+
+  testWidgets('parentHome_yearsFail_keepsToday', (tester) async {
+    await pumpParentHome(tester, FakeMode.data, yearSource: const _Years(null));
+    expect(find.textContaining('Năm học'), findsNothing);
+    expect(find.text('Việc nhanh'), findsOneWidget);
+  });
 
   testWidgets('Hộp DEV áp dụng được và tắt được giờ giả lập', (tester) async {
     final clock = MobileDevClock(realNow: () => DateTime.utc(2026, 11, 30, 1));

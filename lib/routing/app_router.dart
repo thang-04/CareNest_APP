@@ -303,6 +303,7 @@ List<RouteBase> _staffAndParentRoutes(
     {
       RoutePaths.parentToday: (context, state) => ParentHomeScreen(
         source: parent.home,
+        yearSource: parent.schoolYears ?? const FakeChildSchoolYearSource(),
         devClock: parent.devClock,
         unreadNotifications: notifications is LiveNotificationSource
             ? notifications
@@ -503,6 +504,8 @@ List<GoRoute> _parentChildRoutes(ParentSources parent) {
       RoutePaths.parentActivities,
       (context, state, child) => ChildActivitiesScreen(
         childId: child.id,
+        // Xem lại năm học cũ mở sẵn ngày của năm đó; không có ⇒ hôm nay theo BE
+        initialDay: DateTime.tryParse(state.uri.queryParameters['date'] ?? ''),
         initialTab: state.uri.queryParameters['tab'] == 'school'
             ? ActivitiesTab.school
             : ActivitiesTab.classroom,

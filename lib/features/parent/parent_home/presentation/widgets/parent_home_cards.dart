@@ -12,6 +12,7 @@ import 'package:carenest_app/core/widgets/app_card.dart';
 import 'package:carenest_app/core/widgets/app_status_badge.dart';
 import 'package:carenest_app/features/parent/parent_home/domain/parent_today.dart';
 import 'package:carenest_app/features/parent/parent_home/presentation/parent_home_status.dart';
+import 'package:carenest_app/features/parent/school_year/domain/child_school_year.dart';
 
 /// Thẻ bé đang chọn (thẻ trên cùng của "ví"): tên, lớp, điểm danh và ba ô hôm nay.
 class ChildWalletCard extends StatelessWidget {
@@ -23,9 +24,13 @@ class ChildWalletCard extends StatelessWidget {
     required this.onOpenActivities,
     required this.onOpenProfile,
     this.activityNotLoaded = false,
+    this.reviewYear,
   });
 
   final ParentToday today;
+
+  /// Năm học không đang chạy ⇒ thẻ hiện lớp của năm đó, không có trạng thái và dải việc hôm nay.
+  final ChildSchoolYear? reviewYear;
 
   /// Phiên thật không tải tên hoạt động ở trang chủ ⇒ ô Hoạt động mời "Xem".
   final bool activityNotLoaded;
@@ -40,6 +45,8 @@ class ChildWalletCard extends StatelessWidget {
     final child = today.child;
     final status = today.attendance;
     final arrived = today.arrivedAt;
+    final reviewYear = this.reviewYear;
+    final muted = textTheme.bodyMedium?.copyWith(color: AppColors.textMuted);
     return AppFeaturedCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -53,13 +60,15 @@ class ChildWalletCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(child.shortName, style: textTheme.headlineSmall),
-                    Text(
-                      child.classAndAge,
-                      style: textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                    if (today.absentPart case final part?)
+                    if (reviewYear != null) ...[
+                      if (reviewYear.className.isNotEmpty)
+                        Text(classLabel(reviewYear.className), style: muted),
+                      Text('Năm học ${reviewYear.label}', style: muted),
+                    ] else
+                      Text(child.classAndAge, style: muted),
+                    if (reviewYear != null)
+                      const SizedBox.shrink()
+                    else if (today.absentPart case final part?)
                       Text(part.label, style: textTheme.bodyMedium)
                     else if (today.afternoonNoticeSent)
                       Text(
@@ -69,42 +78,46 @@ class ChildWalletCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: AppSpacing.space2),
-              // Nhãn dài ("Không phải ngày học") xuống dòng trong badge, không tràn hàng
-              Flexible(
-                child: AppStatusBadge(
-                  label: status.label,
-                  tone: status.tone,
-                  icon: status.icon,
+              if (reviewYear == null) ...[
+                const SizedBox(width: AppSpacing.space2),
+                // Nhãn dài ("Không phải ngày học") xuống dòng trong badge, không tràn hàng
+                Flexible(
+                  child: AppStatusBadge(
+                    label: status.label,
+                    tone: status.tone,
+                    icon: status.icon,
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
-          const SizedBox(height: AppSpacing.space4),
-          _TodayStrip(
-            cells: [
-              _StripCell(
-                label: 'Điểm danh',
-                value: arrived == null
-                    ? status.label
-                    : DateLabels.time24(arrived),
-                onTap: onOpenAttendance,
-              ),
-              _StripCell(
-                label: 'Thực đơn',
-                value: today.menuPublished ? 'Đã công bố' : 'Chưa công bố',
-                onTap: onOpenMenu,
-              ),
-              _StripCell(
-                label: 'Hoạt động',
-                // Phiên thật không tải tên hoạt động ở trang chủ ⇒ mời mở màn hoạt động
-                value:
-                    today.activityTitle ??
-                    (activityNotLoaded ? 'Xem' : 'Chưa có'),
-                onTap: onOpenActivities,
-              ),
-            ],
-          ),
+          if (reviewYear == null) ...[
+            const SizedBox(height: AppSpacing.space4),
+            _TodayStrip(
+              cells: [
+                _StripCell(
+                  label: 'Điểm danh',
+                  value: arrived == null
+                      ? status.label
+                      : DateLabels.time24(arrived),
+                  onTap: onOpenAttendance,
+                ),
+                _StripCell(
+                  label: 'Thực đơn',
+                  value: today.menuPublished ? 'Đã công bố' : 'Chưa công bố',
+                  onTap: onOpenMenu,
+                ),
+                _StripCell(
+                  label: 'Hoạt động',
+                  // Phiên thật không tải tên hoạt động ở trang chủ ⇒ mời mở màn hoạt động
+                  value:
+                      today.activityTitle ??
+                      (activityNotLoaded ? 'Xem' : 'Chưa có'),
+                  onTap: onOpenActivities,
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: AppSpacing.space2),
           Align(
             alignment: Alignment.centerLeft,
