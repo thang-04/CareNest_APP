@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:carenest_app/features/parent/school_year/domain/child_school_year.dart';
 import 'package:carenest_app/features/parent/school_year/presentation/parent_selected_year.dart';
+import 'package:carenest_app/core/constants/app_icons.dart';
 import 'package:carenest_app/core/constants/colors.dart';
 import 'package:carenest_app/core/constants/sizes.dart';
 import 'package:carenest_app/core/integration/load_failure.dart';
@@ -61,121 +62,168 @@ class ChildAttendanceScreen extends StatefulWidget {
 }
 
 class _ChildAttendanceScreenState extends State<ChildAttendanceScreen> {
-  late Future<AttendanceMonth> _month = widget.source.loadAttendance(
+  late final DateTime _today = DateUtils.dateOnly(widget.initialDay);
+  late DateTime _shown = _monthOf(
+    widget.year?.monthRange(_today)?.to ?? _today,
+  );
+  late Future<AttendanceMonth> _month = _load();
+  late DateTime? _selected = _defaultDay();
+
+  static DateTime _monthOf(DateTime day) => DateTime(day.year, day.month);
+
+  // Lỗi hiện qua FutureBuilder; ignore() để lỗi tới trước lần dựng kế tiếp không thành lỗi không ai bắt
+  Future<AttendanceMonth> _load() => widget.source.loadAttendance(
     widget.childId,
     year: widget.year,
-  );
-  late DateTime _selected = widget.initialDay;
+    month: _shown,
+  )..ignore();
+
+  /// Tháng hiện tại chọn sẵn hôm nay; tháng khác để phụ huynh tự chọn ngày.
+  DateTime? _defaultDay() =>
+      DateUtils.isSameMonth(_shown, _today) ? _today : null;
+
+  /// Tháng liền trước / sau còn trong năm học đang chọn và không quá hôm nay (ATT-15); null ⇒ khóa nút.
+  VoidCallback? _shift(int delta) {
+    final target = DateUtils.addMonthsToMonthDate(_shown, delta);
+    if (widget.year?.monthRange(_today, month: target) == null) return null;
+    return () => setState(() {
+      _shown = target;
+      _selected = _defaultDay();
+      _month = _load();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Điểm danh & bữa ăn')),
-      body: FutureBuilder<AttendanceMonth>(
-        future: _month,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return Center(
-              child: AppErrorState(
-                title: 'Chưa tải được điểm danh',
-                message: loadFailureMessage(snapshot.error),
-                onRetry: () => setState(
-                  () => _month = widget.source.loadAttendance(
-                    widget.childId,
-                    year: widget.year,
+      // Ô năm và nút tháng luôn hiện, kể cả khi tháng đang tải hoặc lỗi
+      body: ListView(
+        padding: const EdgeInsets.all(AppSpacing.pagePadding),
+        children: [
+          const ParentYearChip(),
+          const SizedBox(height: AppSpacing.space3),
+          AppCard(
+            dense: true,
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: 'Tháng trước',
+                  icon: const Icon(AppIcons.back),
+                  onPressed: _shift(-1),
+                ),
+                Expanded(
+                  child: Text(
+                    DateLabels.month(_shown),
+                    textAlign: TextAlign.center,
+                    style: textTheme.titleSmall,
                   ),
                 ),
-              ),
-            );
-          }
-          final month = snapshot.data;
-          if (month == null) {
-            return const Padding(
-              padding: EdgeInsets.all(AppSpacing.pagePadding),
-              child: AppSkeletonList(rows: 3),
-            );
-          }
-          final selectedDay = month.days
-              .where((day) => DateUtils.isSameDay(day.date, _selected))
-              .firstOrNull;
-          return ListView(
-            padding: const EdgeInsets.all(AppSpacing.pagePadding),
-            children: [
-              const ParentYearChip(),
-              const SizedBox(height: AppSpacing.space3),
-              AppCard(
-                dense: true,
-                child: Text(
-                  DateLabels.month(month.month),
-                  textAlign: TextAlign.center,
-                  style: textTheme.titleSmall,
+                IconButton(
+                  tooltip: 'Tháng sau',
+                  icon: const Icon(AppIcons.chevronRight),
+                  onPressed: _shift(1),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.space3),
-              AppStatRow(
-                tiles: [
-                  AppStatTile(
-                    value: _count(month.presentCount),
-                    label: 'Có mặt',
-                    tone: AppStatusTone.green,
-                  ),
-                  AppStatTile(
-                    value: _count(month.excusedCount),
-                    label: 'Có phép',
-                    tone: AppStatusTone.blue,
-                  ),
-                  AppStatTile(
-                    value: _count(month.absentCount),
-                    label: 'Vắng',
-                    tone: AppStatusTone.red,
-                  ),
-                  if (month.cancelledMealCount case final cancelled?)
-                    AppStatTile(
-                      value: '$cancelled',
-                      label: 'Suất huỷ',
-                      tone: AppStatusTone.gray,
-                    ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.space3),
-              AppCard(
-                dense: true,
-                child: Column(
-                  children: [
-                    AppMonthCalendar(
-                      month: month.month,
-                      selected: _selected,
-                      markers: {
-                        for (final day in month.days)
-                          day.date.day: AppDayMarker(
-                            tone: day.status.tone,
-                            label: day.status.label,
-                          ),
-                      },
-                      onSelected: (date) => setState(() => _selected = date),
-                    ),
-                    const SizedBox(height: AppSpacing.space3),
-                    const _Legend(),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.space3),
-              AppCard(
-                dense: true,
-                child: selectedDay == null
-                    ? Text(
-                        '${DateLabels.weekdayDate(_selected)}: chưa có dữ liệu điểm danh.',
-                        style: textTheme.bodyMedium?.copyWith(
-                          color: AppColors.textMuted,
-                        ),
-                      )
-                    : _DayDetail(day: selectedDay),
-              ),
-            ],
-          );
-        },
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.space3),
+          FutureBuilder<AttendanceMonth>(
+            key: ValueKey(_shown),
+            future: _month,
+            builder: _monthBody,
+          ),
+        ],
       ),
+    );
+  }
+
+  Widget _monthBody(
+    BuildContext context,
+    AsyncSnapshot<AttendanceMonth> snapshot,
+  ) {
+    if (snapshot.connectionState != ConnectionState.done) {
+      return const AppSkeletonList(rows: 3);
+    }
+    final month = snapshot.data;
+    if (month == null) {
+      return AppErrorState(
+        title: 'Chưa tải được điểm danh',
+        message: loadFailureMessage(snapshot.error),
+        onRetry: () => setState(() => _month = _load()),
+      );
+    }
+    final textTheme = Theme.of(context).textTheme;
+    final selected = _selected;
+    final selectedDay = month.days
+        .where((day) => DateUtils.isSameDay(day.date, selected))
+        .firstOrNull;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppStatRow(
+          tiles: [
+            AppStatTile(
+              value: _count(month.presentCount),
+              label: 'Có mặt',
+              tone: AppStatusTone.green,
+            ),
+            AppStatTile(
+              value: _count(month.excusedCount),
+              label: 'Có phép',
+              tone: AppStatusTone.blue,
+            ),
+            AppStatTile(
+              value: _count(month.absentCount),
+              label: 'Vắng',
+              tone: AppStatusTone.red,
+            ),
+            if (month.cancelledMealCount case final cancelled?)
+              AppStatTile(
+                value: '$cancelled',
+                label: 'Suất huỷ',
+                tone: AppStatusTone.gray,
+              ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.space3),
+        AppCard(
+          dense: true,
+          child: Column(
+            children: [
+              AppMonthCalendar(
+                month: month.month,
+                selected: _selected,
+                markers: {
+                  for (final day in month.days)
+                    day.date.day: AppDayMarker(
+                      tone: day.status.tone,
+                      label: day.status.label,
+                    ),
+                },
+                onSelected: (date) => setState(() => _selected = date),
+              ),
+              const SizedBox(height: AppSpacing.space3),
+              const _Legend(),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.space3),
+        AppCard(
+          dense: true,
+          child: selectedDay == null
+              ? Text(
+                  selected == null
+                      ? 'Chọn một ngày để xem chi tiết.'
+                      : '${DateLabels.weekdayDate(selected)}: chưa có dữ liệu điểm danh.',
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: AppColors.textMuted,
+                  ),
+                )
+              : _DayDetail(day: selectedDay),
+        ),
+      ],
     );
   }
 }
