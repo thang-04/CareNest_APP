@@ -17,6 +17,7 @@ class HealthDailyTab extends StatefulWidget {
     required this.source,
     required this.firstDay,
     required this.lastDay,
+    this.initialDay,
   });
 
   final String childId;
@@ -24,12 +25,20 @@ class HealthDailyTab extends StatefulWidget {
   final DateTime firstDay;
   final DateTime lastDay;
 
+  /// Ngày mở sẵn; null hoặc ngoài khoảng xem ⇒ [lastDay].
+  final DateTime? initialDay;
+
   @override
   State<HealthDailyTab> createState() => _HealthDailyTabState();
 }
 
 class _HealthDailyTabState extends State<HealthDailyTab> {
-  late DateTime _date = widget.lastDay;
+  late DateTime _date = switch (widget.initialDay) {
+    final day?
+        when !day.isBefore(widget.firstDay) && !day.isAfter(widget.lastDay) =>
+      day,
+    _ => widget.lastDay,
+  };
   late Future<List<HealthDailyRecord>> _records = _load();
 
   Future<List<HealthDailyRecord>> _load() =>

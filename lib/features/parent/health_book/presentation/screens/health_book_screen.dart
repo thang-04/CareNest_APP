@@ -33,6 +33,7 @@ class HealthBookScreen extends StatefulWidget {
     required this.child,
     this.year,
     this.today,
+    this.initialDay,
     required this.onOpenExam,
     this.initialTab = HealthBookTab.daily,
     this.source = const FakeHealthBookSource(),
@@ -48,6 +49,9 @@ class HealthBookScreen extends StatefulWidget {
   /// Năm học đang chọn (ô Năm học); null ⇒ khoảng gần đây như trước (Xem thử).
   final ChildSchoolYear? year;
   final DateTime? today;
+
+  /// Ngày mở sẵn ở tab Hằng ngày (từ thông báo); null ⇒ hôm nay.
+  final DateTime? initialDay;
 
   @override
   State<HealthBookScreen> createState() => _HealthBookScreenState();
@@ -152,7 +156,13 @@ class _HealthBookScreenState extends State<HealthBookScreen> {
   }
 
   Widget _dailyTab() {
-    final today = DateUtils.dateOnly(widget.today ?? DateTime.now());
+    var today = DateUtils.dateOnly(widget.today ?? DateTime.now());
+    final initialDay = switch (widget.initialDay) {
+      final day? => DateUtils.dateOnly(day),
+      null => null,
+    };
+    // Ngày máy có thể chậm hơn giờ trường ⇒ ngày BE đã ghi nhận vẫn xem được
+    if (initialDay != null && initialDay.isAfter(today)) today = initialDay;
     final year = widget.year;
     final firstDay = year?.startDate ?? DateTime(today.year, 1, 1);
     final lastDay = year != null && year.endDate.isBefore(today)
@@ -164,6 +174,7 @@ class _HealthBookScreenState extends State<HealthBookScreen> {
       source: widget.source,
       firstDay: firstDay,
       lastDay: lastDay,
+      initialDay: initialDay,
     );
   }
 }

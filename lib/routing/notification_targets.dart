@@ -1,3 +1,4 @@
+import 'package:carenest_app/core/integration/api_dates.dart';
 import 'package:carenest_app/routing/route_paths.dart';
 
 /// Nút mở màn trong chi tiết thông báo của phụ huynh (PAR-07, plan 2026-11-25 AC-4): loại BE
@@ -6,6 +7,8 @@ import 'package:carenest_app/routing/route_paths.dart';
   String? type,
   String? childId, {
   String? link,
+  String? body,
+  DateTime? sentAt,
 }) {
   // Thực đơn là của trường, không gắn bé: mở tab Thực đơn đúng ngày BE gửi kèm
   if (type == 'MENU_CHANGED' || type == 'MENU_PUBLISHED') {
@@ -22,6 +25,20 @@ import 'package:carenest_app/routing/route_paths.dart';
     );
   }
   if (childId == null || childId.isEmpty) return null;
+  // HLT-14: BE không gửi ngày riêng ⇒ đọc ngày trong nội dung; trường bỏ ngày khỏi câu chữ ⇒ ngày gửi
+  if (type == 'DAILY_HEALTH_NOTED') {
+    return (
+      label: 'Xem sức khỏe',
+      path: Uri(
+        path: RoutePaths.parentHealthBook,
+        queryParameters: {
+          'child': childId,
+          'tab': 'daily',
+          'date': ?_bodyDate(body) ?? (sentAt == null ? null : apiDate(sentAt)),
+        },
+      ).toString(),
+    );
+  }
   final (label, path) = switch (type) {
     'HEALTH_RESULT_PUBLISHED' ||
     'HEALTH_RESULT_UPDATED' ||
@@ -37,10 +54,7 @@ import 'package:carenest_app/routing/route_paths.dart';
       'Xem đơn xin nghỉ',
       RoutePaths.parentLeaveNotices,
     ),
-    'CHILD_PICKED_UP' || 'DAILY_HEALTH_NOTED' => (
-      'Xem điểm danh của bé',
-      RoutePaths.parentAttendance,
-    ),
+    'CHILD_PICKED_UP' => ('Xem điểm danh của bé', RoutePaths.parentAttendance),
     _ => (null, null),
   };
   if (label == null || path == null) return null;
@@ -80,6 +94,12 @@ String? notificationDate(String? link) {
   return date != null && RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(date)
       ? date
       : null;
+}
+
+/// Ngày `dd/MM/yyyy` đầu tiên trong nội dung, trả về dạng `YYYY-MM-DD`.
+String? _bodyDate(String? body) {
+  final match = RegExp(r'\b(\d{2})/(\d{2})/(\d{4})\b').firstMatch(body ?? '');
+  return match == null ? null : '${match[3]}-${match[2]}-${match[1]}';
 }
 
 String _withDate(String path, String? link, {String? childId}) {

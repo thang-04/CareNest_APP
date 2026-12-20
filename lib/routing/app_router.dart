@@ -538,6 +538,10 @@ List<GoRoute> _parentChildRoutes(ParentSources parent) {
           initialTab: state.uri.queryParameters['tab'] == 'rounds'
               ? HealthBookTab.rounds
               : HealthBookTab.daily,
+          // Ngày ghi nhận của thông báo sức khỏe (HLT-14)
+          initialDay: DateTime.tryParse(
+            state.uri.queryParameters['date'] ?? '',
+          ),
           source: parent.healthBook ?? const FakeHealthBookSource(),
           onOpenExam: (examId) => context.push<void>(
             RoutePaths.parentHealthExam(examId, childId: child.id),
@@ -1239,6 +1243,8 @@ StatefulShellRoute _roleShell(
                                   item.type,
                                   item.childId,
                                   link: item.link,
+                                  body: item.body,
+                                  sentAt: item.sentAt,
                                 ),
                                 AppRole.kitchen => kitchenNotificationTarget(
                                   item.type,
