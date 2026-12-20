@@ -130,4 +130,21 @@ void main() {
     expect(month.month, DateTime(2026, 5));
     expect(month.presentCount, 3);
   });
+
+  test('attendance_earlierMonth_loadsWholeMonth', () async {
+    final api = ScriptedApi(session, {
+      'GET /children/5/attendance?from=2026-10-01&to=2026-10-31': (_) => {
+        'totals': {'present': 21},
+        'days': [],
+      },
+      'GET /children/5/daily-health/parent?from=2026-10-01&to=2026-10-31':
+          (_) => [],
+    });
+    final month = await LiveMyChildSource(
+      api,
+      clock: () => today,
+    ).loadAttendance('5', year: _active, month: DateTime(2026, 10));
+    expect(month.month, DateTime(2026, 10));
+    expect(month.presentCount, 21);
+  });
 }

@@ -73,7 +73,18 @@ class FakeMyChildSource implements MyChildSource {
   Future<AttendanceMonth> loadAttendance(
     String childId, {
     ChildSchoolYear? year,
+    DateTime? month,
   }) async {
+    // Dữ liệu mẫu chỉ có tháng 10/2026
+    if (month != null && (month.year, month.month) != (2026, 10)) {
+      return AttendanceMonth(
+        month: month,
+        presentCount: 0,
+        excusedCount: 0,
+        absentCount: 0,
+        days: const [],
+      );
+    }
     AttendanceDay present(int day, int arriveMinute) => AttendanceDay(
       date: DateTime(2026, 10, day),
       status: AttendanceDayStatus.present,

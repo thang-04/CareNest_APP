@@ -60,6 +60,36 @@ class _NotProvidedSource extends FakeMyChildSource {
   }
 }
 
+/// Mỗi tháng có số ngày có mặt = số tháng, để kiểm chuyển tháng; tháng trong [failing] báo lỗi.
+class _MonthlySource extends FakeMyChildSource {
+  _MonthlySource({this.failing = const {}});
+
+  final Set<int> failing;
+  final List<DateTime?> requested = [];
+
+  @override
+  Future<AttendanceMonth> loadAttendance(
+    String childId, {
+    ChildSchoolYear? year,
+    DateTime? month,
+  }) async {
+    requested.add(month);
+    if (failing.contains(month!.month)) throw Exception('offline');
+    return AttendanceMonth(
+      month: month,
+      presentCount: month.month.toDouble(),
+      excusedCount: 0,
+      absentCount: 0,
+      days: [
+        AttendanceDay(
+          date: DateTime(month.year, month.month, 7),
+          status: AttendanceDayStatus.present,
+        ),
+      ],
+    );
+  }
+}
+
 /// Dữ liệu như phiên thật (BE 25/11): số nửa ngày, chưa có tổng suất huỷ, tên năm học, SĐT.
 class _LiveShapeSource extends FakeMyChildSource {
   const _LiveShapeSource();
@@ -68,6 +98,7 @@ class _LiveShapeSource extends FakeMyChildSource {
   Future<AttendanceMonth> loadAttendance(
     String childId, {
     ChildSchoolYear? year,
+    DateTime? month,
   }) async => AttendanceMonth(
     month: DateTime(2026, 10),
     presentCount: 8.5,
@@ -344,6 +375,86 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  group('attendance_months', () {
+    final year = ChildSchoolYear(
+      id: '1',
+      label: '2026–2027',
+      startDate: DateTime(2026, 9, 1),
+      endDate: DateTime(2027, 5, 31),
+      status: ChildSchoolYearStatus.active,
+      className: 'Chồi 1',
+    );
+    Future<void> open(WidgetTester tester, _MonthlySource source) => pumpScreen(
+      tester,
+      ChildAttendanceScreen(
+        childId: 'child-1',
+        year: year,
+        initialDay: DateTime(2026, 11, 20),
+        source: source,
+      ),
+    );
+    bool enabled(WidgetTester tester, String tooltip) =>
+        tester
+            .widget<IconButton>(
+              find.byWidgetPredicate(
+                (w) => w is IconButton && w.tooltip == tooltip,
+              ),
+            )
+            .onPressed !=
+        null;
+    Future<void> tapMonth(WidgetTester tester, String tooltip) async {
+      await tester.tap(find.byTooltip(tooltip));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('backToYearStart_thenForwardToToday', (tester) async {
+      final source = _MonthlySource();
+      await open(tester, source);
+      expect(find.text('Tháng 11/2026'), findsOneWidget);
+      expect(enabled(tester, 'Tháng sau'), isFalse);
+
+      await tapMonth(tester, 'Tháng trước');
+      expect(find.text('Tháng 10/2026'), findsOneWidget);
+      expect(find.bySemanticsLabel('Có mặt: 10'), findsOneWidget);
+      // Ngày của tháng khác không còn được chọn
+      expect(
+        find.textContaining('20/11/2026', skipOffstage: false),
+        findsNothing,
+      );
+      expect(
+        find.text('Chọn một ngày để xem chi tiết.', skipOffstage: false),
+        findsOneWidget,
+      );
+
+      await tapMonth(tester, 'Tháng trước');
+      expect(find.text('Tháng 9/2026'), findsOneWidget);
+      expect(enabled(tester, 'Tháng trước'), isFalse);
+
+      await tapMonth(tester, 'Tháng sau');
+      await tapMonth(tester, 'Tháng sau');
+      expect(find.text('Tháng 11/2026'), findsOneWidget);
+      expect(
+        find.textContaining('20/11/2026', skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(source.requested, [
+        DateTime(2026, 11),
+        DateTime(2026, 10),
+        DateTime(2026, 9),
+        DateTime(2026, 10),
+        DateTime(2026, 11),
+      ]);
+    });
+
+    testWidgets('failedMonth_canStillLeave', (tester) async {
+      await open(tester, _MonthlySource(failing: {10}));
+      await tapMonth(tester, 'Tháng trước');
+      expect(find.text('Chưa tải được điểm danh'), findsOneWidget);
+      await tapMonth(tester, 'Tháng sau');
+      expect(find.bySemanticsLabel('Có mặt: 11'), findsOneWidget);
+    });
   });
 
   testWidgets('profile_live_hidesSchoolYearAndMissingPhone', (tester) async {

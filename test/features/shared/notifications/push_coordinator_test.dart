@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:carenest_app/core/integration/mobile_api.dart';
 import 'package:carenest_app/core/integration/mobile_session.dart';
 import 'package:carenest_app/features/shared/notifications/data/push_coordinator.dart';
+import 'package:carenest_app/features/shared/notifications/domain/push_access.dart';
 
 class FakeSession extends MobileSession {
   int? owner;
@@ -25,15 +26,33 @@ class FakeProvider implements PushProvider {
   bool allowed = true;
   bool failInitialize = false;
   String? currentToken = 'fake-token-a';
+  bool failToken = false;
+  int asked = 0;
+  @override
+  bool asksOnTap = false;
+  PushAccess browserAccess = PushAccess.askable;
+  @override
+  PushAccess access() => browserAccess;
   @override
   Future<void> initialize() async {
     if (failInitialize) throw StateError('missing firebase config');
   }
 
   @override
-  Future<bool> requestPermission() async => allowed;
+  Future<bool> requestPermission() async {
+    asked++;
+    if (asksOnTap) {
+      browserAccess = allowed ? PushAccess.granted : PushAccess.blocked;
+    }
+    return allowed;
+  }
+
   @override
-  Future<String?> token() async => currentToken;
+  Future<String?> token() async {
+    if (failToken) throw StateError('push service unavailable');
+    return currentToken;
+  }
+
   @override
   Future<int?> initialNotification() async => null;
   @override
@@ -319,4 +338,95 @@ void main() {
       await provider.close();
     },
   );
+
+  group('PWA', () {
+    late FakeSession session;
+    late FakeProvider provider;
+    late FakeApi api;
+    late List<PushIssue> issues;
+    late List<int> opened;
+    late PushCoordinator coordinator;
+
+    setUp(() async {
+      session = FakeSession()..owner = 1;
+      provider = FakeProvider()..asksOnTap = true;
+      api = FakeApi(session);
+      issues = [];
+      opened = [];
+      coordinator = PushCoordinator(
+        session,
+        api,
+        opened.add,
+        provider: provider,
+        onIssue: issues.add,
+      );
+      await coordinator.initialize();
+    });
+    tearDown(() async {
+      await coordinator.dispose();
+      await provider.close();
+    });
+
+    test('đăng nhập chỉ mời, bấm Bật mới xin quyền và đăng ký', () async {
+      provider.openController.add(5);
+      await coordinator.startSession();
+      await pumpEventQueue();
+      expect(provider.asked, 0);
+      expect(coordinator.optIn.value, PushAccess.askable);
+      expect(opened, [5]);
+      expect(api.calls, isEmpty);
+
+      expect(await coordinator.enable(), isTrue);
+      expect(provider.asked, 1);
+      expect(coordinator.optIn.value, isNull);
+      expect(api.calls, ['register:1:fake-token-a']);
+
+      expect(await coordinator.stopSession(), isTrue);
+      expect(api.calls.last, 'unregister:1:fake-token-a');
+    });
+
+    test('đã cho phép từ trước thì đăng ký luôn, không hỏi lại', () async {
+      provider.browserAccess = PushAccess.granted;
+      await coordinator.startSession();
+      expect(provider.asked, 0);
+      expect(coordinator.optIn.value, isNull);
+      expect(api.calls, ['register:1:fake-token-a']);
+    });
+
+    test('từ chối quyền: báo bị chặn, không đăng ký', () async {
+      provider.allowed = false;
+      await coordinator.startSession();
+      expect(await coordinator.enable(), isFalse);
+      expect(coordinator.optIn.value, PushAccess.blocked);
+      expect(api.calls, isEmpty);
+      expect(issues, isEmpty);
+    });
+
+    test('iPhone trong tab: hướng dẫn, không báo lỗi', () async {
+      provider.browserAccess = PushAccess.needsInstall;
+      await coordinator.startSession();
+      expect(coordinator.optIn.value, PushAccess.needsInstall);
+      expect(issues, isEmpty);
+    });
+
+    test('lấy token hoặc đăng ký lỗi thì bấm lại được', () async {
+      await coordinator.startSession();
+      provider.failToken = true;
+      expect(await coordinator.enable(), isFalse);
+      expect(coordinator.optIn.value, PushAccess.granted);
+      provider.failToken = false;
+      api.offline = true;
+      expect(await coordinator.enable(), isFalse);
+      expect(coordinator.optIn.value, PushAccess.granted);
+      api.offline = false;
+      expect(await coordinator.enable(), isTrue);
+      expect(coordinator.optIn.value, isNull);
+    });
+
+    test('đăng xuất thì bỏ lời mời', () async {
+      await coordinator.startSession();
+      await coordinator.stopSession();
+      expect(coordinator.optIn.value, isNull);
+    });
+  });
 }

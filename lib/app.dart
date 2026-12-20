@@ -11,6 +11,9 @@ import 'package:carenest_app/core/integration/mobile_dev_clock.dart';
 import 'package:carenest_app/core/integration/mobile_session.dart';
 import 'package:carenest_app/core/widgets/mobile_dev_clock_control.dart';
 import 'package:carenest_app/features/shared/notifications/data/push_coordinator.dart';
+import 'package:carenest_app/features/shared/notifications/domain/push_access.dart';
+import 'package:carenest_app/features/shared/notifications/presentation/push_opt_in.dart';
+import 'package:carenest_app/routing/route_paths.dart';
 
 class CareNestApp extends StatefulWidget {
   const CareNestApp({super.key});
@@ -37,6 +40,7 @@ class _CareNestAppState extends State<CareNestApp> {
   );
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
   final Set<PushIssue> _shownPushIssues = {};
+  bool _invitingPush = false;
   late final PushCoordinator _push = PushCoordinator(
     _session,
     _api,
@@ -104,6 +108,32 @@ class _CareNestAppState extends State<CareNestApp> {
     } catch (_) {
       /* Không chặn đọc thông báo trong App. */
     }
+    _invitePush();
+  }
+
+  void _invitePush() {
+    final access = _push.optIn.value;
+    if (_invitingPush ||
+        (access != PushAccess.askable && access != PushAccess.needsInstall)) {
+      return;
+    }
+    _invitingPush = true;
+    final delegate = _router.routerDelegate;
+    // Sheet gắn vào màn đang hiện: mở khi còn ở Đăng nhập thì sẽ mất theo màn đó
+    void show() {
+      if (delegate.currentConfiguration.uri.path == RoutePaths.login) return;
+      delegate.removeListener(show);
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        final context = delegate.navigatorKey.currentContext;
+        if (context != null && context.mounted) {
+          await showPushOptInSheet(context);
+        }
+        _invitingPush = false;
+      });
+    }
+
+    delegate.addListener(show);
+    show();
   }
 
   Future<void> _returnToLogin(String username) async {
@@ -203,7 +233,11 @@ class _CareNestAppState extends State<CareNestApp> {
       builder: (context, child) => AvatarPhotoScope(
         load: _session.signedIn ? _api.binary : null,
         generation: _session.generation,
-        child: child!,
+        child: PushOptInScope(
+          access: _push.optIn,
+          enable: _push.enable,
+          child: child!,
+        ),
       ),
     );
   }

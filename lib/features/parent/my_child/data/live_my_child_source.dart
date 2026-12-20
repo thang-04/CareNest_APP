@@ -98,15 +98,16 @@ class LiveMyChildSource implements MyChildSource {
   Future<AttendanceMonth> loadAttendance(
     String childId, {
     ChildSchoolYear? year,
+    DateTime? month,
   }) async {
     final now = _clock();
     final today = DateTime(now.year, now.month, now.day);
     if (year != null) {
-      // Năm đang chọn: tháng hôm nay (năm đang chạy) hoặc tháng cuối năm; năm chưa bắt đầu ⇒ trống
-      final range = year.monthRange(today);
+      // Năm đang chọn: tháng phụ huynh xem, mặc định tháng hôm nay hoặc tháng cuối năm; năm chưa bắt đầu ⇒ trống
+      final range = year.monthRange(today, month: month);
       if (range == null) {
         return AttendanceMonth(
-          month: DateTime(today.year, today.month),
+          month: month ?? DateTime(today.year, today.month),
           presentCount: 0,
           excusedCount: 0,
           absentCount: 0,
@@ -120,15 +121,15 @@ class LiveMyChildSource implements MyChildSource {
       ]);
       return _month(DateTime(range.to.year, range.to.month), results);
     }
-    final month = DateTime(now.year, now.month);
+    final thisMonth = DateTime(now.year, now.month);
     final monday = mondayOf(today);
     // Tới hôm nay, không tới cuối tháng: BE từ chối khoảng vượt cuối năm học (4109).
     // Tháng khai giảng: ngày 1 có thể trước năm học ⇒ thu hẹp về tuần này, rồi hôm nay.
     final results = await loadFromNearestStart(
       [
-        month,
-        if (monday.isAfter(month)) monday,
-        if (today.isAfter(monday) && today.isAfter(month)) today,
+        thisMonth,
+        if (monday.isAfter(thisMonth)) monday,
+        if (today.isAfter(monday) && today.isAfter(thisMonth)) today,
       ],
       (from) {
         final query = 'from=${apiDate(from)}&to=${apiDate(today)}';
@@ -140,7 +141,7 @@ class LiveMyChildSource implements MyChildSource {
       // Ngoài năm học (hè): tháng không có ngày học
       outsideYear: () => const [<String, Object?>{}, <Object>[]],
     );
-    return _month(month, results);
+    return _month(thisMonth, results);
   }
 
   AttendanceMonth _month(DateTime month, List<Object?> results) {
