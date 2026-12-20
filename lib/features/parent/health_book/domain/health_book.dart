@@ -247,6 +247,7 @@ class HealthDailyRecord {
     this.temperature,
     this.symptoms = const [],
     this.actions = const [],
+    this.referral,
     this.note,
     this.recordedByName,
   });
@@ -255,6 +256,9 @@ class HealthDailyRecord {
   final double? temperature;
   final List<HealthSymptom> symptoms;
   final List<HealthAction> actions;
+
+  /// Nơi, giờ, người đi cùng khi chuyển cơ sở y tế; null ⇒ không chuyển.
+  final HealthReferral? referral;
   final String? note;
   final String? recordedByName;
 }

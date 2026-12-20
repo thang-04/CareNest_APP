@@ -971,6 +971,7 @@ Feature **không** gọi trực tiếp `ElevatedButton`, `AlertDialog`, `SnackBa
 | Dòng danh sách | `AppListRow`, `AppTaskCard` | Cao ≥64, cả dòng bấm được khi có đích; việc cần làm ngay viền `primary` |
 | Ngày | `AppDayStrip`, `AppMonthCalendar`, `AppTimeline` | Ô chọn nền `brand`; tuần bắt đầu Thứ Hai; chấm theo tông + semantics; mốc đang diễn ra nền `primarySoft` |
 | Banner | `AppBanner` | Nền nhạt theo phản hồi (A §3.3), không viền, bo 16, bóng `soft` |
+| Thanh báo có nút | `showAppActionNotice` | Câu ngắn + một nút, tự tắt sau 6 giây; cái mới thay cái cũ |
 | Sheet | `AppBottomSheet`, `AppSheetOption` | Bo trên 32, scrim `overlay`; Back đóng |
 | Gửi form | `AppSubmitOverlay` | Phủ trắng, ba chấm "Đang gửi…" → kết quả hoặc lỗi + "Thử lại"; giữ form |
 | Tải | `AppLoadingDots`, `AppSkeleton`, `AppSkeletonCard`, `AppSkeletonList` | Ba chấm `primary`/`brand`/`accent`; khung chờ đúng hình; không spinner |

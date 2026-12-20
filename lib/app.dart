@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:carenest_app/core/theme/app_theme.dart';
+import 'package:carenest_app/core/widgets/app_action_notice.dart';
 import 'package:carenest_app/core/widgets/app_avatar.dart';
 import 'package:carenest_app/routing/app_router.dart';
 import 'package:carenest_app/core/integration/mobile_api.dart';
@@ -46,11 +47,13 @@ class _CareNestAppState extends State<CareNestApp> {
     _api,
     (id) => _router.go('/live/notifications/$id'),
     onForeground: (id) {
-      _messengerKey.currentState?.showSnackBar(
-        SnackBar(
-          content: const Text('Bạn có thông báo mới.'),
-          action: SnackBarAction(label: 'Xem', onPressed: () => _push.open(id)),
-        ),
+      final messenger = _messengerKey.currentState;
+      if (messenger == null) return;
+      showAppActionNotice(
+        messenger,
+        message: 'Bạn có thông báo mới.',
+        actionLabel: 'Xem',
+        onAction: () => _push.open(id),
       );
     },
     onIssue: _showPushIssue,

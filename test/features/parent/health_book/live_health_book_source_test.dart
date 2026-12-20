@@ -22,7 +22,13 @@ void main() {
                 'recordedAt': '2026-11-28T02:15:00Z',
                 'temperature': 37.4,
                 'symptoms': ['COUGH'],
-                'actions': ['MONITOR', 'PARENT_INFORMED'],
+                'actions': ['MONITOR', 'PARENT_INFORMED', 'REFERRAL'],
+                'referral': {
+                  'place': 'Cơ sở y tế kiểm thử',
+                  'time': '10:15',
+                  'escort': 'Cô kiểm thử',
+                  'escortPhone': '0900000000',
+                },
                 'note': 'Đã thông báo cho gia đình.',
                 'recordedByName': 'Giáo viên kiểm thử',
               },
@@ -40,12 +46,18 @@ void main() {
       expect(newest.actions, [
         HealthAction.monitor,
         HealthAction.parentInformed,
+        HealthAction.referral,
       ]);
+      expect(newest.referral?.place, 'Cơ sở y tế kiểm thử');
+      expect(newest.referral?.time, '10:15');
+      expect(newest.referral?.escort, 'Cô kiểm thử');
+      expect(newest.referral?.escortPhone, '0900000000');
       expect(newest.note, 'Đã thông báo cho gia đình.');
       expect(newest.recordedByName, 'Giáo viên kiểm thử');
       expect(records.last.recordedAt, isNull);
       expect(records.last.temperature, isNull);
       expect(records.last.actions, isEmpty);
+      expect(records.last.referral, isNull);
     },
   );
 

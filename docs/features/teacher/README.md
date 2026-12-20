@@ -64,6 +64,7 @@ Giáo viên chỉ truy cập **lớp được phân công** (`BE:` AUTH-03, scop
 - App T07 / T07.1 (user 16/11/2026): danh sách đã/chưa đo; GV nhập chiều cao **40,0–150,0 cm** và cân nặng **3,0–60,0 kg** theo `HealthMeasurementRequest`; ghi chú tối đa 500 ký tự. Sửa số đo bắt buộc lý do tối đa 300 ký tự (HLT-13). Lưu là công bố ngay (HLT-11), không có công tắc công bố. "Kết quả" do BE trả; APP không tự phân loại/chẩn đoán.
 - Màn Sức khỏe là điểm vào chung: kiểm tra đầu ngày + lối `Cân nặng & chiều cao`; dữ liệu giả hiện sau interface nguồn dữ liệu cho tới phase nối API thật.
 - Known pitfall: mỗi lần ghi sức khỏe trong ngày bắt buộc có thân nhiệt 20,0–45,0 °C; domain vẫn cho đọc `null` để tương thích dữ liệu cũ nhưng form không được gửi rỗng (`APP-CTR-261129-daily-health-temperature-required`).
+- Known pitfall: "hôm nay" của màn sức khỏe lấy từ `day.today` của BE, không lấy ngày máy; lệch ngày làm mất form nhập (`APP-BUG-261220-daily-health-device-date`).
 
 ### Chụp và gửi ảnh bữa ăn — **đã bỏ (user 2026-11-17)**
 - User 17/11: chỉ **bếp** đăng ảnh bữa ăn, theo nhóm tuổi (NUT-16; `docs/features/kitchen/README.md`). Màn T15/T16 của GV (mockup `docs/design/figma/teacher-15-16-meal-photo-capture-send.png`) đã xoá cả code lẫn test; GV không chụp, không gửi ảnh bữa.

@@ -339,6 +339,7 @@ void main() {
         ScriptedApi(session, {'GET /classes/12/attendance': (_) => sheet()}),
       ).loadSheet('12');
       expect(result.canRecord, isTrue);
+      expect(result.today, result.date);
       expect(result.kids.length, 1);
       final kid = result.kids.single;
       expect(kid.childId, '101');

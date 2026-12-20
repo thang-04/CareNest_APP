@@ -2,6 +2,16 @@ import 'package:carenest_app/core/integration/api_dates.dart';
 import 'package:carenest_app/core/integration/mobile_api.dart';
 import 'package:carenest_app/features/teacher/daily_health/domain/daily_health.dart';
 
+/// BE `DailyHealthEntryResponse.Referral`, dùng chung cho GV và phụ huynh; null khi không chuyển cơ sở y tế.
+HealthReferral? healthReferralFromJson(Object? json) => json is Map
+    ? HealthReferral(
+        place: json['place']?.toString(),
+        time: json['time']?.toString(),
+        escort: json['escort']?.toString(),
+        escortPhone: json['escortPhone']?.toString(),
+      )
+    : null;
+
 /// Sức khỏe đầu ngày từ BE: danh sách bé có mặt = `GET /classes/{classId}/attendance[?date=]` (`record` PRESENT +
 /// `health` HealthSummary); lịch sử trong ngày = `GET /classes/{classId}/children/{childId}/daily-health[?date=]`;
 /// ghi = `POST /daily-health-entries` (requestId do màn sinh, gửi lặp trả bản đã lưu).
@@ -27,6 +37,7 @@ class LiveDailyHealthSource implements DailyHealthSource {
       classId: classId,
       className: data['className']?.toString() ?? '',
       date: sheetDate,
+      today: DateTime.tryParse('${day['today']}'),
       // Chỉ ghi được trong ngày hôm nay (BE kiểm tra lại)
       canRecord: data['canRecord'] == true && day['today'] == day['date'],
       schoolDay: day['schoolDay'] != false,
@@ -130,7 +141,6 @@ class LiveDailyHealthSource implements DailyHealthSource {
     String childId,
     DateTime date,
   ) {
-    final referral = data['referral'] as Map?;
     return DailyHealthEntry(
       requestId: data['requestId']?.toString() ?? '',
       classId: classId,
@@ -151,14 +161,7 @@ class LiveDailyHealthSource implements DailyHealthSource {
           ...HealthAction.values.where((a) => a.code == code),
       ],
       note: data['note']?.toString(),
-      referral: referral == null
-          ? null
-          : HealthReferral(
-              place: referral['place']?.toString(),
-              time: referral['time']?.toString(),
-              escort: referral['escort']?.toString(),
-              escortPhone: referral['escortPhone']?.toString(),
-            ),
+      referral: healthReferralFromJson(data['referral']),
       recordedAt: switch (data['recordedAt']) {
         final String at => DateTime.parse(at).toLocal(),
         _ => null,
