@@ -18,3 +18,10 @@ test('dev PWA nginx uses host networking and listens only on loopback', () => {
   const nginx = readFileSync(resolve(root, 'deploy/nginx.conf'), 'utf8');
   assert.match(nginx, /listen\s+127\.0\.0\.1:18302\s*;/);
 });
+
+test('a missing push service worker is a 404, not the index page', () => {
+  const nginx = readFileSync(resolve(root, 'deploy/nginx.conf'), 'utf8');
+  const block = nginx.match(/location = \/firebase-messaging-sw\.js \{([^}]*)\}/)?.[1] ?? '';
+  assert.match(block, /no-cache/);
+  assert.match(block, /try_files \$uri =404;/);
+});
