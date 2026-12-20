@@ -53,6 +53,26 @@ void main() {
     },
   );
 
+  test('bản web đăng ký và gỡ thiết bị WEB', () async {
+    final payloads = <Object?>[];
+    server.listen((request) async {
+      payloads.add(jsonDecode(await utf8.decoder.bind(request).join()));
+      request.response.write(jsonEncode({'code': 200, 'data': null}));
+      await request.response.close();
+    });
+    final web = MobileApi(
+      credentials,
+      baseUrl: api.baseUrl,
+      devicePlatform: 'WEB',
+    );
+    await web.registerDevice('fake-token');
+    await web.unregisterDevice('fake-token');
+    expect(payloads, [
+      {'token': 'fake-token', 'platform': 'WEB'},
+      {'token': 'fake-token', 'platform': 'WEB'},
+    ]);
+  });
+
   test('403 giữ mã backend, không gửi lại và không lộ nội dung', () async {
     var calls = 0;
     server.listen((request) async {

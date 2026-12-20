@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'mobile_config.dart';
 import 'mobile_dev_clock.dart';
@@ -19,11 +20,13 @@ class MobileApi {
     this.session, {
     this.baseUrl = MobileConfig.apiBaseUrl,
     this.devClock,
+    this.devicePlatform = kIsWeb ? 'WEB' : 'ANDROID',
     http.Client? client,
   }) : _client = client ?? http.Client();
   final MobileCredentials session;
   final String baseUrl;
   final MobileDevClock? devClock;
+  final String devicePlatform;
   final http.Client _client;
 
   Future<Object?> json(String method, String path, {Object? body}) async {
@@ -139,11 +142,12 @@ class MobileApi {
     throw ApiFailure(401, 'Phiên đăng nhập đã hết hạn.');
   }
 
-  Future<void> registerDevice(String token) async =>
-      json('PUT', '/me/devices', body: {'token': token, 'platform': 'ANDROID'});
-  Future<void> unregisterDevice(String token) async => json(
-    'DELETE',
+  Future<void> registerDevice(String token) async => _device('PUT', token);
+  Future<void> unregisterDevice(String token) async => _device('DELETE', token);
+
+  Future<void> _device(String method, String token) => json(
+    method,
     '/me/devices',
-    body: {'token': token, 'platform': 'ANDROID'},
+    body: {'token': token, 'platform': devicePlatform},
   );
 }
