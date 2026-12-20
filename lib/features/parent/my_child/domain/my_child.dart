@@ -202,9 +202,12 @@ class ChildProfile {
 abstract interface class MyChildSource {
   Future<ActivityDay> loadActivities(String childId, {DateTime? date});
   Future<List<ChildTeacher>> loadTeachers(String childId);
+
+  /// [month] trong [year]; không truyền ⇒ tháng mới nhất của năm.
   Future<AttendanceMonth> loadAttendance(
     String childId, {
     ChildSchoolYear? year,
+    DateTime? month,
   });
   Future<ChildProfile> loadProfile(String childId);
 

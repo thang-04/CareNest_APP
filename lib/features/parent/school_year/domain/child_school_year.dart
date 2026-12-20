@@ -42,12 +42,19 @@ class ChildSchoolYear {
     return (from: from.isBefore(startDate) ? startDate : from, to: to);
   }
 
-  /// Tháng điểm danh trong năm: tháng của hôm nay (năm đang chạy) hoặc tháng cuối năm; null khi năm chưa bắt đầu.
-  ({DateTime from, DateTime to})? monthRange(DateTime today) {
-    final to = _lastDay(today);
-    if (to.isBefore(startDate)) return null;
-    final month = DateTime(to.year, to.month);
-    return (from: month.isBefore(startDate) ? startDate : month, to: to);
+  /// Phần của [month] nằm trong năm và không quá hôm nay (điểm danh tháng); không truyền [month] ⇒ tháng của
+  /// hôm nay (năm đang chạy) hoặc tháng cuối năm; null khi tháng đó không có ngày nào.
+  ({DateTime from, DateTime to})? monthRange(
+    DateTime today, {
+    DateTime? month,
+  }) {
+    final last = _lastDay(today);
+    final shown = month ?? last;
+    final first = DateTime(shown.year, shown.month);
+    final end = DateTime(shown.year, shown.month + 1, 0);
+    final from = first.isBefore(startDate) ? startDate : first;
+    final to = end.isAfter(last) ? last : end;
+    return to.isBefore(from) ? null : (from: from, to: to);
   }
 }
 
